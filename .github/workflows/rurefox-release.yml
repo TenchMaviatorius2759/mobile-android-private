@@ -73,7 +73,9 @@ jobs:
 
       - name: Собрать Gecko
         timeout-minutes: 290
-        run: ./mach build
+        run: |
+          (while sleep 600; do echo "== $(date -u +%H:%M) диск: $(df -h --output=avail / | tail -1) свободно, память: $(free -h | awk '/Mem:/{print $7}') доступно, swap: $(free -h | awk '/Swap:/{print $3}') занято"; done) &
+          ./mach build
 
       - name: Сохранить кэш компиляции
         if: always()

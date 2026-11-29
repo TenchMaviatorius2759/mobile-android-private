@@ -9,12 +9,19 @@
 
 set -euo pipefail
 
+sudo swapoff -a || true
+sudo rm -f /mnt/swapfile /swapfile
 sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
   /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift \
-  /usr/local/lib/node_modules /usr/local/share/powershell /usr/local/share/chromium || true
-sudo docker image prune --all --force >/dev/null 2>&1 || true
+  /usr/local/lib/node_modules /usr/local/share/powershell /usr/local/share/chromium \
+  /usr/local/julia* /usr/share/miniconda /usr/lib/google-cloud-sdk /opt/az /opt/microsoft \
+  /opt/google /usr/lib/firefox /usr/local/aws-cli /usr/local/aws-sam-cli /usr/local/share/vcpkg \
+  /usr/share/az_* /usr/lib/mono /usr/local/lib/heroku /usr/share/kotlinc /opt/pipx \
+  /usr/local/share/edge_driver /usr/local/share/gecko_driver /usr/local/share/chromedriver-linux64 || true
+sudo docker system prune --all --force >/dev/null 2>&1 || true
+sudo apt-get clean >/dev/null 2>&1 || true
 
-# На корневом диске после очистки ~35 ГБ, полной сборке этого мало.
+# Если /mnt — отдельный диск, тяжёлое кладём туда. На части раннеров это тот же диск.
 if [ -d /mnt ] && [ "$(stat -c %d /mnt)" != "$(stat -c %d /)" ]; then
   work=/mnt/rurefox
 else
@@ -23,9 +30,7 @@ fi
 sudo mkdir -p "$work"
 sudo chown "$(id -u):$(id -g)" "$work"
 
-sudo swapoff -a || true
-sudo rm -f /mnt/swapfile /swapfile
-sudo fallocate -l 12G "$work/swapfile"
+sudo fallocate -l 6G "$work/swapfile"
 sudo chmod 600 "$work/swapfile"
 sudo mkswap "$work/swapfile" >/dev/null
 sudo swapon "$work/swapfile"
