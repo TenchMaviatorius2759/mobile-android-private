@@ -3,38 +3,57 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 #
-# Подготовить раннер GitHub Actions: освободить диск, добавить swap,
-# ограничить память Gradle и выключить телеметрию mach.
+# Подготовить раннер GitHub Actions: освободить диск, вынести тяжёлое на второй
+# диск /mnt, добавить swap, ограничить память Gradle и выключить телеметрию mach.
+# Пути пишутся в $GITHUB_ENV, следующие шаги их видят.
 
 set -euo pipefail
 
-df -h /
 sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
-  /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift || true
+  /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift \
+  /usr/local/lib/node_modules /usr/local/share/powershell /usr/local/share/chromium || true
 sudo docker image prune --all --force >/dev/null 2>&1 || true
-df -h /
 
-# У бесплатного раннера ~7,7 ГБ памяти, а gradle.properties в дереве просит -Xmx7g.
+# На корневом диске после очистки ~35 ГБ, полной сборке этого мало.
+if [ -d /mnt ] && [ "$(stat -c %d /mnt)" != "$(stat -c %d /)" ]; then
+  work=/mnt/rurefox
+else
+  work="$HOME/rurefox-work"
+fi
+sudo mkdir -p "$work"
+sudo chown "$(id -u):$(id -g)" "$work"
+
 sudo swapoff -a || true
 sudo rm -f /mnt/swapfile /swapfile
-sudo fallocate -l 12G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile >/dev/null
-sudo swapon /swapfile
-free -h
+sudo fallocate -l 12G "$work/swapfile"
+sudo chmod 600 "$work/swapfile"
+sudo mkswap "$work/swapfile" >/dev/null
+sudo swapon "$work/swapfile"
 
-mkdir -p "$HOME/.gradle"
-cat > "$HOME/.gradle/gradle.properties" <<'GRADLE'
+export MOZBUILD_STATE_PATH="$work/mozbuild"
+export GRADLE_USER_HOME="$work/gradle"
+mkdir -p "$MOZBUILD_STATE_PATH" "$GRADLE_USER_HOME" "$work/sccache"
+{
+  echo "MOZBUILD_STATE_PATH=$MOZBUILD_STATE_PATH"
+  echo "GRADLE_USER_HOME=$GRADLE_USER_HOME"
+  echo "SCCACHE_DIR=$work/sccache"
+  echo "RUREFOX_OBJDIR=$work/obj"
+} >> "${GITHUB_ENV:-/dev/null}"
+
+# gradle.properties в дереве просит -Xmx7g при ~7,7 ГБ памяти у раннера.
+cat > "$GRADLE_USER_HOME/gradle.properties" <<'GRADLE'
 org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC -XX:ReservedCodeCacheSize=256m
 org.gradle.workers.max=2
 kotlin.daemon.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g
 GRADLE
 
-mkdir -p "$HOME/.mozbuild"
-cat > "$HOME/.mozbuild/machrc" <<'MACHRC'
+cat > "$MOZBUILD_STATE_PATH/machrc" <<'MACHRC'
 [build]
 telemetry = false
 
 [mach_telemetry]
 is_set_up = true
 MACHRC
+
+df -h / "$work"
+free -h

@@ -29,7 +29,6 @@ jobs:
     timeout-minutes: 355
     env:
       MOZCONFIG: ${{ github.workspace }}/rurefox/mozconfig/release-arm64
-      SCCACHE_DIR: /home/runner/sccache
       SCCACHE_CACHE_SIZE: 7G
     steps:
       - name: Проверить секреты подписи
@@ -65,7 +64,7 @@ jobs:
       - name: Восстановить кэш компиляции
         uses: actions/cache/restore@v4
         with:
-          path: /home/runner/sccache
+          path: ${{ env.SCCACHE_DIR }}
           key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: sccache-release-arm64-
 
@@ -80,7 +79,7 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: /home/runner/sccache
+          path: ${{ env.SCCACHE_DIR }}
           key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Собрать Fenix
@@ -93,13 +92,16 @@ jobs:
           PASSWORD: ${{ secrets.RUREFOX_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          unsigned=$(find obj-rurefox-arm64/gradle/build/mobile/android/fenix/app/outputs/apk/release -name '*arm64-v8a*.apk' | head -n 1)
+          apkdir="$RUREFOX_OBJDIR/gradle/build/mobile/android/fenix/app/outputs/apk/release"
+          unsigned=$(find "$apkdir" -name '*arm64-v8a*.apk' | head -n 1)
           if [ -z "$unsigned" ]; then
-            unsigned=$(find obj-rurefox-arm64/gradle/build/mobile/android/fenix/app/outputs/apk/release -name '*.apk' | head -n 1)
+            unsigned=$(find "$apkdir" -name '*.apk' | head -n 1)
           fi
           test -n "$unsigned"
-          apksigner=$(find "$HOME/.mozbuild" -path '*build-tools*' -name apksigner | sort -V | tail -n 1)
+          apksigner=$(find "$MOZBUILD_STATE_PATH" -path '*build-tools*' -name apksigner | sort -V | tail -n 1)
           test -n "$apksigner"
+          jdk=$(find "$MOZBUILD_STATE_PATH/jdk" -maxdepth 2 -name bin -type d | sort -V | tail -n 1)
+          if [ -n "$jdk" ]; then export PATH="$jdk:$PATH"; fi
           version=$(cat mobile/android/version.txt)
           out="rurefox-${version}-arm64-v8a.apk"
           umask 077

@@ -46,6 +46,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fenix-check-unsigned
-          path: obj-rurefox-check/gradle/build/mobile/android/fenix/app/outputs/apk/release/*.apk
+          path: ${{ env.RUREFOX_OBJDIR }}/gradle/build/mobile/android/fenix/app/outputs/apk/release/*.apk
           retention-days: 7
           if-no-files-found: error
