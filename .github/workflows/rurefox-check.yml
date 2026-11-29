@@ -1,0 +1,51 @@
+# Быстрая проверка: Fenix собирается поверх готового Gecko от Mozilla.
+# Ловит ошибки в Kotlin и R8 за полчаса, не дожидаясь полной сборки Gecko.
+# APK отсюда только для проверки интерфейса: сертификата Минцифры в нём нет.
+name: Проверка Fenix
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/android/**"
+      - "rurefox/**"
+      - ".github/workflows/rurefox-*.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fenix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      MOZCONFIG: ${{ github.workspace }}/rurefox/mozconfig/check-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Подготовить раннер
+        run: rurefox/scripts/ci-setup.sh
+
+      - name: Установить инструменты сборки
+        run: ./mach --no-interactive bootstrap --application-choice "GeckoView/Firefox for Android Artifact Mode"
+
+      - name: Скачать Gecko от Mozilla
+        run: |
+          export MOZ_ARTIFACT_REVISION="$(cat rurefox/UPSTREAM_COMMIT)"
+          ./mach build
+
+      - name: Собрать Fenix
+        run: ./mach gradle fenix:assembleRelease
+
+      - name: Сохранить APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fenix-check-unsigned
+          path: obj-rurefox-check/gradle/build/mobile/android/fenix/app/outputs/apk/release/*.apk
+          retention-days: 7
+          if-no-files-found: error

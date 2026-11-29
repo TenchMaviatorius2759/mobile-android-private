@@ -1,0 +1,133 @@
+# Полная сборка Gecko и Fenix, подпись и публикация релиза.
+# Запускается тегом вида v161.0-1 или вручную (тогда APK только во вложениях запуска).
+#
+# Нужны секреты репозитория:
+#   RUREFOX_KEYSTORE           keystore PKCS12 в base64
+#   RUREFOX_KEYSTORE_PASSWORD  пароль к нему и к ключу rurefox
+#
+# Полная сборка на 2 ядрах может не уложиться в 6 часов. Кэш sccache сохраняется
+# даже при неудаче, поэтому повторный запуск (Re-run jobs) идёт заметно быстрее.
+name: Релиз
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      MOZCONFIG: ${{ github.workspace }}/rurefox/mozconfig/release-arm64
+      SCCACHE_DIR: /home/runner/sccache
+      SCCACHE_CACHE_SIZE: 7G
+    steps:
+      - name: Проверить секреты подписи
+        env:
+          KEYSTORE: ${{ secrets.RUREFOX_KEYSTORE }}
+          PASSWORD: ${{ secrets.RUREFOX_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::Не заданы секреты RUREFOX_KEYSTORE и RUREFOX_KEYSTORE_PASSWORD (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Проверить сертификат Минцифры в коде
+        run: |
+          python3 -m venv /tmp/ca-venv
+          /tmp/ca-venv/bin/pip install --quiet cryptography
+          /tmp/ca-venv/bin/python rurefox/scripts/ministry_ca.py check-tree
+
+      - name: Подготовить раннер
+        run: rurefox/scripts/ci-setup.sh
+
+      - name: Восстановить кэш компиляции
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: sccache-release-arm64-
+
+      - name: Установить инструменты сборки
+        run: ./mach --no-interactive bootstrap --application-choice "GeckoView/Firefox for Android"
+
+      - name: Собрать Gecko
+        timeout-minutes: 290
+        run: ./mach build
+
+      - name: Сохранить кэш компиляции
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/sccache
+          key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Собрать Fenix
+        run: ./mach gradle fenix:assembleRelease
+
+      - name: Подписать APK
+        id: sign
+        env:
+          KEYSTORE: ${{ secrets.RUREFOX_KEYSTORE }}
+          PASSWORD: ${{ secrets.RUREFOX_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unsigned=$(find obj-rurefox-arm64/gradle/build/mobile/android/fenix/app/outputs/apk/release -name '*arm64-v8a*.apk' | head -n 1)
+          if [ -z "$unsigned" ]; then
+            unsigned=$(find obj-rurefox-arm64/gradle/build/mobile/android/fenix/app/outputs/apk/release -name '*.apk' | head -n 1)
+          fi
+          test -n "$unsigned"
+          apksigner=$(find "$HOME/.mozbuild" -path '*build-tools*' -name apksigner | sort -V | tail -n 1)
+          test -n "$apksigner"
+          version=$(cat mobile/android/version.txt)
+          out="rurefox-${version}-arm64-v8a.apk"
+          umask 077
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/rurefox.p12"
+          "$apksigner" sign --ks "$RUNNER_TEMP/rurefox.p12" --ks-type PKCS12 --ks-key-alias rurefox \
+            --ks-pass env:PASSWORD --key-pass env:PASSWORD --out "$out" "$unsigned"
+          rm -f "$RUNNER_TEMP/rurefox.p12"
+          "$apksigner" verify --print-certs "$out"
+          sha256sum "$out" > "$out.sha256"
+          echo "apk=$out" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Сохранить APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rurefox-release
+          path: |
+            ${{ steps.sign.outputs.apk }}
+            ${{ steps.sign.outputs.apk }}.sha256
+          retention-days: 30
+
+      - name: Опубликовать релиз
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: ${{ steps.sign.outputs.apk }}
+          VERSION: ${{ steps.sign.outputs.version }}
+        run: |
+          cat > notes.md <<NOTES
+          Firefox для Android ${VERSION} с изменениями rurefox:
+
+          - корень Минцифры, действует только для .ru, .рф и .su;
+          - пакет org.rurefox.minc, ставится рядом с обычным Firefox;
+          - без Adjust, Sentry и рекламного идентификатора Google;
+          - Glean и Nimbus не отправляют данные, телеметрия и спонсорский контент выключены.
+
+          Только для телефонов arm64-v8a.
+
+          SHA-256: \`$(cut -d' ' -f1 "$APK.sha256")\`
+          NOTES
+          gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" \
+            --title "rurefox ${VERSION} (${GITHUB_REF_NAME})" --notes-file notes.md

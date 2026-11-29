@@ -49,6 +49,10 @@ git rebase --continue
 | Доверять корню Минцифры только для .ru, .рф и .su | `security/certverifier/`, `security/nss/lib/certdb/genname.c` |
 | Пакет org.rurefox.minc | `mobile/android/fenix/app/build.gradle`, манифесты beta и release |
 | Инструменты rurefox | эта папка |
+| Убрать Adjust, Sentry и рекламный идентификатор Google | `fenix/app/build.gradle`, `Analytics.kt`, `ActivationPing.kt`, манифест |
+| Glean и Nimbus больше не ходят в сеть | `GleanHelper.kt`, `NimbusSetup.kt` |
+| Телеметрия и спонсорский контент выключены по умолчанию | `utils/Settings.kt` |
+| Сборка и релиз на GitHub Actions | `.github/workflows/rurefox-*.yml`, `mozconfig/` |
 
 Имена пакетов по типам сборки:
 
@@ -104,13 +108,39 @@ CA:TRUE, keyCertSign), C-литералы побайтно совпадают с
 смешанный SAN, `bank.ru.example.com`, IPv4 и IPv6 отклоняются. Полной
 сборки Gecko с этими изменениями пока не было.
 
-## Сборка
+## Релиз
+
+Релиз собирает GitHub Actions (`.github/workflows/rurefox-release.yml`):
+полная сборка Gecko с сертификатом, затем Fenix, подпись и страница в
+Releases с APK для arm64-v8a.
+
+1. Один раз добавьте секреты в Settings → Secrets and variables → Actions:
+   `RUREFOX_KEYSTORE` (keystore в base64) и `RUREFOX_KEYSTORE_PASSWORD`.
+   Ключ должен быть всегда один и тот же: Android ставит обновление
+   только поверх приложения с той же подписью. Храните копию keystore
+   вне GitHub, секрет оттуда прочитать нельзя.
+2. Отправьте тег: `git tag v161.0-1 && git push origin v161.0-1`.
+   Можно и вручную: Actions → «Релиз» → Run workflow, но тогда APK будет
+   только во вложениях запуска, без страницы релиза.
+
+На бесплатном раннере (2 ядра) полная сборка идёт часами и может не
+уложиться в лимит 6 часов. Кэш компиляции сохраняется и при неудаче,
+поэтому достаточно нажать Re-run jobs, второй запуск идёт быстрее.
+
+Каждый push в `main` запускает быструю проверку
+(`.github/workflows/rurefox-check.yml`): Fenix собирается поверх готового
+Gecko от Mozilla за полчаса. Её APK без сертификата Минцифры и подходит
+только чтобы посмотреть интерфейс.
+
+## Сборка у себя
 
 ```sh
 git clone https://github.com/TenchMaviatorius2759/mobile-android
 cd mobile-android
 ./mach bootstrap     # выбрать сборку GeckoView/Firefox for Android
+export MOZCONFIG=$PWD/rurefox/mozconfig/release-arm64
 ./mach build
+./mach gradle fenix:assembleRelease
 ```
 
 Сертификат меняет C++ код Gecko, поэтому artifact build (скачивание

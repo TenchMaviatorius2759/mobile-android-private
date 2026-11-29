@@ -1,0 +1,10 @@
+# Полная сборка Gecko и Fenix для телефонов arm64-v8a.
+ac_add_options --enable-project=mobile/android
+ac_add_options --target=aarch64-linux-android
+ac_add_options --enable-release
+ac_add_options --disable-debug
+ac_add_options --enable-optimize
+ac_add_options --without-wasm-sandboxed-libraries
+ac_add_options --with-ccache=sccache
+
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-rurefox-arm64

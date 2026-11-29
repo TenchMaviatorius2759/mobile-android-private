@@ -72,6 +72,9 @@ if ! git rebase --onto "$new" "$old" main; then
   exit 1
 fi
 
+echo "$upstream_commit" > rurefox/UPSTREAM_COMMIT
+git commit --quiet -m "Firefox $version: обновить UPSTREAM_COMMIT" rurefox/UPSTREAM_COMMIT
+
 python3 rurefox/scripts/ministry_ca.py check-tree
 echo
 echo "Готово. Отправить на GitHub:"

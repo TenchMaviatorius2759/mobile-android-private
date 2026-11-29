@@ -17,29 +17,33 @@
 - [ ] Push-уведомления сайтов. Firebase Mozilla привязан к её пакетам, с
       `org.rurefox.minc` web-push работать не будет. Варианты: свой проект
       Firebase или UnifiedPush
-- [ ] CI. Полная сборка Gecko, скорее всего, не уложится в бесплатные
-      раннеры GitHub по диску и времени, понадобится свой раннер или кэш
+- [x] Сборка и релиз на GitHub Actions (с кэшем sccache)
 - [x] Обновление на новую версию: `rurefox/scripts/update-firefox.sh <тег>`
 
 ## 1. Удаление телеметрии и рекламы
 
-Принцип: модули не выдираются из графа зависимостей, а заменяются
-заглушками или выключаются в конфигурации. Так меньше конфликтов при
-переходе на новую версию, и ничего не падает на старте.
+Сделано:
 
-| Что | Где | Что делаем |
-|---|---|---|
-| Glean (вся телеметрия Mozilla) | `components/service/glean`, `fenix/components/metrics/` | `TELEMETRY=false`, загрузка отключена, адрес сервера пустой. Метрики остаются вызовами-заглушками |
-| Adjust и Install Referrer | `fenix/components/metrics/Adjust*`, `InstallReferrer*` | Убрать зависимость, `AdjustMetricsService` заменить пустым |
-| Sentry, отчёты о сбоях | `fenix/crashes/`, `SENTRY_TOKEN` | `CRASH_REPORTING=false`, отправку отключить |
-| Nimbus (эксперименты) | `components/service/nimbus`, `nimbus.fml.yaml` | Пустой `NIMBUS_ENDPOINT`, значения фич берутся только из локальных дефолтов |
-| MARS (спонсорские плитки) | `components/service/mars`, `fenix/components/Ads.kt` | Выключить, плитки не показывать |
-| Pocket и рекомендованные истории | `components/service/pocket` | Выключить секцию на главной |
-| Merino (подсказки поиска от Mozilla) | `components/service/merino-*`, `FxSuggest.kt` | Выключить |
-| Запрос отзыва в Play | `fenix/reviewprompt/`, `PlayStoreReviewPromptController.kt` | Убрать |
-| Google Lens | `fenix/components/lens/` | Убрать: отправляет изображение в Google |
-| `GrowthDataWorker`, `ActivationPing` | `fenix/components/metrics/` | Не планировать |
-| Телеметрия Gecko | `mobile/android/app/geckoview-prefs.js` | `toolkit.telemetry.*` и `datareporting.*` выключить |
+- [x] Adjust, Sentry и `play-services-ads-identifier` удалены из сборки
+- [x] `TELEMETRY` и `CRASH_REPORTING` выключены, токены не читаются из файлов.
+      `MetricController` стал заглушкой, поэтому метрики Install Referrer,
+      Block Store и активационный пинг не запускаются
+- [x] Отчёты о сбоях не сохраняются и не уходят ни в Sentry, ни в Socorro
+- [x] Glean: `uploadEnabled=false`, без OHTTP, сервер `https://127.0.0.1`
+- [x] Nimbus не скачивает эксперименты
+- [x] По умолчанию выключены телеметрия, спонсорские плитки (MARS),
+      истории Pocket, клиент рекламы для историй, спонсорские подсказки
+
+Осталось. Эти библиотеки Google ещё в APK, но без токенов и при
+`TELEMETRY=false` не вызываются:
+
+- [ ] Install Referrer: связан с онбордингом и партнёрскими дистрибуциями
+- [ ] Play Integrity (`lib-integrity-googleplay`): нужен VPN Mozilla и
+      ИИ-функциям, без `GPS_INTEGRITY_TOKEN` к Google не обращается
+- [ ] Google Block Store (`lib-installation-blockstore`)
+- [ ] Play In-App Review (`PlayStoreReviewPromptController`)
+- [ ] Firebase (`lib-push-firebase`): без `google-services.json` не
+      инициализируется, замена на UnifiedPush
 
 Что **не трогаем**, иначе пострадает безопасность или функции:
 
@@ -48,13 +52,11 @@
   сертификатах.
 - Safe Browsing и обновления списков защиты от отслеживания.
 - Синхронизацию Firefox Account: она работает только по явному входу.
-- Код push (`fenix/push/`). Сейчас он всё равно не работает из-за смены
-  пакета (см. раздел 0), но ломать его не нужно: пригодится для UnifiedPush.
 
-Проверка: после каждого шага смотреть сетевые запросы на чистом профиле
+Проверка на устройстве: на чистом профиле посмотреть сетевые запросы
 (mitmproxy с пользовательским корнем) и убедиться, что запросов к
-`telemetry.mozilla.org`, `incoming.telemetry.mozilla.org`, `*.adjust.com`,
-`sentry.io` и `ads.mozilla.org` нет.
+`incoming.telemetry.mozilla.org`, `*.adjust.com`, `sentry.io`,
+`ads.mozilla.org` и `nimbus` нет.
 
 ## 2. Экспорт закладок в HTML
 
