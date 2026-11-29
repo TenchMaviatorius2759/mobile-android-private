@@ -1,5 +1,6 @@
 # Полная сборка Gecko и Fenix, подпись и публикация релиза.
-# Запускается тегом вида v161.0-1 или вручную (тогда APK только во вложениях запуска).
+# Запускается push'ем в ветку release (тег v<rurefox/RELEASE_VERSION> создаётся сам),
+# тегом вида v161.0-1 или вручную (тогда APK только во вложениях запуска).
 #
 # Нужны секреты репозитория:
 #   RUREFOX_KEYSTORE           keystore PKCS12 в base64
@@ -11,6 +12,7 @@ name: Релиз
 
 on:
   push:
+    branches: [release]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -111,12 +113,17 @@ jobs:
           retention-days: 30
 
       - name: Опубликовать релиз
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/release'
         env:
           GH_TOKEN: ${{ github.token }}
           APK: ${{ steps.sign.outputs.apk }}
           VERSION: ${{ steps.sign.outputs.version }}
         run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="v$(cat rurefox/RELEASE_VERSION)"
+          fi
           cat > notes.md <<NOTES
           Firefox для Android ${VERSION} с изменениями rurefox:
 
@@ -129,5 +136,5 @@ jobs:
 
           SHA-256: \`$(cut -d' ' -f1 "$APK.sha256")\`
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" \
-            --title "rurefox ${VERSION} (${GITHUB_REF_NAME})" --notes-file notes.md
+          gh release create "$tag" "$APK" "$APK.sha256" --target "$GITHUB_SHA" \
+            --title "rurefox ${tag#v}" --notes-file notes.md
