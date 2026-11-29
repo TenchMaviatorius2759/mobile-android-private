@@ -333,58 +333,25 @@ androidComponents {
 // -------------------------------------------------------------------------------------------------
 
 android.defaultConfig.with {
-    buildConfigField 'boolean', 'CRASH_REPORTING', 'true'
-    buildConfigField 'boolean', 'TELEMETRY', 'true'
-
-    // Reading the sentry token from a local file (if it exists). In a release task on taskcluster it will be available.
+    // rurefox: no telemetry, crash reporting or third-party tokens in any build type.
+    buildConfigField 'boolean', 'CRASH_REPORTING', 'false'
+    buildConfigField 'boolean', 'TELEMETRY', 'false'
     buildConfigField 'String', 'SENTRY_TOKEN', 'null'
-    try {
-        def token = new File("${rootDir}/.sentry_token").text.trim()
-        buildConfigField 'String', 'SENTRY_TOKEN', '"' + token + '"'
-    } catch (FileNotFoundException ignored) {}
 
     // Setting buildDate with every build ID changes the generated BuildConfig and slows down the
     // build, so debug builds (overridden below) use a fixed string instead.
     def buildDate = LocalDateTime.parse(getBuildId(gradle.mozconfig.topobjdir, providers.environmentVariable("MOZ_BUILD_DATE").getOrNull()), DateTimeFormatter.ofPattern("yyyyMMddHHmmss")).toString()
     buildConfigField 'String', 'BUILD_DATE', '"' + buildDate + '"'
 
-    try {
-        def token = new File("${rootDir}/.adjust_token").text.trim()
-        buildConfigField 'String', 'ADJUST_TOKEN', '"' + token + '"'
-    } catch (FileNotFoundException ignored) {
-        buildConfigField 'String', 'ADJUST_TOKEN', 'null'
-    }
-
-    try {
-        def url = new File("${rootDir}/.nimbus").text.trim()
-        buildConfigField 'String', 'NIMBUS_ENDPOINT', '"' + url + '"'
-    } catch (FileNotFoundException ignored) {
-        buildConfigField 'String', 'NIMBUS_ENDPOINT', 'null'
-    }
+    buildConfigField 'String', 'ADJUST_TOKEN', 'null'
+    buildConfigField 'String', 'NIMBUS_ENDPOINT', 'null'
 
     buildConfigField 'boolean', 'LEAKCANARY', 'false'
 
     // The remaining fields do not depend on the build type.
-    try {
-        def token = new File("${rootDir}/.mls_token").text.trim()
-        buildConfigField 'String', 'MLS_TOKEN', '"' + token + '"'
-    } catch (FileNotFoundException ignored) {
-        buildConfigField 'String', 'MLS_TOKEN', '""'
-    }
-
-    try {
-        def token = new File("${rootDir}/.gps_integrity_token").text.trim()
-        buildConfigField 'String', 'GPS_INTEGRITY_TOKEN', '"' + token + '"'
-    } catch (FileNotFoundException ignored) {
-        buildConfigField 'String', 'GPS_INTEGRITY_TOKEN', '""'
-    }
-
-    if (gradle.hasProperty("localProperties.glean.custom.server.url")) {
-        def url = gradle.getProperty("localProperties.glean.custom.server.url")
-        buildConfigField 'String', 'GLEAN_CUSTOM_URL', url
-    } else {
-        buildConfigField 'String', 'GLEAN_CUSTOM_URL', 'null'
-    }
+    buildConfigField 'String', 'MLS_TOKEN', '""'
+    buildConfigField 'String', 'GPS_INTEGRITY_TOKEN', '""'
+    buildConfigField 'String', 'GLEAN_CUSTOM_URL', 'null'
 
     if (project.hasProperty("official") || gradle.hasProperty("localProperties.official")) {
         buildConfigField 'Boolean', 'MOZILLA_OFFICIAL', 'true'
@@ -558,7 +525,6 @@ dependencies {
     implementation project(':components:lib-bookmark-parser-jsoup')
     implementation project(':components:lib-passwords-file')
     implementation project(':components:lib-crash')
-    implementation project(':components:lib-crash-sentry')
     implementation project(':components:lib-dataprotect')
     implementation project(':components:lib-push-firebase')
     implementation project(':components:lib-state')
@@ -572,7 +538,6 @@ dependencies {
     implementation ComponentsDependencies.mozilla_appservices_syncmanager
 
     implementation libs.accompanist.drawablepainter
-    implementation libs.adjust
     implementation libs.androidx.activity
     implementation libs.androidx.annotation
     implementation libs.androidx.appcompat
@@ -627,9 +592,7 @@ dependencies {
     implementation libs.mozilla.glean
     implementation libs.play.review
     implementation libs.play.review.ktx
-    implementation libs.play.services.ads.id
     implementation libs.protobuf.javalite
-    implementation libs.sentry
     implementation libs.androidx.documentfile
     implementation libs.zxing
 
