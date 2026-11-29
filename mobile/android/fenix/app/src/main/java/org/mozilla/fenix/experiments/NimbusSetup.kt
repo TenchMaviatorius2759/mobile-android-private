@@ -34,6 +34,7 @@ private const val TIME_OUT_LOADING_EXPERIMENT_FROM_DISK_MS = 200L
 private val logger = Logger("service/Nimbus")
 
 /** Create the Nimbus singleton object for the Fenix app. */
+@Suppress("UNUSED_PARAMETER")
 fun createNimbus(
     context: Context,
     settings: Settings,
@@ -55,17 +56,8 @@ fun createNimbus(
             isFirstRun = isAppFirstRun,
         )
 
-    val serverSettings: NimbusServerSettings? = remoteSettingsService?.let { service ->
-        NimbusServerSettings(
-            rsService = service,
-            collectionName =
-                if (settings.nimbusUsePreview) {
-                    "nimbus-preview"
-                } else {
-                    "nimbus-mobile-experiments"
-                },
-        )
-    }
+    // rurefox: Nimbus never fetches experiments from Mozilla's servers.
+    val serverSettings: NimbusServerSettings? = null
 
     // The name "fenix" here corresponds to the app_name defined for the family of apps
     // that encompasses all of the channels for the Fenix app.  This is defined upstream in

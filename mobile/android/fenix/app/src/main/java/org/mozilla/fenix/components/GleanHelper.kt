@@ -12,12 +12,10 @@ import mozilla.telemetry.glean.Glean
 import mozilla.telemetry.glean.config.Configuration
 import org.mozilla.experiments.nimbus.Nimbus.Pings as NimbusPings
 import org.mozilla.fenix.BuildConfig
-import org.mozilla.fenix.Config
 import org.mozilla.fenix.GleanMetrics.GleanBuildInfo
 import org.mozilla.fenix.GleanMetrics.Pings
 import org.mozilla.fenix.debugsettings.gleandebugtools.DefaultGleanDebugToolsStorage
 import org.mozilla.fenix.ext.components
-import org.mozilla.fenix.ext.getCustomGleanServerUrlIfAvailable
 import org.mozilla.fenix.ext.setCustomEndpointIfAvailable
 import org.mozilla.fenix.nimbus.FxNimbus
 
@@ -28,17 +26,12 @@ import org.mozilla.fenix.nimbus.FxNimbus
  * about initializing Glean. [isTelemetryUploadEnabled] indicate if telemetry should be enabled to be uploaded. [client]
  * an instance of [Client] used to upload metrics.
  */
+@Suppress("UNUSED_PARAMETER")
 fun initializeGlean(applicationContext: Context, logger: Logger, isTelemetryUploadEnabled: Boolean, client: Client) {
-    logger.debug("Initializing Glean (uploadEnabled=$isTelemetryUploadEnabled})")
+    logger.debug("Initializing Glean (uploadEnabled=false)")
 
-    // for performance reasons, this is only available in Nightly or Debug builds
-    val customEndpoint =
-        if (Config.channel.isNightlyOrDebug) {
-            // for testing, if custom glean server url is set in the secret menu, use it to initialize Glean
-            getCustomGleanServerUrlIfAvailable(applicationContext)
-        } else {
-            null
-        }
+    // rurefox: telemetry is never uploaded. Even if upload gets enabled later, pings only go to localhost.
+    val customEndpoint = NO_UPLOAD_ENDPOINT
 
     val configuration =
         Configuration(
@@ -46,7 +39,7 @@ fun initializeGlean(applicationContext: Context, logger: Logger, isTelemetryUplo
             httpClient =
                 ConceptFetchHttpUploader(
                     lazy(LazyThreadSafetyMode.NONE) { client },
-                    supportsOhttp = true,
+                    supportsOhttp = false,
                 ),
             enableEventTimestamps = FxNimbus.features.glean.value().enableEventTimestamps,
             delayPingLifetimeIo = FxNimbus.features.glean.value().delayPingLifetimeIo,
@@ -66,10 +59,12 @@ fun initializeGlean(applicationContext: Context, logger: Logger, isTelemetryUplo
     Glean.initialize(
         applicationContext = applicationContext,
         configuration = configuration.setCustomEndpointIfAvailable(customEndpoint),
-        uploadEnabled = isTelemetryUploadEnabled,
+        uploadEnabled = false,
         buildInfo = GleanBuildInfo.buildInfo,
     )
 
     // Re-apply any debug view tag persisted from a previous run so it survives the restart (Nightly/Debug only).
     DefaultGleanDebugToolsStorage.restorePersistedDebugViewTag(applicationContext.components.settings)
 }
+
+private const val NO_UPLOAD_ENDPOINT = "https://127.0.0.1"
