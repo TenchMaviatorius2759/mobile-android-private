@@ -13,6 +13,7 @@
 #include "MultiLogCTVerifier.h"
 #include "NSSCertDBTrustDomain.h"
 #include "NSSErrorsService.h"
+#include "RurefoxTrustAnchors.h"
 #include "cert.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/Casting.h"
@@ -76,6 +77,9 @@ CertVerifier::CertVerifier(OcspDownloadConfig odc, OcspStrictConfig osc,
           trust_cache_free) {
   LoadKnownCTLogs();
   mThirdPartyCerts = thirdPartyCerts.Clone();
+  // rurefox: корень Минцифры. Ограничения имён для него навязываются в NSS
+  // (genname.c), CT не требуется, потому что это не встроенный корень.
+  AppendRurefoxTrustAnchors(mThirdPartyCerts);
   for (const auto& root : mThirdPartyCerts) {
     Input input;
     if (root.GetInput(input) == Success) {
