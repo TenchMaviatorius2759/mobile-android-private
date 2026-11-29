@@ -36,9 +36,13 @@ jobs:
         env:
           KEYSTORE: ${{ secrets.RUREFOX_KEYSTORE }}
           PASSWORD: ${{ secrets.RUREFOX_KEYSTORE_PASSWORD }}
+          SECRET_NAMES: ${{ toJSON(secrets) }}
+          VARIABLE_NAMES: ${{ toJSON(vars) }}
         run: |
           if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
             echo "::error::Не заданы секреты RUREFOX_KEYSTORE и RUREFOX_KEYSTORE_PASSWORD (Settings → Secrets and variables → Actions)"
+            echo "Секреты, которые видит workflow: $(echo "$SECRET_NAMES" | jq -r 'keys | join(", ")')"
+            echo "Переменные (Variables): $(echo "$VARIABLE_NAMES" | jq -r 'keys | join(", ")')"
             exit 1
           fi
 
