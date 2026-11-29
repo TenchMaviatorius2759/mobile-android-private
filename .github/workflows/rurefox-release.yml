@@ -36,9 +36,18 @@ jobs:
         env:
           KEYSTORE: ${{ secrets.RUREFOX_KEYSTORE }}
           PASSWORD: ${{ secrets.RUREFOX_KEYSTORE_PASSWORD }}
+          VARIABLE_KEYSTORE: ${{ vars.RUREFOX_KEYSTORE }}
+          VARIABLE_PASSWORD: ${{ vars.RUREFOX_KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
-            echo "::error::Не заданы секреты RUREFOX_KEYSTORE и RUREFOX_KEYSTORE_PASSWORD (Settings → Secrets and variables → Actions)"
+          if [ -n "$VARIABLE_KEYSTORE" ] || [ -n "$VARIABLE_PASSWORD" ]; then
+            echo "::error::Ключ сохранён во вкладке Variables. Удалите его оттуда и добавьте во вкладку Secrets"
+            exit 1
+          fi
+          missing=""
+          [ -n "$KEYSTORE" ] || missing="$missing RUREFOX_KEYSTORE"
+          [ -n "$PASSWORD" ] || missing="$missing RUREFOX_KEYSTORE_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Нет секретов:$missing. Settings → Secrets and variables → Actions → Repository secrets; имя в поле Name, значение в поле Secret"
             exit 1
           fi
 
