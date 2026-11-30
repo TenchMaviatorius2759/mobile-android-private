@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 355
     env:
       MOZCONFIG: ${{ github.workspace }}/rurefox/mozconfig/release-arm64
-      SCCACHE_CACHE_SIZE: 7G
+      SCCACHE_CACHE_SIZE: 5G
     steps:
       - name: Проверить секреты подписи
         env:
@@ -65,16 +65,35 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.SCCACHE_DIR }}
-          key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}-0
           restore-keys: sccache-release-arm64-
 
       - name: Установить инструменты сборки
         run: ./mach --no-interactive bootstrap --application-choice "GeckoView/Firefox for Android"
 
-      - name: Собрать Gecko
-        timeout-minutes: 290
+      - name: Запустить журнал ресурсов
         run: |
-          (while sleep 600; do echo "== $(date -u +%H:%M) диск: $(df -h --output=avail / | tail -1) свободно, память: $(free -h | awk '/Mem:/{print $7}') доступно, swap: $(free -h | awk '/Swap:/{print $3}') занято"; done) &
+          nohup bash -c 'while sleep 600; do echo "== $(date -u +%H:%M) диск: $(df -h --output=avail / | tail -1) свободно, память: $(free -h | awk "/Mem:/{print \$7}") доступно, swap: $(free -h | awk "/Swap:/{print \$3}") занято"; done' > "$RUNNER_TEMP/resources.log" 2>&1 &
+
+      # Сборка разбита на две части, чтобы кэш компиляции сохранился на середине.
+      # Если раннер упадёт во второй части, повторный запуск продолжит с этого места.
+      - name: Собрать Gecko, часть 1
+        timeout-minutes: 150
+        run: |
+          tail -n 0 -f "$RUNNER_TEMP/resources.log" & trap "kill $! 2>/dev/null" EXIT
+          timeout --signal=INT 140m ./mach build || echo "Часть 1 не успела целиком, продолжу во второй"
+
+      - name: Сохранить кэш компиляции (середина)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}-1
+
+      - name: Собрать Gecko, часть 2
+        timeout-minutes: 150
+        run: |
+          tail -n 0 -f "$RUNNER_TEMP/resources.log" & trap "kill $! 2>/dev/null" EXIT
           ./mach build
 
       - name: Сохранить кэш компиляции
@@ -82,10 +101,12 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ env.SCCACHE_DIR }}
-          key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}-2
 
       - name: Собрать Fenix
-        run: ./mach gradle fenix:assembleRelease
+        run: |
+          tail -n 0 -f "$RUNNER_TEMP/resources.log" & trap "kill $! 2>/dev/null" EXIT
+          ./mach gradle fenix:assembleRelease
 
       - name: Подписать APK
         id: sign

@@ -30,10 +30,20 @@ fi
 sudo mkdir -p "$work"
 sudo chown "$(id -u):$(id -g)" "$work"
 
-sudo fallocate -l 6G "$work/swapfile"
+# Пик памяти при сборке Rust-части Gecko (style, gkrust) больше 13 ГБ.
+# zram сжимает память и намного быстрее swap на диске, но есть не на всех ядрах.
+if sudo modprobe zram 2>/dev/null && [ -e /sys/block/zram0/disksize ]; then
+  echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null 2>&1 || true
+  echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null
+  sudo mkswap /dev/zram0 >/dev/null
+  sudo swapon -p 100 /dev/zram0
+  sudo sysctl -q vm.swappiness=100
+fi
+sudo fallocate -l 10G "$work/swapfile"
 sudo chmod 600 "$work/swapfile"
 sudo mkswap "$work/swapfile" >/dev/null
-sudo swapon "$work/swapfile"
+sudo swapon -p 10 "$work/swapfile"
+swapon --show
 
 export MOZBUILD_STATE_PATH="$work/mozbuild"
 export GRADLE_USER_HOME="$work/gradle"
