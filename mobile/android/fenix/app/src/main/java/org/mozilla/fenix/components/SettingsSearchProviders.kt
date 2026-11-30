@@ -5,9 +5,6 @@
 package org.mozilla.fenix.components
 
 import org.mozilla.fenix.settings.ToolbarShortcutSettingsSearchProvider
-import org.mozilla.fenix.settings.ai.AIControlsSearchProvider
-import org.mozilla.fenix.settings.datachoices.DataChoicesSearchProvider
-import org.mozilla.fenix.settings.labs.FirefoxLabsSettingsSearchProvider
 import org.mozilla.fenix.settings.pagesummaries.PageSummariesSettingsSearchProvider
 import org.mozilla.fenix.settings.search.GoogleLensSettingsSearchProvider
 import org.mozilla.fenix.settings.settingssearch.SettingsSearchProvider
@@ -29,10 +26,7 @@ internal fun settingsSearchProviders(
     summarizationFeatureConfiguration: SummarizationFeatureDiscoveryConfiguration
 ): List<SettingsSearchProvider> =
     listOf(
-        DataChoicesSearchProvider,
-        AIControlsSearchProvider,
         PageSummariesSettingsSearchProvider(summarizationFeatureConfiguration),
-        FirefoxLabsSettingsSearchProvider(),
         ToolbarShortcutSettingsSearchProvider,
         GoogleLensSettingsSearchProvider,
     )

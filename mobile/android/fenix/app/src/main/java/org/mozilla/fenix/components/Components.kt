@@ -106,6 +106,7 @@ import org.mozilla.fenix.perf.StartupStateProvider
 import org.mozilla.fenix.perf.StrictModeManager
 import org.mozilla.fenix.reviewprompt.ReviewPromptMiddleware
 import org.mozilla.fenix.search.VoiceSearchAIControlFeature
+import org.mozilla.fenix.settings.RUFOX_REMOVED_PREFERENCES
 import org.mozilla.fenix.settings.emailmasks.middleware.DefaultEmailMasksRepository
 import org.mozilla.fenix.settings.emailmasks.middleware.EmailMasksRepository
 import org.mozilla.fenix.settings.settingssearch.DefaultFenixSettingsIndexer
@@ -476,6 +477,8 @@ class Components(
     }
 
     private fun createSettingsIndexerExclusions(): Set<String> = buildSet {
+        RUFOX_REMOVED_PREFERENCES.forEach { add(context.getString(it)) }
+
         if (!settings.isAutofillSupported) {
             add(context.getString(R.string.pref_key_passwords))
             add(context.getString(R.string.pref_key_credit_cards))

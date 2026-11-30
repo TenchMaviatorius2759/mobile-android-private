@@ -678,6 +678,13 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
         setupDnsOverHttpsPreference(settings)
         setupEmailMaskPreference(settings, requireComponents)
         setupAutofillPreferences(settings)
+        hideRufoxRemovedPreferences()
+    }
+
+    private fun hideRufoxRemovedPreferences() {
+        RUFOX_REMOVED_PREFERENCES.forEach { key ->
+            findPreference<Preference>(getPreferenceKey(key))?.isVisible = false
+        }
     }
 
     private fun setupAutofillPreferences(settings: Settings) {

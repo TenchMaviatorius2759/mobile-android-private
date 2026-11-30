@@ -2866,7 +2866,7 @@ class Settings(
     var shakeToSummarizeFeatureFlagEnabled by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_enable_shake_to_summarize),
-            default = { FxNimbus.features.shakeToSummarize.value().enabled },
+            default = false,
         )
 
     /**
@@ -2895,7 +2895,7 @@ class Settings(
     var listenToPageFeatureFlagEnabled by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_enable_listen_to_page),
-            default = { FxNimbus.features.listenToPage.value().enabled },
+            default = false,
         )
 
     /** Nimbus controlled feature flag that indicates if the weekly privacy notification feature should be enabled. */

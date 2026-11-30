@@ -58,6 +58,9 @@ jobs:
           /tmp/ca-venv/bin/pip install --quiet cryptography
           /tmp/ca-venv/bin/python rurefox/scripts/ministry_ca.py check-tree
 
+      - name: Проверить, что вырезанное не вернулось
+        run: python3 rurefox/scripts/check-removed-features.py
+
       - name: Подготовить раннер
         run: rurefox/scripts/ci-setup.sh
 

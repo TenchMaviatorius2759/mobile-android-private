@@ -20,7 +20,6 @@ import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.History
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.IPProtection
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.More
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.MoveToNormalTabs
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.MozillaAccount
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.OpenInApp
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Passwords
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Print
@@ -159,7 +158,7 @@ object BrowserMenuConfiguration {
                 MenuSectionConfiguration(
                     id = GROUP_5_ID,
                     presentationMode = Row,
-                    items = listOf(MozillaAccount, Settings),
+                    items = listOf(Settings),
                 ),
                 MenuSectionConfiguration(
                     id = GROUP_6_ID,

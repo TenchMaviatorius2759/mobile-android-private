@@ -69,6 +69,9 @@ class SyncPreferenceView(
             accountExists -> updateSyncPreferenceStatus()
             !accountExists -> updateSyncPreferenceNeedsLogin()
         }
+
+        // Rufox has no Mozilla account, so there is nothing to sync.
+        syncPreference.isVisible = false
     }
 
     /** Shows a switch toggle for the sync preference when the user is logged in. */

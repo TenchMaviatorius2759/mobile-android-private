@@ -76,6 +76,11 @@ echo "$upstream_commit" > rurefox/UPSTREAM_COMMIT
 git commit --quiet -m "Firefox $version: обновить UPSTREAM_COMMIT" rurefox/UPSTREAM_COMMIT
 
 python3 rurefox/scripts/ministry_ca.py check-tree
+if ! python3 rurefox/scripts/check-removed-features.py; then
+  echo >&2
+  echo "Mozilla изменила код, который Rufox вырезает. Поправьте перечисленное выше и закоммитьте." >&2
+  exit 1
+fi
 echo
 echo "Готово. Отправить на GitHub:"
 echo "  git push --force-with-lease origin main $SNAPSHOTS"

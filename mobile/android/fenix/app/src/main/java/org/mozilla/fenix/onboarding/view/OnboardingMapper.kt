@@ -77,6 +77,7 @@ private fun OnboardingCardData.shouldDisplayCard(
 private fun OnboardingCardData.isCardEnabled(showDefaultBrowserPage: Boolean): Boolean =
     when (cardType) {
         OnboardingCardType.DEFAULT_BROWSER -> enabled && showDefaultBrowserPage
+        OnboardingCardType.SYNC_SIGN_IN -> false
         else -> enabled
     }
 

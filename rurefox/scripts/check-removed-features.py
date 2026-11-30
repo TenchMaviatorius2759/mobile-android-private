@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+"""Проверить, что вырезанное в Rufox не вернулось после обновления Firefox.
+
+Запускается в CI и из update-firefox.sh. Проверяет два вида вещей:
+  1. наши правки на месте (аккаунт Mozilla, синхронизация, телеметрия, реклама,
+     Firefox Labs, управление ИИ, «Оценить в Google Play», раздел вкладок);
+  2. в главном экране настроек не появились новые пункты, которых не было в
+     Firefox 161. Новый пункт не ошибка сам по себе, но его надо посмотреть
+     глазами и либо внести в KNOWN_SETTINGS, либо спрятать.
+
+Код выхода 0, если всё в порядке, иначе 1 со списком проблем.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+TREE = Path(__file__).resolve().parents[2]
+FENIX = "mobile/android/fenix/app"
+SRC = f"{FENIX}/src/main/java/org/mozilla/fenix"
+
+# (файл, регулярное выражение, должно ли совпадать, что это значит)
+INVARIANTS: list[tuple[str, str, bool, str]] = [
+    # Телеметрия, трекеры и реклама
+    (f"{FENIX}/build.gradle", r"buildConfigField 'boolean', 'TELEMETRY', 'false'", True,
+     "TELEMETRY выключен во всех типах сборки"),
+    (f"{FENIX}/build.gradle", r"buildConfigField 'boolean', 'CRASH_REPORTING', 'false'", True,
+     "CRASH_REPORTING выключен"),
+    (f"{FENIX}/build.gradle", r"buildConfigField 'boolean', '(TELEMETRY|CRASH_REPORTING)', 'true'", False,
+     "нигде не включаются TELEMETRY и CRASH_REPORTING"),
+    (f"{FENIX}/build.gradle", r"rootDir\}/\.(sentry_token|adjust_token|nimbus|mls_token|gps_integrity_token)", False,
+     "токены не читаются из файлов"),
+    (f"{FENIX}/build.gradle", r"libs\.adjust|libs\.sentry|lib-crash-sentry|libs\.play\.services\.ads\.id", False,
+     "нет Adjust, Sentry и рекламного идентификатора Google"),
+    (f"{FENIX}/src/main/AndroidManifest.xml", r"com\.adjust", False,
+     "в манифесте нет ресивера и разрешения Adjust"),
+    (f"{SRC}/components/GleanHelper.kt", r"uploadEnabled = false,", True,
+     "Glean запускается без отправки"),
+    (f"{SRC}/components/GleanHelper.kt", r'NO_UPLOAD_ENDPOINT = "https://127\.0\.0\.1"', True,
+     "сервер Glean — localhost"),
+    (f"{SRC}/components/GleanHelper.kt", r"supportsOhttp = true", False,
+     "Glean без OHTTP"),
+    (f"{SRC}/experiments/NimbusSetup.kt", r"val serverSettings: NimbusServerSettings\? = null", True,
+     "Nimbus не скачивает эксперименты"),
+    (f"{SRC}/components/Analytics.kt", r"SentryService|AdjustMetricsService", False,
+     "в Analytics нет Sentry и Adjust"),
+    (f"{SRC}/components/Analytics.kt", r"enabled = false,\s*\n\s*nonFatalCrashIntent", True,
+     "CrashReporter выключен"),
+    (f"{SRC}/utils/Settings.kt",
+     r"pref_key_telemetry\),\s*\n\s*default = false", True, "сбор данных выключен по умолчанию"),
+    (f"{SRC}/utils/Settings.kt",
+     r"pref_key_enable_contile\),\s*\n\s*default = false", True, "спонсорские плитки выключены"),
+    (f"{SRC}/utils/Settings.kt",
+     r"pref_key_pocket_sponsored_stories\),\s*\n\s*defaultValue = \{ false \}", True,
+     "спонсорские истории выключены"),
+    (f"{SRC}/utils/Settings.kt",
+     r"pref_key_enable_shake_to_summarize\),\s*\n\s*default = false", True,
+     "облачный пересказ страниц выключен"),
+    (f"{SRC}/utils/Settings.kt",
+     r"pref_key_enable_listen_to_page\),\s*\n\s*default = false", True, "озвучка страниц выключена"),
+
+    # Аккаунт Mozilla и синхронизация
+    (f"{SRC}/settings/SettingsFragment.kt", r"hideRufoxRemovedPreferences\(\)\n    \}", True,
+     "SettingsFragment прячет убранные пункты в конце setupPreferences"),
+    (f"{SRC}/settings/account/AccountUiView.kt", r"preferenceSignIn\.isVisible = true", False,
+     "пункт входа в аккаунт никогда не показывается"),
+    (f"{SRC}/settings/SyncPreferenceView.kt", r"syncPreference\.isVisible = false", True,
+     "переключатели синхронизации паролей и карт скрыты"),
+    (f"{SRC}/components/menu/configuration/HomeMenuConfiguration.kt", r"listOf\([^)]*MozillaAccount", False,
+     "в меню главной нет пункта аккаунта"),
+    (f"{SRC}/components/menu/configuration/BrowserMenuConfiguration.kt", r"listOf\([^)]*MozillaAccount", False,
+     "в меню браузера нет пункта аккаунта"),
+    (f"{SRC}/components/menu/compose/MainMenu.kt", r"\n\s+MozillaAccountMenuItem\(", False,
+     "старое меню не показывает пункт аккаунта"),
+    (f"{SRC}/onboarding/view/OnboardingMapper.kt", r"OnboardingCardType\.SYNC_SIGN_IN -> false", True,
+     "в онбординге нет страницы входа"),
+    (f"{SRC}/bookmarks/BookmarksScreen.kt", r"showSignIn = true", False,
+     "в закладках нет кнопки «Войти»"),
+    (f"{FENIX}/src/main/res/layout/fragment_share.xml",
+     r'android:id="@\+id/devicesShareGroup"[^/]*android:visibility="gone"', True,
+     "в «Поделиться» нет отправки на устройства"),
+    (f"{SRC}/components/SettingsSearchProviders.kt",
+     r"DataChoicesSearchProvider|AIControlsSearchProvider|FirefoxLabsSettingsSearchProvider", False,
+     "поиск по настройкам не находит убранные экраны"),
+    (f"{SRC}/components/Components.kt", r"RUFOX_REMOVED_PREFERENCES\.forEach", True,
+     "убранные пункты исключены из поиска по настройкам"),
+]
+
+REMOVED_FILE = f"{SRC}/settings/RufoxRemovedPreferences.kt"
+REMOVED_KEYS = {
+    "pref_key_sign_in", "pref_key_account_category", "pref_key_account", "pref_key_account_auth_error",
+    "pref_key_sync_debug", "pref_key_ai_controls", "pref_key_data_choices", "pref_key_firefox_labs",
+    "pref_key_remote_improvements", "pref_key_rate", "pref_key_email_masks",
+    "pref_key_ip_protection_settings",
+}
+
+# Пункты главного экрана настроек Firefox 161, которые остаются в Rufox.
+KNOWN_SETTINGS = {
+    "pref_key_search_settings", "pref_key_tabs", "pref_key_home", "pref_key_customize",
+    "pref_key_passwords", "pref_key_credit_cards", "pref_key_accessibility", "pref_key_language",
+    "pref_key_translation", "pref_key_page_summaries", "pref_key_import_bookmarks",
+    "pref_key_make_default_browser", "pref_key_privacy_security_category", "pref_key_private_browsing",
+    "pref_key_https_only_settings", "pref_key_doh_settings", "pref_key_tracking_protection_settings",
+    "pref_key_site_permissions", "pref_key_delete_browsing_data",
+    "pref_key_delete_browsing_data_on_quit_preference", "pref_key_notifications", "pref_key_advanced",
+    "pref_key_addons", "pref_key_install_local_addon", "pref_key_override_amo_collection",
+    "pref_key_link_sharing", "pref_key_open_links_in_apps", "pref_key_downloads", "pref_key_leakcanary",
+    "pref_key_remote_debugging", "pref_key_enable_gecko_logs", "pref_key_local_network_access",
+    "pref_key_about", "pref_key_debug_settings", "pref_key_nimbus_experiments", "pref_key_start_profiler",
+}
+# Пункты, которые Rufox добавляет сам.
+RUFOX_SETTINGS: set[str] = set()
+
+
+def main() -> int:
+    problems: list[str] = []
+
+    for rel, pattern, must_match, meaning in INVARIANTS:
+        path = TREE / rel
+        if not path.exists():
+            problems.append(f"{rel}: файла больше нет, проверьте «{meaning}»")
+            continue
+        found = re.search(pattern, path.read_text(encoding="utf-8")) is not None
+        if found != must_match:
+            problems.append(f"{rel}: нарушено «{meaning}»")
+
+    removed_src = (TREE / REMOVED_FILE).read_text(encoding="utf-8")
+    listed = set(re.findall(r"R\.string\.(pref_key_\w+)", removed_src))
+    if listed != REMOVED_KEYS:
+        problems.append(f"{REMOVED_FILE}: список убранных пунктов разошёлся со скриптом: "
+                        f"{sorted(listed ^ REMOVED_KEYS)}")
+
+    prefs = (TREE / f"{FENIX}/src/main/res/xml/preferences.xml").read_text(encoding="utf-8")
+    keys = set(re.findall(r'android:key="@string/(pref_key_\w+)"', prefs))
+    for key in sorted(REMOVED_KEYS - keys):
+        problems.append(f"preferences.xml: пропал пункт {key}; проверьте, не переехал ли он под другим ключом")
+    new = keys - KNOWN_SETTINGS - REMOVED_KEYS - RUFOX_SETTINGS
+    for key in sorted(new):
+        problems.append(f"preferences.xml: новый пункт настроек {key}. Если он про аккаунт, синхронизацию, "
+                        "сбор данных, эксперименты или ИИ — добавьте его в RufoxRemovedPreferences.kt, "
+                        "иначе — в KNOWN_SETTINGS этого скрипта")
+
+    if problems:
+        print("Проверка вырезанных функций Rufox не прошла:")
+        for problem in problems:
+            print(f"  - {problem}")
+        return 1
+    print(f"OK: {len(INVARIANTS)} правок на месте, новых пунктов настроек нет")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

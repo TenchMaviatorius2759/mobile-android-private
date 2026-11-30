@@ -28,6 +28,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Проверить, что вырезанное не вернулось
+        run: python3 rurefox/scripts/check-removed-features.py
+
       - name: Подготовить раннер
         run: rurefox/scripts/ci-setup.sh
 

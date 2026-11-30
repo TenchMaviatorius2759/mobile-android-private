@@ -36,41 +36,15 @@ class AccountUiView(
         )
 
     /**
-     * Updates the UI to reflect current account state. Possible conditions are logged-in without problems, logged-out,
-     * and logged-in but needs to re-authenticate.
+     * Rufox has no Mozilla account: sign-in and account preferences are always hidden.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun updateAccountUIState(context: Context, profile: Profile?) {
-        val account = accountManager.authenticatedAccount()
-
-        // Signed-in, no problems.
-        if (account != null && !accountManager.accountNeedsReauth()) {
-            preferenceSignIn.isVisible = false
-
-            accountPreferenceUpdater.update(context, profile)
-
-            preferenceSignIn.onPreferenceClickListener = null
-            preferenceFirefoxAccountAuthError.isVisible = false
-            preferenceFirefoxAccount.isVisible = true
-            accountPreferenceCategory.isVisible = true
-
-            // Signed-in, need to re-authenticate.
-        } else if (account != null && accountManager.accountNeedsReauth()) {
-            preferenceFirefoxAccount.isVisible = false
-            preferenceFirefoxAccountAuthError.isVisible = true
-            accountPreferenceCategory.isVisible = true
-
-            preferenceSignIn.isVisible = false
-            preferenceSignIn.onPreferenceClickListener = null
-
-            preferenceFirefoxAccountAuthError.email = profile?.email
-
-            // Signed-out.
-        } else {
-            preferenceSignIn.isVisible = true
-            preferenceFirefoxAccount.isVisible = false
-            preferenceFirefoxAccountAuthError.isVisible = false
-            accountPreferenceCategory.isVisible = false
-        }
+        preferenceSignIn.isVisible = false
+        preferenceSignIn.onPreferenceClickListener = null
+        preferenceFirefoxAccount.isVisible = false
+        preferenceFirefoxAccountAuthError.isVisible = false
+        accountPreferenceCategory.isVisible = false
     }
 
     /** Cancel any running coroutine jobs for loading account images. */
