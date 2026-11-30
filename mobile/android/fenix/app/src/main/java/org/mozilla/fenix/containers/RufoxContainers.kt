@@ -57,7 +57,7 @@ internal object RufoxContainers {
      */
     fun showPicker(context: Context, currentContextId: String?, onPicked: (Container) -> Unit) {
         val choices = all.filter { it.contextId != currentContextId }
-        val labels = choices.map { container ->
+        val labels: List<CharSequence> = choices.map { container ->
             val name = context.getString(container.nameRes)
             SpannableString("●  $name").apply {
                 setSpan(ForegroundColorSpan(container.color.toArgb()), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
