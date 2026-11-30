@@ -30,6 +30,7 @@ import org.mozilla.fenix.browser.applinks.OpenInAppMenuItemProvider
 import org.mozilla.fenix.browser.applinks.OpenInFirefoxMenuItemProvider
 import org.mozilla.fenix.browser.menu.MoreMenuItemsProvider
 import org.mozilla.fenix.browser.menu.MoveToNormalTabsMenuItemProvider
+import org.mozilla.fenix.browser.menu.ViewSourceMenuItemProvider
 import org.mozilla.fenix.browser.readermode.ReaderViewMenuItemProvider
 import org.mozilla.fenix.collections.SaveToCollectionMenuItemProvider
 import org.mozilla.fenix.components.AppStore
@@ -300,6 +301,13 @@ class MenuItemProvidersFactory(
                     browserStore = browserStore,
                     target = target,
                     printContent = useCases.sessionUseCases.printContent,
+                )
+
+            FenixMenuItem.ViewSource ->
+                ViewSourceMenuItemProvider(
+                    browserStore = browserStore,
+                    target = target,
+                    tabsUseCases = useCases.tabsUseCases,
                 )
 
             FenixMenuItem.History -> HistoryMenuItemProvider(target = target)

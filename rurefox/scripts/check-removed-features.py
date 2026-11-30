@@ -143,6 +143,10 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     ("mobile/android/app/geckoview-prefs.js", r'pref\("browser\.safebrowsing\.downloads\.remote\.enabled", false\);',
      True, "сведения о загрузках не уходят в Google"),
 
+    # Исходный код страницы
+    (f"{SRC}/components/menu/configuration/BrowserMenuConfiguration.kt", r"Print,\s*\n\s*ViewSource,", True,
+     "в меню «Ещё» есть «Исходный код страницы»"),
+
     # about:config
     (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxGeckoPrefsFragment\(\)", True,
      "пункт about:config открывает экран параметров"),

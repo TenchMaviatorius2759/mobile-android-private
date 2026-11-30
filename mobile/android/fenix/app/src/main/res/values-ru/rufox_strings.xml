@@ -43,4 +43,5 @@
     <string name="rufox_tracking_check_fix">Отключить</string>
     <string name="rufox_tracking_check_show">Показать параметры</string>
     <string name="rufox_tracking_check_hide">Скрыть</string>
+    <string name="rufox_view_source">Исходный код страницы</string>
 </resources>

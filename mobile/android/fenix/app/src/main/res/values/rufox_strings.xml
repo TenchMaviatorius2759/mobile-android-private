@@ -38,4 +38,5 @@
     <string name="rufox_tracking_check_fix">Turn off</string>
     <string name="rufox_tracking_check_show">Show settings</string>
     <string name="rufox_tracking_check_hide">Hide</string>
+    <string name="rufox_view_source">View page source</string>
 </resources>

@@ -33,6 +33,7 @@ import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Share
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Shortcut
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SummarizePage
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Translate
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.ViewSource
 import org.mozilla.fenix.components.menu.configuration.MenuPresentationMode.Grid
 import org.mozilla.fenix.components.menu.configuration.MenuPresentationMode.Row
 
@@ -146,6 +147,7 @@ object BrowserMenuConfiguration {
                                     OpenInApp,
                                     SaveAsPdf,
                                     Print,
+                                    ViewSource,
                                 )
                             ),
                         ),
