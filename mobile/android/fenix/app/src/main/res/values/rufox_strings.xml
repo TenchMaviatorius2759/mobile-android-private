@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<resources>
+    <string name="rufox_bookmarks_more_options">More options</string>
+    <string name="rufox_bookmarks_export_menu">Export bookmarks</string>
+    <plurals name="rufox_bookmarks_exported">
+        <item quantity="one">Exported %d bookmark</item>
+        <item quantity="other">Exported %d bookmarks</item>
+    </plurals>
+    <string name="rufox_bookmarks_export_failed">Couldn’t export bookmarks</string>
+</resources>

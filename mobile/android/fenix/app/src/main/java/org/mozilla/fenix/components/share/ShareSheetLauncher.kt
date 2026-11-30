@@ -245,6 +245,7 @@ class DefaultShareSheetLauncher(
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Suppress("UNUSED_PARAMETER")
     private fun ShareSheetChooserAction.toChooserAction(
         applicationContext: Context,
         id: String,
@@ -256,8 +257,7 @@ class DefaultShareSheetLauncher(
         when (this) {
             ShareSheetChooserAction.SAVE_PDF -> savePDFChooserAction(applicationContext, id)
             ShareSheetChooserAction.PRINT -> printAction(applicationContext, id)
-            ShareSheetChooserAction.SEND_TO_DEVICES ->
-                sendToDevicesAction(applicationContext, listOf(url), listOf(title.orEmpty()), isPrivate)
+            ShareSheetChooserAction.SEND_TO_DEVICES -> null
             ShareSheetChooserAction.QR_CODE -> qrCodeAction
         }
 
@@ -318,6 +318,7 @@ class DefaultShareSheetLauncher(
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Suppress("UNUSED_PARAMETER")
     private fun ShareSheetChooserAction.toChooserAction(
         applicationContext: Context,
         urls: List<String>,
@@ -328,7 +329,7 @@ class DefaultShareSheetLauncher(
         when (this) {
             ShareSheetChooserAction.SAVE_PDF -> null
             ShareSheetChooserAction.PRINT -> null
-            ShareSheetChooserAction.SEND_TO_DEVICES -> sendToDevicesAction(applicationContext, urls, titles, isPrivate)
+            ShareSheetChooserAction.SEND_TO_DEVICES -> null
             ShareSheetChooserAction.QR_CODE -> qrCodeAction
         }
 

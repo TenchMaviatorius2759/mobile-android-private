@@ -89,6 +89,18 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "поиск по настройкам не находит убранные экраны"),
     (f"{SRC}/components/Components.kt", r"RUFOX_REMOVED_PREFERENCES\.forEach", True,
      "убранные пункты исключены из поиска по настройкам"),
+    (f"{SRC}/components/share/ShareSheetLauncher.kt", r"SEND_TO_DEVICES ->\s*\n?\s*sendToDevicesAction", False,
+     "в системном окне «Поделиться» нет отправки на устройства"),
+
+    # Экспорт закладок
+    (f"{SRC}/bookmarks/export/BookmarksHtmlExporter.kt", r"script-src 'none'", True,
+     "экспортированный файл закладок запрещает скрипты"),
+    (f"{SRC}/bookmarks/BookmarksMiddleware.kt", r"ExportBookmarksClicked -> exportBookmarks\(\)", True,
+     "пункт «Экспорт закладок» обрабатывается"),
+    (f"{SRC}/bookmarks/BookmarkFragment.kt", r"exportBookmarks = \{", True,
+     "фрагмент закладок передаёт экспорт в middleware"),
+    (f"{SRC}/bookmarks/BookmarksScreen.kt", r"R\.string\.rufox_bookmarks_export_menu", True,
+     "в меню закладок есть «Экспорт закладок»"),
 ]
 
 REMOVED_FILE = f"{SRC}/settings/RufoxRemovedPreferences.kt"

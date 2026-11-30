@@ -898,11 +898,11 @@ private fun BookmarksListTopBarActionsNoSelection(
                 tint = MaterialTheme.colorScheme.onSurface,
             )
         }
-    } else if (store.state.showBookmarksImport) {
+    } else {
         Box {
             IconButton(
                 onClick = { store.dispatch(RootOverflowMenuClicked) },
-                contentDescription = stringResource(R.string.bookmark_import_bookmarks_button_content_description),
+                contentDescription = stringResource(R.string.rufox_bookmarks_more_options),
             ) {
                 Icon(
                     painter = painterResource(iconsR.drawable.mozac_ic_more_vertical_round_24),
@@ -985,11 +985,15 @@ private fun RootBookmarksOverflowMenu(store: BookmarksStore) {
         .collectAsState(initial = store.state.rootMenuShown)
 
     val menuItems =
-        listOf(
+        listOfNotNull(
             MenuItem.TextItem(
                 text = Text.Resource(R.string.bookmark_import_menu_button),
                 onClick = { store.dispatch(ImportAction.ImportFileClicked.FromMenu) },
-            )
+            ).takeIf { store.state.showBookmarksImport },
+            MenuItem.TextItem(
+                text = Text.Resource(R.string.rufox_bookmarks_export_menu),
+                onClick = { store.dispatch(ExportBookmarksClicked) },
+            ),
         )
 
     DropdownMenu(

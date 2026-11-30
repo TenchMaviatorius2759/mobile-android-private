@@ -5,10 +5,12 @@
 package org.mozilla.fenix.bookmarks
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
@@ -18,7 +20,10 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavDirections
 import androidx.navigation.NavHostController
 import androidx.navigation.fragment.findNavController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarState
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarStore
 import mozilla.components.compose.browser.toolbar.store.Mode
@@ -26,6 +31,7 @@ import mozilla.components.lib.state.helpers.StoreProvider.Companion.fragmentStor
 import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
 import org.mozilla.fenix.HomeActivity
 import org.mozilla.fenix.R
+import org.mozilla.fenix.bookmarks.export.BookmarksHtmlExporter
 import org.mozilla.fenix.bookmarks.importer.FenixImporterEvent
 import org.mozilla.fenix.components.LensFeature
 import org.mozilla.fenix.components.QrScanFenixFeature
@@ -45,6 +51,9 @@ import org.mozilla.fenix.search.BrowserToolbarSearchMiddleware
 import org.mozilla.fenix.search.BrowserToolbarSearchStatusSyncMiddleware
 import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.theme.FirefoxTheme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** The screen that displays the user's bookmark list in their Library. */
 @Suppress("TooManyFunctions", "LargeClass")
@@ -80,6 +89,11 @@ class BookmarkFragment : Fragment(), SystemInsetsPaddedFragment {
         }
 
     private val importResultFlow = MutableSharedFlow<FenixImporterEvent>(extraBufferCapacity = 1)
+
+    private val exportBookmarksLauncher: ActivityResultLauncher<String> =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
+            uri?.let { writeBookmarksExport(it) }
+        }
 
     @Suppress("LongMethod")
     override fun onCreateView(
@@ -150,6 +164,9 @@ class BookmarkFragment : Fragment(), SystemInsetsPaddedFragment {
                                                 childFragmentManager,
                                                 ImportBookmarksDialogFragment.TAG,
                                             )
+                                    },
+                                    exportBookmarks = {
+                                        exportBookmarksLauncher.launch(exportFileName())
                                     },
                                     shareBookmarks = { bookmarks ->
                                         val shareItems =
@@ -282,5 +299,30 @@ class BookmarkFragment : Fragment(), SystemInsetsPaddedFragment {
                 R.id.bookmarkFragment,
                 directions,
             )
+    }
+
+    private fun exportFileName(): String =
+        "rufox-bookmarks-${SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())}.html"
+
+    private fun writeBookmarksExport(uri: Uri) {
+        val context = requireContext().applicationContext
+        val storage = context.bookmarkStorage
+        val rootTitles = composeRootTitles(context)
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri, "wt") ?: error("No output stream")
+                }.mapCatching { stream ->
+                    BookmarksHtmlExporter.export(storage, stream, rootTitles).getOrThrow()
+                }
+            }
+            val message = result.fold(
+                onSuccess = { count ->
+                    context.resources.getQuantityString(R.plurals.rufox_bookmarks_exported, count, count)
+                },
+                onFailure = { context.getString(R.string.rufox_bookmarks_export_failed) },
+            )
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
     }
 }

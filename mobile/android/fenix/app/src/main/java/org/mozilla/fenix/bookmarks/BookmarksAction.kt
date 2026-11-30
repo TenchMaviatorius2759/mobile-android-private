@@ -229,6 +229,8 @@ internal data object RootOverflowMenuClicked : BookmarksAction
 
 internal data object RootOverflowMenuDismissed : BookmarksAction
 
+internal data object ExportBookmarksClicked : BookmarksAction
+
 internal sealed class ImportAction : BookmarksAction {
     internal data object ImportStarted : ImportAction()
 
