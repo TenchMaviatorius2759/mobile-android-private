@@ -27,6 +27,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.FileChannel
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -986,13 +987,26 @@ abstract class AbstractFetchDownloadService : Service() {
                 shouldUseScopedStorage = shouldUseScopedStorage(),
                 onUpdateState = ::updateDownloadState,
                 block = { outStream ->
+                    val canSplit =
+                        !append &&
+                            SegmentedDownload.canSplit(response.status, response.headers, newDownloadState.contentLength)
+                    val channel =
+                        if (canSplit) {
+                            SegmentedDownload.seekableChannel(outStream)
+                        } else {
+                            null
+                        }
                     copyInChunkStatus =
-                        copyInChunks(
-                            downloadJobState = currentDownloadJobState,
-                            inStream = inStream,
-                            outStream = outStream,
-                            downloadWithHttpClient = usesHttpClient,
-                        )
+                        if (channel != null) {
+                            copyInSegments(currentDownloadJobState, inStream, channel)
+                        } else {
+                            copyInChunks(
+                                downloadJobState = currentDownloadJobState,
+                                inStream = inStream,
+                                outStream = outStream,
+                                downloadWithHttpClient = usesHttpClient,
+                            )
+                        }
                 },
             )
 
@@ -1002,8 +1016,55 @@ abstract class AbstractFetchDownloadService : Service() {
         }
     }
 
+    /**
+     * Downloads a large file over several connections (see [SegmentedDownload]). Progress is the
+     * total of all parts; if the download stops early, it is set to the contiguous prefix left in
+     * the file so that resuming continues over a single connection.
+     */
+    private fun copyInSegments(
+        downloadJobState: DownloadJobState,
+        inStream: InputStream,
+        channel: FileChannel,
+    ): CopyInChuckStatus {
+        val download = downloadJobState.state
+        val contentLength = download.contentLength ?: return CopyInChuckStatus.COMPLETED
+        val throttleUpdateDownload =
+            throttleLatest<Long>(
+                PROGRESS_UPDATE_INTERVAL,
+                coroutineScope = ioScope,
+            ) { copiedBytes ->
+                updateDownloadState(downloadJobState.state.copy(currentBytesCopied = copiedBytes))
+            }
+
+        val result =
+            SegmentedDownload(
+                client = httpClient,
+                requestForRange = { range ->
+                    Request(
+                        url = download.url.sanitizeURL(),
+                        headers = MutableHeaders(RANGE to range),
+                        private = download.private,
+                        referrerUrl = download.referrerUrl,
+                    )
+                },
+                isActive = { getDownloadJobStatus(downloadJobState) == DOWNLOADING },
+                onProgress = { copied ->
+                    downloadJobState.currentBytesCopied = copied
+                    throttleUpdateDownload(copied)
+                },
+            ).run(primary = inStream, channel = channel, contentLength = contentLength)
+
+        downloadJobState.currentBytesCopied =
+            when (result) {
+                SegmentedDownload.Result.Completed -> contentLength
+                is SegmentedDownload.Result.Stopped -> result.completeBytes
+            }
+        updateDownloadState(downloadJobState.state.copy(currentBytesCopied = downloadJobState.currentBytesCopied))
+        return CopyInChuckStatus.COMPLETED
+    }
+
     companion object {
-        private const val CHUNK_SIZE = 32 * 1024
+        private const val CHUNK_SIZE = 128 * 1024
         private const val PARTIAL_CONTENT_STATUS = 206
         private const val OK_STATUS = 200
 

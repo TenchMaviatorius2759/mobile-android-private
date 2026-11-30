@@ -128,6 +128,11 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/components/toolbar/BrowserToolbarComposable.kt", r"rufoxFadeAbove\(", True,
      "над нижней панелью браузера плавный переход"),
 
+    # Многопоточная загрузка
+    ("mobile/android/android-components/components/feature/downloads/src/main/java/mozilla/components/feature/"
+     "downloads/AbstractFetchDownloadService.kt", r"copyInSegments\(currentDownloadJobState", True,
+     "большие файлы качаются в несколько потоков"),
+
     # Контейнеры
     (f"{SRC}/browser/BrowserFragment.kt", r"withRufoxContainerCandidate\(context\)", True,
      "в меню ссылки есть «Открыть в контейнере»"),
