@@ -2,8 +2,9 @@
 
 Rufox — личная сборка Firefox для Android: корень Минцифры для российских
 сайтов, экспорт закладок в HTML, вкладки в стиле Chrome со свайпом между
-обычными и инкогнито, контейнеры, экран about:config с описаниями. Без
-телеметрии, рекламы и аккаунта Mozilla.
+обычными и инкогнито, контейнеры, тёмная тема сайтов, многопоточные
+загрузки, выбор переводчика, просмотр исходного кода и экран about:config
+с описаниями. Без телеметрии, рекламы и аккаунта Mozilla.
 
 Это приватный репозиторий с кодом
 [mozilla-firefox/firefox](https://github.com/mozilla-firefox/firefox),
@@ -60,6 +61,12 @@ git rebase --continue
 | Вкладки как в Chrome: две страницы, свайп, панель внизу | `fenix/tabstray/` |
 | Контейнеры для вкладок | `fenix/containers/`, `WindowFeature.kt` |
 | Экран about:config в настройках | `fenix/settings/rufox/` |
+| Gecko больше ничего не отправляет сам | `mobile/android/app/geckoview-prefs.js` |
+| Исходный код страницы в меню | `fenix/browser/menu/ViewSourceMenuItemProvider.kt` |
+| Выбор провайдера перевода | `fenix/translations/` |
+| Тёмная тема для сайтов | `fenix/darkmode/`, `assets/extensions/darkreader/`, `rurefox/darkreader/` |
+| Progressive blur под нижней панелью вкладок | `tabstray/ui/tabstray/RufoxProgressiveBlur.kt`, `toolbar/RufoxToolbarFade.kt` |
+| Многопоточная загрузка больших файлов | `feature/downloads/SegmentedDownload.kt` в android-components |
 
 Имена пакетов по типам сборки:
 
