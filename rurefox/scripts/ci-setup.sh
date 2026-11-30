@@ -32,13 +32,18 @@ sudo chown "$(id -u):$(id -g)" "$work"
 
 # Пик памяти при сборке Rust-части Gecko (style, gkrust) больше 13 ГБ.
 # zram сжимает память и намного быстрее swap на диске, но есть не на всех ядрах.
-if sudo modprobe zram 2>/dev/null && [ -e /sys/block/zram0/disksize ]; then
+setup_zram() {
+  sudo modprobe zram 2>/dev/null || return 1
+  [ -e /sys/block/zram0/disksize ] || return 1
+  # На части образов zram0 уже настроен: его надо сбросить, иначе размер не задать.
+  echo 1 | sudo tee /sys/block/zram0/reset >/dev/null 2>&1 || true
   echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null 2>&1 || true
-  echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null
-  sudo mkswap /dev/zram0 >/dev/null
-  sudo swapon -p 100 /dev/zram0
+  echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null || return 1
+  sudo mkswap /dev/zram0 >/dev/null || return 1
+  sudo swapon -p 100 /dev/zram0 || return 1
   sudo sysctl -q vm.swappiness=100
-fi
+}
+setup_zram || echo "zram недоступен, только swap на диске"
 sudo fallocate -l 10G "$work/swapfile"
 sudo chmod 600 "$work/swapfile"
 sudo mkswap "$work/swapfile" >/dev/null
