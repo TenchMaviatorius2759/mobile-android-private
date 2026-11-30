@@ -1,8 +1,9 @@
 # rurefox
 
-Личная сборка Firefox для Android: корень Минцифры для российских сайтов,
-экспорт закладок в HTML, вкладки и группы в стиле Chrome, свайпы между
-разделами, без телеметрии и рекламы.
+Rufox — личная сборка Firefox для Android: корень Минцифры для российских
+сайтов, экспорт закладок в HTML, вкладки в стиле Chrome со свайпом между
+обычными и инкогнито, контейнеры, экран about:config с описаниями. Без
+телеметрии, рекламы и аккаунта Mozilla.
 
 Это приватный репозиторий с кодом
 [mozilla-firefox/firefox](https://github.com/mozilla-firefox/firefox),
@@ -53,6 +54,12 @@ git rebase --continue
 | Glean и Nimbus больше не ходят в сеть | `GleanHelper.kt`, `NimbusSetup.kt` |
 | Телеметрия и спонсорский контент выключены по умолчанию | `utils/Settings.kt` |
 | Сборка и релиз на GitHub Actions | `.github/workflows/rurefox-*.yml`, `mozconfig/` |
+| Rufox: имя приложения и иконка с гербом | `fenix/app/src/release/res/`, `rurefox/branding/` |
+| Убрать аккаунт Mozilla, синхронизацию и лишние пункты настроек | меню, `SettingsFragment.kt`, `RufoxRemovedPreferences.kt` |
+| Экспорт закладок в HTML | `fenix/bookmarks/export/`, `BookmarkFragment.kt` |
+| Вкладки как в Chrome: две страницы, свайп, панель внизу | `fenix/tabstray/` |
+| Контейнеры для вкладок | `fenix/containers/`, `WindowFeature.kt` |
+| Экран about:config в настройках | `fenix/settings/rufox/` |
 
 Имена пакетов по типам сборки:
 
@@ -63,8 +70,8 @@ git rebase --continue
 | nightly | `org.rurefox.minc.nightly` |
 | debug | `org.rurefox.minc.debug` |
 
-Название и иконка пока как у Firefox. На главном экране будут два
-одинаковых значка, если стоит и обычный Firefox.
+На главном экране приложение называется Rufox, иконка — герб на красном
+фоне, так что с обычным Firefox не спутать.
 
 ## Сертификат Минцифры
 
