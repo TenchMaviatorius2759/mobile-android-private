@@ -5,6 +5,7 @@
 package org.mozilla.fenix.settings.rufox
 
 import androidx.annotation.StringRes
+import mozilla.components.concept.engine.preferences.BrowserPreference
 import org.mozilla.fenix.R
 
 /**
@@ -213,4 +214,52 @@ internal object RufoxGeckoPrefsCatalog {
     )
 
     val allNames: List<String> = sections.flatMap { section -> section.prefs.map { it.name } }
+}
+
+/**
+ * A Gecko preference that, left at Mozilla's value, would report data or probe the network on its
+ * own. Rufox ships the safe value in geckoview-prefs.js; the screen shows whether it still holds.
+ *
+ * @property name The Gecko preference name.
+ * @property safeValue The value that keeps it quiet: a [Boolean] or a [String].
+ */
+internal data class RufoxTrackingCheck(
+    val name: String,
+    val safeValue: Any,
+) {
+    /** A preference missing from this Gecko build can't report anything, so it counts as safe. */
+    fun isSafe(pref: BrowserPreference<*>?): Boolean = pref?.value == null || pref.value == safeValue
+}
+
+/** The tracking checks, kept in step with the Rufox block in geckoview-prefs.js. */
+internal object RufoxTrackingChecks {
+    val items: List<RufoxTrackingCheck> = listOf(
+        RufoxTrackingCheck("toolkit.telemetry.enabled", false),
+        RufoxTrackingCheck("toolkit.telemetry.unified", false),
+        RufoxTrackingCheck("toolkit.telemetry.archive.enabled", false),
+        RufoxTrackingCheck("toolkit.telemetry.server", "data:,"),
+        RufoxTrackingCheck("toolkit.telemetry.newProfilePing.enabled", false),
+        RufoxTrackingCheck("toolkit.telemetry.updatePing.enabled", false),
+        RufoxTrackingCheck("toolkit.telemetry.shutdownPingSender.enabled", false),
+        RufoxTrackingCheck("toolkit.telemetry.firstShutdownPing.enabled", false),
+        RufoxTrackingCheck("toolkit.telemetry.bhrPing.enabled", false),
+        RufoxTrackingCheck("toolkit.telemetry.user_characteristics_ping.opt-out", true),
+        RufoxTrackingCheck("toolkit.telemetry.dap.leader.url", ""),
+        RufoxTrackingCheck("toolkit.telemetry.dap.helper.url", ""),
+        RufoxTrackingCheck("datareporting.policy.dataSubmissionEnabled", false),
+        RufoxTrackingCheck("datareporting.healthreport.uploadEnabled", false),
+        RufoxTrackingCheck("datareporting.usage.uploadEnabled", false),
+        RufoxTrackingCheck("network.connectivity-service.enabled", false),
+        RufoxTrackingCheck("network.captive-portal-service.enabled", false),
+        RufoxTrackingCheck("browser.region.update.enabled", false),
+        RufoxTrackingCheck("browser.region.network.url", ""),
+        RufoxTrackingCheck("extensions.getAddons.cache.enabled", false),
+        RufoxTrackingCheck("extensions.systemAddon.update.enabled", false),
+        RufoxTrackingCheck("browser.safebrowsing.downloads.remote.enabled", false),
+        RufoxTrackingCheck("browser.safebrowsing.provider.google4.dataSharing.enabled", false),
+        RufoxTrackingCheck("browser.send_pings", false),
+        RufoxTrackingCheck("browser.ipProtection.enabled", false),
+    )
+
+    val names: List<String> = items.map { it.name }
 }

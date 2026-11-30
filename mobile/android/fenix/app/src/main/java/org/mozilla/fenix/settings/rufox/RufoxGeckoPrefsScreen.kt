@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -47,6 +49,7 @@ import org.mozilla.fenix.R
  * @param onToggle Invoked with a boolean preference and its new value.
  * @param onChoice Invoked with an integer preference and the chosen value.
  * @param onReset Invoked to clear the user value of a preference.
+ * @param onFixTracking Invoked to set every tracking preference that is not safe to its safe value.
  */
 @Composable
 internal fun RufoxGeckoPrefsScreen(
@@ -56,8 +59,11 @@ internal fun RufoxGeckoPrefsScreen(
     onToggle: (String, Boolean) -> Unit,
     onChoice: (String, Int) -> Unit,
     onReset: (String) -> Unit,
+    onFixTracking: () -> Unit,
 ) {
     var choosing by remember { mutableStateOf<RufoxGeckoPref?>(null) }
+    var showTrackingList by remember { mutableStateOf(false) }
+    val unsafe = RufoxTrackingChecks.items.filter { !it.isSafe(prefs[it.name]) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
@@ -79,6 +85,18 @@ internal fun RufoxGeckoPrefsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+
+        if (prefs.isNotEmpty()) {
+            item(key = "tracking") {
+                TrackingCheckCard(
+                    unsafe = unsafe,
+                    prefs = prefs,
+                    expanded = showTrackingList,
+                    onToggleExpanded = { showTrackingList = !showTrackingList },
+                    onFix = onFixTracking,
                 )
             }
         }
@@ -117,6 +135,75 @@ internal fun RufoxGeckoPrefsScreen(
                 },
                 onDismiss = { choosing = null },
             )
+        }
+    }
+}
+
+@Composable
+private fun TrackingCheckCard(
+    unsafe: List<RufoxTrackingCheck>,
+    prefs: Map<String, BrowserPreference<*>>,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onFix: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
+                .padding(16.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.rufox_tracking_check_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text =
+                if (unsafe.isEmpty()) {
+                    stringResource(R.string.rufox_tracking_check_ok, RufoxTrackingChecks.items.size)
+                } else {
+                    pluralStringResource(R.plurals.rufox_tracking_check_found, unsafe.size, unsafe.size)
+                },
+            modifier = Modifier.padding(top = 4.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (unsafe.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (unsafe.isNotEmpty()) {
+                TextButton(onClick = onFix) {
+                    Text(text = stringResource(R.string.rufox_tracking_check_fix))
+                }
+            }
+            TextButton(onClick = onToggleExpanded) {
+                Text(
+                    text =
+                        stringResource(
+                            if (expanded) R.string.rufox_tracking_check_hide else R.string.rufox_tracking_check_show,
+                        ),
+                )
+            }
+        }
+        if (expanded) {
+            RufoxTrackingChecks.items.forEach { check ->
+                val safe = check.isSafe(prefs[check.name])
+                Row(modifier = Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (safe) "✓" else "!",
+                        modifier = Modifier.padding(end = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (safe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        text = check.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

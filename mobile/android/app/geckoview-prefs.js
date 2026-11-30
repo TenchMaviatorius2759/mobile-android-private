@@ -202,7 +202,7 @@ pref("extensions.experiments.enabled", false);
 pref("extensions.formautofill.addresses.capture.enabled", true);
 
 pref("extensions.getAddons.browseAddons", "https://addons.mozilla.org/%LOCALE%/android/collections/4757633/mob/?page=1&collection_sort=-popularity");
-pref("extensions.getAddons.cache.enabled", true);
+pref("extensions.getAddons.cache.enabled", false); // Rufox: no daily upload of add-on IDs
 pref("extensions.getAddons.get.url", "https://services.addons.mozilla.org/api/v4/addons/search/?guid=%IDS%&lang=%LOCALE%");
 pref("extensions.getAddons.langpacks.url", "https://services.addons.mozilla.org/api/v4/addons/language-tools/?app=android&type=language&appversion=%VERSION%");
 pref("extensions.getAddons.search.browseURL", "https://addons.mozilla.org/%LOCALE%/android/search?q=%TERMS%&platform=%OS%&appver=%VERSION%");
@@ -224,8 +224,8 @@ pref("extensions.manifestV2.actionsPopupURLRestricted", true);
 pref("extensions.strictCompatibility", false);
 
 // Allow system add-on updates (bug 1260213)
-pref("extensions.systemAddon.update.enabled", true);
-pref("extensions.systemAddon.update.url", "https://aus5.mozilla.org/update/3/SystemAddons/%VERSION%/%BUILD_ID%/%BUILD_TARGET%/%LOCALE%/%CHANNEL%/%OS_VERSION%/%DISTRIBUTION%/%DISTRIBUTION_VERSION%/update.xml");
+pref("extensions.systemAddon.update.enabled", false); // Rufox: no build/OS ping to aus5
+pref("extensions.systemAddon.update.url", "");
 
 pref("extensions.update.background.url", "https://versioncheck-bg.addons.mozilla.org/update/VersionCheck.php?reqVersion=%REQ_VERSION%&id=%ITEM_ID%&version=%ITEM_VERSION%&maxAppVersion=%ITEM_MAXAPPVERSION%&status=%ITEM_STATUS%&appID=%APP_ID%&appVersion=%APP_VERSION%&appOS=%APP_OS%&appABI=%APP_ABI%&locale=%APP_LOCALE%&currentAppVersion=%CURRENT_APP_VERSION%&updateType=%UPDATE_TYPE%&compatMode=%COMPATIBILITY_MODE%");
 pref("extensions.update.enabled", true);
@@ -384,6 +384,38 @@ pref("xpinstall.whitelist.add", "https://addons.mozilla.org");
 pref("xpinstall.whitelist.fileRequest", false);
 
 // Pref to enable the IP protection feature
-pref("browser.ipProtection.enabled", true);
+pref("browser.ipProtection.enabled", false); // Rufox: needs a Mozilla account
 pref("browser.ipProtection.guardian.endpoint", "https://vpn.mozilla.org/");
 pref("toolkit.ipProtection.android.authProvider", "fxa");
+
+// Rufox: nothing in Gecko reports to Mozilla or third parties on its own.
+// Remote Settings (OneCRL, CRLite, intermediates), Safe Browsing list updates
+// and add-on updates stay on: they protect the user. The list is checked by
+// rurefox/scripts/check-removed-features.py.
+pref("toolkit.telemetry.enabled", false);
+pref("toolkit.telemetry.archive.enabled", false);
+pref("toolkit.telemetry.server", "data:,");
+pref("toolkit.telemetry.newProfilePing.enabled", false);
+pref("toolkit.telemetry.updatePing.enabled", false);
+pref("toolkit.telemetry.shutdownPingSender.enabled", false);
+pref("toolkit.telemetry.firstShutdownPing.enabled", false);
+pref("toolkit.telemetry.bhrPing.enabled", false);
+pref("toolkit.telemetry.user_characteristics_ping.opt-out", true);
+pref("toolkit.telemetry.dap.leader.url", "");
+pref("toolkit.telemetry.dap.helper.url", "");
+pref("datareporting.policy.dataSubmissionEnabled", false);
+pref("datareporting.healthreport.uploadEnabled", false);
+pref("datareporting.usage.uploadEnabled", false);
+// Connectivity and captive-portal probes to firefox-portal-detection.com.
+// Android checks connectivity itself.
+pref("network.connectivity-service.enabled", false);
+pref("network.captive-portal-service.enabled", false);
+// Region lookup by IP through Mozilla's location service.
+pref("browser.region.update.enabled", false);
+pref("browser.region.network.url", "");
+// Download metadata to Google's application reputation service.
+pref("browser.safebrowsing.downloads.remote.enabled", false);
+pref("browser.safebrowsing.provider.google4.dataSharing.enabled", false);
+// Hyperlink auditing and speculative fetches of links a page asks for.
+pref("browser.send_pings", false);
+pref("network.prefetch-next", false);

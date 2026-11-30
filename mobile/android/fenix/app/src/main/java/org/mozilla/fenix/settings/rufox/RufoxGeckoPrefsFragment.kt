@@ -62,6 +62,7 @@ class RufoxGeckoPrefsFragment : Fragment(), SystemInsetsPaddedFragment {
                         onReset = { name -> setPref(name) { onSuccess, onError ->
                             engine.clearBrowserUserPref(name, onSuccess, onError)
                         } },
+                        onFixTracking = ::fixTracking,
                     )
                 }
             }
@@ -75,7 +76,7 @@ class RufoxGeckoPrefsFragment : Fragment(), SystemInsetsPaddedFragment {
 
     private fun reload() {
         engine.getBrowserPrefs(
-            prefs = RufoxGeckoPrefsCatalog.allNames,
+            prefs = RufoxGeckoPrefsCatalog.allNames + RufoxTrackingChecks.names,
             onSuccess = { list ->
                 onMain {
                     prefs = list.associateBy { it.pref }
@@ -90,7 +91,7 @@ class RufoxGeckoPrefsFragment : Fragment(), SystemInsetsPaddedFragment {
         name: String,
         write: (onSuccess: () -> Unit, onError: (Throwable) -> Unit) -> Unit,
     ) {
-        if (name !in RufoxGeckoPrefsCatalog.allNames) return
+        if (name !in RufoxGeckoPrefsCatalog.allNames && name !in RufoxTrackingChecks.names) return
         write(
             { onMain { reload() } },
             {
@@ -100,6 +101,22 @@ class RufoxGeckoPrefsFragment : Fragment(), SystemInsetsPaddedFragment {
                 }
             },
         )
+    }
+
+    private fun fixTracking() {
+        RufoxTrackingChecks.items
+            .filter { !it.isSafe(prefs[it.name]) }
+            .forEach { check ->
+                when (val safe = check.safeValue) {
+                    is Boolean -> setPref(check.name) { onSuccess, onError ->
+                        engine.setBrowserPref(check.name, safe, Branch.USER, onSuccess, onError)
+                    }
+                    is String -> setPref(check.name) { onSuccess, onError ->
+                        engine.setBrowserPref(check.name, safe, Branch.USER, onSuccess, onError)
+                    }
+                    else -> Unit
+                }
+            }
     }
 
     private fun onMain(block: () -> Unit) {

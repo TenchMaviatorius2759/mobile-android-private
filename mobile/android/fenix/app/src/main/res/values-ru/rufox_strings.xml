@@ -32,4 +32,15 @@
     <string name="rufox_gecko_prefs_reset">Сбросить</string>
     <string name="rufox_gecko_prefs_load_failed">Не удалось прочитать параметры движка</string>
     <string name="rufox_gecko_prefs_set_failed">Не удалось изменить параметр</string>
+    <string name="rufox_tracking_check_title">Проверка слежки</string>
+    <string name="rufox_tracking_check_ok">Все %d параметров отправки данных и проверок сети выключены</string>
+    <plurals name="rufox_tracking_check_found">
+        <item quantity="one">%d параметр может отправлять данные</item>
+        <item quantity="few">%d параметра могут отправлять данные</item>
+        <item quantity="many">%d параметров могут отправлять данные</item>
+        <item quantity="other">%d параметра могут отправлять данные</item>
+    </plurals>
+    <string name="rufox_tracking_check_fix">Отключить</string>
+    <string name="rufox_tracking_check_show">Показать параметры</string>
+    <string name="rufox_tracking_check_hide">Скрыть</string>
 </resources>

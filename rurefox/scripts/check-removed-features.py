@@ -131,6 +131,18 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/tabstray/ui/tabitems/TabGridTabItem.kt", r"RufoxContainerStripe\(tabId = tab\.id\)", True,
      "карточка вкладки в контейнере помечена цветом"),
 
+    # Слежка в настройках Gecko
+    ("mobile/android/app/geckoview-prefs.js", r'pref\("toolkit\.telemetry\.enabled", false\);', True,
+     "телеметрия Gecko выключена"),
+    ("mobile/android/app/geckoview-prefs.js", r'pref\("network\.connectivity-service\.enabled", false\);', True,
+     "нет проверок связи через firefox-portal-detection.com"),
+    ("mobile/android/app/geckoview-prefs.js", r'pref\("extensions\.getAddons\.cache\.enabled", true\)', False,
+     "список дополнений не уходит в AMO каждый день"),
+    ("mobile/android/app/geckoview-prefs.js", r'pref\("extensions\.systemAddon\.update\.enabled", true\)', False,
+     "нет пинга системных дополнений в aus5"),
+    ("mobile/android/app/geckoview-prefs.js", r'pref\("browser\.safebrowsing\.downloads\.remote\.enabled", false\);',
+     True, "сведения о загрузках не уходят в Google"),
+
     # about:config
     (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxGeckoPrefsFragment\(\)", True,
      "пункт about:config открывает экран параметров"),
@@ -189,6 +201,13 @@ def main() -> int:
         problems.append(f"preferences.xml: новый пункт настроек {key}. Если он про аккаунт, синхронизацию, "
                         "сбор данных, эксперименты или ИИ — добавьте его в RufoxRemovedPreferences.kt, "
                         "иначе — в KNOWN_SETTINGS этого скрипта")
+
+    gv_prefs = (TREE / "mobile/android/app/geckoview-prefs.js").read_text(encoding="utf-8")
+    checks_src = (TREE / f"{SRC}/settings/rufox/RufoxGeckoPrefsCatalog.kt").read_text(encoding="utf-8")
+    for name, value in re.findall(r'RufoxTrackingCheck\("([^"]+)", ([^)]+)\)', checks_src):
+        expected = f'pref("{name}", {value});'
+        if expected not in gv_prefs and f'pref("{name}", {value}); //' not in gv_prefs:
+            problems.append(f"geckoview-prefs.js: нет {expected}, а экран «Проверка слежки» его ждёт")
 
     if problems:
         print("Проверка вырезанных функций Rufox не прошла:")

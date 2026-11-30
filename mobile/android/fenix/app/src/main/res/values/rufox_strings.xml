@@ -29,4 +29,13 @@
     <string name="rufox_gecko_prefs_reset">Reset</string>
     <string name="rufox_gecko_prefs_load_failed">Couldn’t read engine settings</string>
     <string name="rufox_gecko_prefs_set_failed">Couldn’t change the setting</string>
+    <string name="rufox_tracking_check_title">Tracking check</string>
+    <string name="rufox_tracking_check_ok">All %d reporting and probing settings are off</string>
+    <plurals name="rufox_tracking_check_found">
+        <item quantity="one">%d setting can send data</item>
+        <item quantity="other">%d settings can send data</item>
+    </plurals>
+    <string name="rufox_tracking_check_fix">Turn off</string>
+    <string name="rufox_tracking_check_show">Show settings</string>
+    <string name="rufox_tracking_check_hide">Hide</string>
 </resources>
