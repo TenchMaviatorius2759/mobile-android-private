@@ -182,7 +182,12 @@ class BrowserToolbarComposable(
                                     if (customTabSession == null) {
                                         searchSuggestionsContent(Modifier.weight(1f))
                                     }
-                                    TopDividerColumn(showDivider = hasBottomStrip, modifier = Modifier.fillMaxWidth()) {
+                                    TopDividerColumn(
+                                        showDivider = hasBottomStrip,
+                                        modifier =
+                                            Modifier.fillMaxWidth()
+                                                .rufoxFadeAbove(MaterialTheme.colorScheme.surface),
+                                    ) {
                                         if (shouldShowTabStripAtBottom) {
                                             Box(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
                                                 tabStripContent()
@@ -217,6 +222,8 @@ class BrowserToolbarComposable(
             }
 
     init {
+        // Lets the fade above the bottom toolbar draw outside the toolbar's bounds.
+        container.clipChildren = false
         container.addView(layout)
         setToolbarBehavior(settings.toolbarPosition)
     }

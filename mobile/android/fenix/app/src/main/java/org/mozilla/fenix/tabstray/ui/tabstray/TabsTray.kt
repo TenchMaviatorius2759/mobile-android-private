@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import mozilla.components.browser.storage.sync.Tab as SyncTab
 import mozilla.components.browser.storage.sync.TabEntry
@@ -242,102 +243,107 @@ fun TabsTray(
             enter = fadeIn(animationSpec = tween()),
             exit = fadeOut(animationSpec = tween()),
         ) {
-            HorizontalPager(
+            RufoxProgressiveBlurBox(
+                blurHeight = 112.dp,
                 modifier = Modifier.padding(paddingValues).fillMaxSize(),
-                state = pagerState,
-                userScrollEnabled = state.mode is TabsTrayState.Mode.Normal,
-            ) { position ->
-                when (Page.positionToPage(position, shouldShowTabGroupsPage)) {
-                    Page.NormalTabs -> {
-                        NormalTabsPage(
-                            normalTabsState = state.normalTabsState,
-                            inactiveTabsState = state.inactiveTabs,
-                            selectionMode = state.mode,
-                            tabsTrayConfig = state.config,
-                            displayTabGroupOnboarding = state.shouldShowTabGroupOnboarding,
-                            enteringGroupId = state.tabGroupState.enteringGroupId,
-                            onTabClose = onTabClose,
-                            shouldShowInactiveTabsAutoCloseDialog = state.inactiveTabs.showAutoCloseDialog,
-                            onItemClick = onItemClick,
-                            onItemLongClick = onItemLongClick,
-                            onInactiveTabsHeaderClick = onInactiveTabsHeaderClick,
-                            onDeleteAllInactiveTabsClick = onDeleteAllInactiveTabsClick,
-                            onInactiveTabsAutoCloseDialogShown = onInactiveTabsAutoCloseDialogShown,
-                            onInactiveTabAutoCloseDialogCloseButtonClick = onInactiveTabAutoCloseDialogCloseButtonClick,
-                            onEnableInactiveTabAutoCloseClick = onEnableInactiveTabAutoCloseClick,
-                            onInactiveTabClick = onInactiveTabClick,
-                            onInactiveTabClose = onInactiveTabClose,
-                            itemInteractionHandler = itemInteractionHandler,
-                            shouldShowInactiveTabsCFR = state.inactiveTabs.showCFR,
-                            onInactiveTabsCFRShown = onInactiveTabsCFRShown,
-                            onInactiveTabsCFRClick = onInactiveTabsCFRClick,
-                            onInactiveTabsCFRDismiss = onInactiveTabsCFRDismiss,
-                            onEditTabGroupClick = { group ->
-                                onAction(TabGroupAction.EditTabGroupClicked(group = group))
-                            },
-                            onCloseTabGroupClick = { group ->
-                                onAction(TabGroupAction.CloseTabGroupClicked(group = group))
-                            },
-                            onShareTabGroupClick = onShareTabGroupClick,
-                            onDeleteTabGroupClick = { group ->
-                                onAction(TabGroupAction.DeleteClicked(group))
-                            },
-                            onUngroupTabGroupClick = { group ->
-                                onAction(TabGroupAction.UngroupRequested(group = group))
-                            },
-                            onTabGroupOnboardingDismiss = onTabGroupOnboardingDismiss,
-                            onTabGroupOnboardingShown = onTabGroupOnboardingShown,
-                            trackersBlockedCount = trackersBlockedCount,
-                            focusEnabled = state.normalTabsState.itemFocusIndicatorEnabled,
-                            onPrivacyReportTapped = onPrivacyReportTapped,
-                            onEnteringGroupAnimationPlayed = {
-                                onAction(TabGroupAction.NewGroupAnimationFinished)
-                            },
-                            dragProcessingState = state.tabGroupState.dragProcessingState,
-                        )
-                    }
+            ) {
+                HorizontalPager(
+                    modifier = Modifier.fillMaxSize(),
+                    state = pagerState,
+                    userScrollEnabled = state.mode is TabsTrayState.Mode.Normal,
+                ) { position ->
+                    when (Page.positionToPage(position, shouldShowTabGroupsPage)) {
+                        Page.NormalTabs -> {
+                            NormalTabsPage(
+                                normalTabsState = state.normalTabsState,
+                                inactiveTabsState = state.inactiveTabs,
+                                selectionMode = state.mode,
+                                tabsTrayConfig = state.config,
+                                displayTabGroupOnboarding = state.shouldShowTabGroupOnboarding,
+                                enteringGroupId = state.tabGroupState.enteringGroupId,
+                                onTabClose = onTabClose,
+                                shouldShowInactiveTabsAutoCloseDialog = state.inactiveTabs.showAutoCloseDialog,
+                                onItemClick = onItemClick,
+                                onItemLongClick = onItemLongClick,
+                                onInactiveTabsHeaderClick = onInactiveTabsHeaderClick,
+                                onDeleteAllInactiveTabsClick = onDeleteAllInactiveTabsClick,
+                                onInactiveTabsAutoCloseDialogShown = onInactiveTabsAutoCloseDialogShown,
+                                onInactiveTabAutoCloseDialogCloseButtonClick = onInactiveTabAutoCloseDialogCloseButtonClick,
+                                onEnableInactiveTabAutoCloseClick = onEnableInactiveTabAutoCloseClick,
+                                onInactiveTabClick = onInactiveTabClick,
+                                onInactiveTabClose = onInactiveTabClose,
+                                itemInteractionHandler = itemInteractionHandler,
+                                shouldShowInactiveTabsCFR = state.inactiveTabs.showCFR,
+                                onInactiveTabsCFRShown = onInactiveTabsCFRShown,
+                                onInactiveTabsCFRClick = onInactiveTabsCFRClick,
+                                onInactiveTabsCFRDismiss = onInactiveTabsCFRDismiss,
+                                onEditTabGroupClick = { group ->
+                                    onAction(TabGroupAction.EditTabGroupClicked(group = group))
+                                },
+                                onCloseTabGroupClick = { group ->
+                                    onAction(TabGroupAction.CloseTabGroupClicked(group = group))
+                                },
+                                onShareTabGroupClick = onShareTabGroupClick,
+                                onDeleteTabGroupClick = { group ->
+                                    onAction(TabGroupAction.DeleteClicked(group))
+                                },
+                                onUngroupTabGroupClick = { group ->
+                                    onAction(TabGroupAction.UngroupRequested(group = group))
+                                },
+                                onTabGroupOnboardingDismiss = onTabGroupOnboardingDismiss,
+                                onTabGroupOnboardingShown = onTabGroupOnboardingShown,
+                                trackersBlockedCount = trackersBlockedCount,
+                                focusEnabled = state.normalTabsState.itemFocusIndicatorEnabled,
+                                onPrivacyReportTapped = onPrivacyReportTapped,
+                                onEnteringGroupAnimationPlayed = {
+                                    onAction(TabGroupAction.NewGroupAnimationFinished)
+                                },
+                                dragProcessingState = state.tabGroupState.dragProcessingState,
+                            )
+                        }
 
-                    Page.PrivateTabs -> {
-                        PrivateTabsPage(
-                            state = state.privateBrowsing,
-                            config = state.config,
-                            onTabClose = onTabClose,
-                            onItemClick = onItemClick,
-                            onItemLongClick = onItemLongClick,
-                            itemInteractionHandler = itemInteractionHandler,
-                            onUnlockPbmClick = onUnlockPbmClick,
-                        )
-                    }
+                        Page.PrivateTabs -> {
+                            PrivateTabsPage(
+                                state = state.privateBrowsing,
+                                config = state.config,
+                                onTabClose = onTabClose,
+                                onItemClick = onItemClick,
+                                onItemLongClick = onItemLongClick,
+                                itemInteractionHandler = itemInteractionHandler,
+                                onUnlockPbmClick = onUnlockPbmClick,
+                            )
+                        }
 
-                    Page.SyncedTabs -> {
-                        SyncedTabsPage(
-                            state = state.sync,
-                            onTabClick = onSyncedTabClick,
-                            onTabClose = onSyncedTabClose,
-                            onSignInClick = onSignInClick,
-                            onSectionExpansionToggled = { i ->
-                                onAction(TabsTrayAction.SyncedTabsHeaderToggled(i))
-                            },
-                        )
-                    }
+                        Page.SyncedTabs -> {
+                            SyncedTabsPage(
+                                state = state.sync,
+                                onTabClick = onSyncedTabClick,
+                                onTabClose = onSyncedTabClose,
+                                onSignInClick = onSignInClick,
+                                onSectionExpansionToggled = { i ->
+                                    onAction(TabsTrayAction.SyncedTabsHeaderToggled(i))
+                                },
+                            )
+                        }
 
-                    Page.TabGroups -> {
-                        TabGroupsPage(
-                            state = state.tabGroupState,
-                            onTabGroupClick = { group ->
-                                onAction(TabGroupAction.OpenTabGroupClicked(group))
-                            },
-                            onEditTabGroupClick = { group ->
-                                onAction(TabGroupAction.EditTabGroupClicked(group = group))
-                            },
-                            onShareTabGroupClick = onShareTabGroupClick,
-                            onDeleteTabGroupClick = { group ->
-                                onAction(TabGroupAction.DeleteClicked(group))
-                            },
-                            onCollectionsMigrationCardDismiss = {
-                                onAction(TabGroupAction.CollectionsMigrationCardDismissed)
-                            },
-                        )
+                        Page.TabGroups -> {
+                            TabGroupsPage(
+                                state = state.tabGroupState,
+                                onTabGroupClick = { group ->
+                                    onAction(TabGroupAction.OpenTabGroupClicked(group))
+                                },
+                                onEditTabGroupClick = { group ->
+                                    onAction(TabGroupAction.EditTabGroupClicked(group = group))
+                                },
+                                onShareTabGroupClick = onShareTabGroupClick,
+                                onDeleteTabGroupClick = { group ->
+                                    onAction(TabGroupAction.DeleteClicked(group))
+                                },
+                                onCollectionsMigrationCardDismiss = {
+                                    onAction(TabGroupAction.CollectionsMigrationCardDismissed)
+                                },
+                            )
+                        }
                     }
                 }
             }

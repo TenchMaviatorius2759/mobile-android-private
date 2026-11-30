@@ -122,6 +122,12 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/tabstray/ui/tabpage/TabLayout.kt", r"swipingEnabled = !isInMultiSelectMode", False,
      "свайп по карточке не закрывает вкладку, а листает страницы"),
 
+    # Размытие
+    (f"{SRC}/tabstray/ui/tabstray/TabsTray.kt", r"RufoxProgressiveBlurBox\(", True,
+     "под нижней панелью раздела вкладок progressive blur"),
+    (f"{SRC}/components/toolbar/BrowserToolbarComposable.kt", r"rufoxFadeAbove\(", True,
+     "над нижней панелью браузера плавный переход"),
+
     # Контейнеры
     (f"{SRC}/browser/BrowserFragment.kt", r"withRufoxContainerCandidate\(context\)", True,
      "в меню ссылки есть «Открыть в контейнере»"),
