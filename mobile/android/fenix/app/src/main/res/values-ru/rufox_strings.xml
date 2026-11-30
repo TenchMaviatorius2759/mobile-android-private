@@ -20,4 +20,10 @@
         <item quantity="many">%d вкладок</item>
         <item quantity="other">%d вкладки</item>
     </plurals>
+    <string name="rufox_container_open_link">Открыть в контейнере</string>
+    <string name="rufox_container_picker_title">Открыть в контейнере</string>
+    <string name="rufox_container_personal">Личное</string>
+    <string name="rufox_container_work">Работа</string>
+    <string name="rufox_container_banking">Банки</string>
+    <string name="rufox_container_shopping">Покупки</string>
 </resources>

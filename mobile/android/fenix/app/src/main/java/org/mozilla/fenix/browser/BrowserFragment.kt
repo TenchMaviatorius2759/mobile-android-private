@@ -66,6 +66,7 @@ import org.mozilla.fenix.components.toolbar.gestures.ToolbarHorizontalGesturesHa
 import org.mozilla.fenix.components.toolbar.gestures.ToolbarVerticalGesturesHandler
 import org.mozilla.fenix.compose.snackbar.Snackbar
 import org.mozilla.fenix.compose.snackbar.SnackbarState
+import org.mozilla.fenix.containers.RufoxContainers
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.application
 import org.mozilla.fenix.ext.components
@@ -573,12 +574,22 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler, SystemIns
                         .defaultLocation
                 },
             )
-        } +
+        }.withRufoxContainerCandidate(context) +
             createOpenInExternalAppCandidate(
                 requireContext(),
                 contextMenuCandidateAppLinksUseCases,
             ) +
             createOpenWithGoogleLensCandidate(context)
+    }
+
+    private fun List<ContextMenuCandidate>.withRufoxContainerCandidate(context: Context): List<ContextMenuCandidate> {
+        val candidate =
+            RufoxContainers.createOpenInContainerCandidate(
+                context = context,
+                tabsUseCases = context.components.useCases.tabsUseCases,
+            )
+        val afterPrivate = indexOfFirst { it.id == "mozac.feature.contextmenu.open_in_private_tab" } + 1
+        return toMutableList().apply { add(afterPrivate.coerceIn(0, size), candidate) }
     }
 
     private fun navigateToShareFragment(

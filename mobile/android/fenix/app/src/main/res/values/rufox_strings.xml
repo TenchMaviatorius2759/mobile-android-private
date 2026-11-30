@@ -16,4 +16,10 @@
         <item quantity="one">%d tab</item>
         <item quantity="other">%d tabs</item>
     </plurals>
+    <string name="rufox_container_open_link">Open link in container</string>
+    <string name="rufox_container_picker_title">Open in container</string>
+    <string name="rufox_container_personal">Personal</string>
+    <string name="rufox_container_work">Work</string>
+    <string name="rufox_container_banking">Banking</string>
+    <string name="rufox_container_shopping">Shopping</string>
 </resources>

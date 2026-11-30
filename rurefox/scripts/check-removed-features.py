@@ -119,6 +119,17 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "верхний ряд страниц не показывается"),
     (f"{SRC}/tabstray/ui/tabpage/TabLayout.kt", r"includeCloseOption = true", False,
      "у группы нет «Закрыть»: закрытую группу без страницы групп не открыть"),
+    (f"{SRC}/tabstray/ui/tabpage/TabLayout.kt", r"swipingEnabled = !isInMultiSelectMode", False,
+     "свайп по карточке не закрывает вкладку, а листает страницы"),
+
+    # Контейнеры
+    (f"{SRC}/browser/BrowserFragment.kt", r"withRufoxContainerCandidate\(context\)", True,
+     "в меню ссылки есть «Открыть в контейнере»"),
+    ("mobile/android/android-components/components/feature/tabs/src/main/java/mozilla/components/feature/tabs/"
+     "WindowFeature.kt", r"contextId = state\.contextId", True,
+     "окна, открытые сайтом, остаются в контейнере"),
+    (f"{SRC}/tabstray/ui/tabitems/TabGridTabItem.kt", r"RufoxContainerStripe\(tabId = tab\.id\)", True,
+     "карточка вкладки в контейнере помечена цветом"),
 ]
 
 REMOVED_FILE = f"{SRC}/settings/RufoxRemovedPreferences.kt"

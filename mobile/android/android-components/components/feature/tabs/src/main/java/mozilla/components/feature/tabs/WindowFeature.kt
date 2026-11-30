@@ -52,6 +52,7 @@ class WindowFeature(
                                         parentId = state.id,
                                         engineSession = windowRequest.prepare(),
                                         private = state.content.private,
+                                        contextId = state.contextId,
                                     )
                                     windowRequest.start()
                                 }

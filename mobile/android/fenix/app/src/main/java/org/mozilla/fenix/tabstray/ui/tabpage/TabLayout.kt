@@ -962,7 +962,7 @@ private fun LazyGridItemScope.ReorderableTabGridItemContent(
                 TabGridTabItem(
                     tab = tabsTrayItem,
                     swipeToDismissBoxState = swipeToDismissBoxState,
-                    swipingEnabled = !isInMultiSelectMode,
+                    swipingEnabled = false,
                     interactionState = interactionState,
                     onCloseClick = onTabClose,
                     onClick = onItemClick,
@@ -1051,7 +1051,7 @@ private fun LazyGridItemScope.InteractableTabGridItemContent(
                 TabGridTabItem(
                     tab = tabsTrayItem,
                     swipeToDismissBoxState = swipeToDismissBoxState,
-                    swipingEnabled = !isInMultiSelectMode,
+                    swipingEnabled = false,
                     interactionState = interactionState,
                     onCloseClick = onTabClose,
                     onClick = onItemClick,
@@ -1134,6 +1134,7 @@ private fun TabListItemContent(
                 selectionState = selectionState,
                 interactionState = itemInteractionState,
                 shouldClickListen = shouldClickListen,
+                swipingEnabled = false,
                 onCloseClick = onTabClose,
                 onClick = onItemClick,
             )
@@ -1658,6 +1659,7 @@ private fun ReorderableTabList(
                                     ),
                                 selectionState = selectionState,
                                 shouldClickListen = shouldClickListen,
+                                swipingEnabled = false,
                                 onCloseClick = onTabClose,
                                 onClick = onItemClick,
                             )
