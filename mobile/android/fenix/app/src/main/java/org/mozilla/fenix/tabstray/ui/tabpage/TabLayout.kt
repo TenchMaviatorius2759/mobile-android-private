@@ -1171,7 +1171,7 @@ private fun TabListItemContent(
                         )
                     } else {
                         TabGroupMenuButton(
-                            includeCloseOption = true,
+                            includeCloseOption = false,
                             includeUngroupOption = true,
                             onDeleteTabGroupClick = { onDeleteTabGroupClick(tab) },
                             onEditTabGroupClick = { onEditTabGroupClick(tab) },
@@ -1693,7 +1693,7 @@ private fun ReorderableTabList(
                                         )
                                     } else {
                                         TabGroupMenuButton(
-                                            includeCloseOption = true,
+                                            includeCloseOption = false,
                                             includeUngroupOption = true,
                                             onDeleteTabGroupClick = { onDeleteTabGroupClick(tab) },
                                             onEditTabGroupClick = { onEditTabGroupClick(tab) },

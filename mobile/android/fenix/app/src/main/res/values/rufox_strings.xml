@@ -10,4 +10,10 @@
         <item quantity="other">Exported %d bookmarks</item>
     </plurals>
     <string name="rufox_bookmarks_export_failed">Couldn’t export bookmarks</string>
+    <string name="rufox_tabs_title_normal">Tabs</string>
+    <string name="rufox_tabs_title_private">Private</string>
+    <plurals name="rufox_tabs_count">
+        <item quantity="one">%d tab</item>
+        <item quantity="other">%d tabs</item>
+    </plurals>
 </resources>

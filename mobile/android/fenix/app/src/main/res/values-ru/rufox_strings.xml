@@ -12,4 +12,12 @@
         <item quantity="other">Экспортировано %d закладки</item>
     </plurals>
     <string name="rufox_bookmarks_export_failed">Не удалось экспортировать закладки</string>
+    <string name="rufox_tabs_title_normal">Вкладки</string>
+    <string name="rufox_tabs_title_private">Инкогнито</string>
+    <plurals name="rufox_tabs_count">
+        <item quantity="one">%d вкладка</item>
+        <item quantity="few">%d вкладки</item>
+        <item quantity="many">%d вкладок</item>
+        <item quantity="other">%d вкладки</item>
+    </plurals>
 </resources>

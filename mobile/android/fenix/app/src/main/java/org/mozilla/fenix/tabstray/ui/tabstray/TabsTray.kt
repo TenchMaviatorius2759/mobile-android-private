@@ -23,7 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -180,6 +182,18 @@ fun TabsTray(
         )
     }
 
+    val currentSelectedPage by rememberUpdatedState(state.selectedPage)
+    val currentOnTabPageClick by rememberUpdatedState(onTabPageClick)
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .collect { position ->
+                val page = Page.positionToPage(position, shouldShowTabGroupsPage)
+                if (page != currentSelectedPage) {
+                    currentOnTabPageClick(page)
+                }
+            }
+    }
+
     Scaffold(
         modifier = modifier.testTag(TabsTrayTestTag.TABS_TRAY),
         snackbarHost = {
@@ -218,6 +232,7 @@ fun TabsTray(
                 onRecentlyClosedClick = onRecentlyClosedClick,
                 onAccountSettingsClick = onAccountSettingsClick,
                 onDeleteAllTabsClick = onDeleteAllTabsClick,
+                onTabPageClick = onTabPageClick,
             )
         },
         floatingActionButtonPosition = FabPosition.Center,
@@ -230,7 +245,7 @@ fun TabsTray(
             HorizontalPager(
                 modifier = Modifier.padding(paddingValues).fillMaxSize(),
                 state = pagerState,
-                userScrollEnabled = false,
+                userScrollEnabled = state.mode is TabsTrayState.Mode.Normal,
             ) { position ->
                 when (Page.positionToPage(position, shouldShowTabGroupsPage)) {
                     Page.NormalTabs -> {

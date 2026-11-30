@@ -25,13 +25,8 @@ enum class Page {
          *
          * @param shouldShowTabGroupsPage Whether the tab groups page should be included.
          */
-        fun visiblePages(shouldShowTabGroupsPage: Boolean): List<Page> =
-            listOfNotNull(
-                PrivateTabs,
-                NormalTabs,
-                TabGroups.takeIf { shouldShowTabGroupsPage },
-                SyncedTabs,
-            )
+        @Suppress("UNUSED_PARAMETER")
+        fun visiblePages(shouldShowTabGroupsPage: Boolean): List<Page> = RUFOX_PAGES
 
         /**
          * Returns the [Page] that corresponds to the [position].
@@ -39,14 +34,9 @@ enum class Page {
          * @param position The index of the page.
          * @param shouldShowTabGroupsPage Whether the tab groups page should be included.
          */
-        fun positionToPage(position: Int, shouldShowTabGroupsPage: Boolean = false): Page {
-            return when {
-                position == 0 -> PrivateTabs
-                position == 1 -> NormalTabs
-                shouldShowTabGroupsPage && position == 2 -> TabGroups
-                else -> SyncedTabs
-            }
-        }
+        @Suppress("UNUSED_PARAMETER")
+        fun positionToPage(position: Int, shouldShowTabGroupsPage: Boolean = false): Page =
+            RUFOX_PAGES.getOrElse(position) { NormalTabs }
 
         /**
          * Returns the visual index that corresponds to the [page].
@@ -54,13 +44,17 @@ enum class Page {
          * @param page The [Page] whose visual index is being looked-up.
          * @param shouldShowTabGroupsPage Whether the tab groups page should be included.
          */
-        fun pageToPosition(page: Page, shouldShowTabGroupsPage: Boolean = false): Int {
-            return when (page) {
-                PrivateTabs -> 0
-                NormalTabs -> 1
-                TabGroups -> if (shouldShowTabGroupsPage) 2 else 1
-                SyncedTabs -> visiblePages(shouldShowTabGroupsPage).lastIndex
-            }
-        }
+        @Suppress("UNUSED_PARAMETER")
+        fun pageToPosition(page: Page, shouldShowTabGroupsPage: Boolean = false): Int =
+            if (page == PrivateTabs) 0 else 1
+
+        /**
+         * Rufox keeps only the private and normal pages, like Chrome. Tab groups are shown as cards among
+         * normal tabs, and synced tabs need a Mozilla account, which Rufox does not have.
+         */
+        private val RUFOX_PAGES = listOf(PrivateTabs, NormalTabs)
+
+        /** Maps pages Rufox does not show, such as [TabGroups] and [SyncedTabs], to [NormalTabs]. */
+        fun Page.toVisiblePage(): Page = if (this in RUFOX_PAGES) this else NormalTabs
     }
 }

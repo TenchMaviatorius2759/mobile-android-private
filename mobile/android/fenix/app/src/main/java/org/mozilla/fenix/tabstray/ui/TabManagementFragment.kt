@@ -125,6 +125,7 @@ import org.mozilla.fenix.tabstray.redux.middleware.TabSearchMiddleware
 import org.mozilla.fenix.tabstray.redux.middleware.TabSearchNavigationMiddleware
 import org.mozilla.fenix.tabstray.redux.middleware.TabStorageMiddleware
 import org.mozilla.fenix.tabstray.redux.state.Page
+import org.mozilla.fenix.tabstray.redux.state.Page.Companion.toVisiblePage
 import org.mozilla.fenix.tabstray.redux.state.TabGroupFormState
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState
 import org.mozilla.fenix.tabstray.redux.store.TabsTrayStore
@@ -761,7 +762,7 @@ class TabManagementFragment : Fragment() {
         val tabStorageUpdate = tabsSnapshot.toTabStorageUpdate()
         val baseState =
             TabsTrayState(
-                selectedPage = args.page,
+                selectedPage = args.page.toVisiblePage(),
                 mode = if (args.enterMultiselect) TabsTrayState.Mode.Select(emptySet()) else TabsTrayState.Mode.Normal,
                 inactiveTabs =
                     TabsTrayState.InactiveTabsState(

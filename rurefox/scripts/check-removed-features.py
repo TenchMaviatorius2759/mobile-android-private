@@ -101,6 +101,24 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "фрагмент закладок передаёт экспорт в middleware"),
     (f"{SRC}/bookmarks/BookmarksScreen.kt", r"R\.string\.rufox_bookmarks_export_menu", True,
      "в меню закладок есть «Экспорт закладок»"),
+
+    # Вкладки в стиле Chrome
+    (f"{SRC}/tabstray/redux/state/Page.kt", r"RUFOX_PAGES = listOf\(PrivateTabs, NormalTabs\)", True,
+     "в разделе вкладок только «Инкогнито» и «Обычные»"),
+    (f"{SRC}/tabstray/redux/reducer/TabsTrayReducer.kt", r"PageSelected -> state\.copy\(selectedPage = action\.page\.toVisiblePage\(\)\)",
+     True, "переход на скрытые страницы ведёт к обычным вкладкам"),
+    (f"{SRC}/tabstray/ui/tabstray/TabsTray.kt", r"userScrollEnabled = state\.mode is TabsTrayState\.Mode\.Normal", True,
+     "страницы переключаются свайпом"),
+    (f"{SRC}/tabstray/ui/tabstray/TabsTray.kt", r"snapshotFlow \{ pagerState\.settledPage \}", True,
+     "свайп меняет выбранную страницу"),
+    (f"{SRC}/tabstray/ui/fab/TabManagerFloatingToolbar.kt", r"RufoxTabPageSwitcher\(", True,
+     "переключатель страниц внизу"),
+    (f"{SRC}/tabstray/ui/banner/TabsTrayBanner.kt", r"RufoxTabsHeader\(", True,
+     "сверху заголовок, вкладки начинаются ниже"),
+    (f"{SRC}/tabstray/ui/banner/TabsTrayBanner.kt", r"\n\s+TabPageBanner\(", False,
+     "верхний ряд страниц не показывается"),
+    (f"{SRC}/tabstray/ui/tabpage/TabLayout.kt", r"includeCloseOption = true", False,
+     "у группы нет «Закрыть»: закрытую группу без страницы групп не открыть"),
 ]
 
 REMOVED_FILE = f"{SRC}/settings/RufoxRemovedPreferences.kt"

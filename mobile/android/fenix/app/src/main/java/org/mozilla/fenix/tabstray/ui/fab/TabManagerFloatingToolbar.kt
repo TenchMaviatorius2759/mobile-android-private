@@ -12,10 +12,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -58,6 +56,7 @@ import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState
 import org.mozilla.fenix.tabstray.redux.store.TabsTrayStore
 import org.mozilla.fenix.tabstray.syncedtabs.SyncedTabsListItem
+import org.mozilla.fenix.tabstray.ui.banner.RufoxTabPageSwitcher
 import org.mozilla.fenix.theme.FirefoxTheme
 
 /**
@@ -73,8 +72,9 @@ import org.mozilla.fenix.theme.FirefoxTheme
  * @param onRecentlyClosedClick Invoked when the user clicks on the recently closed banner menu item.
  * @param onAccountSettingsClick Invoked when the user clicks on the account settings banner menu item.
  * @param onDeleteAllTabsClick Invoked when the user clicks on the close all tabs banner menu item.
+ * @param onTabPageClick Invoked when the user taps a page in the private/normal switcher.
  */
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LongMethod")
 @Composable
 internal fun TabManagerFloatingToolbar(
     state: TabsTrayState,
@@ -87,22 +87,23 @@ internal fun TabManagerFloatingToolbar(
     onRecentlyClosedClick: () -> Unit,
     onAccountSettingsClick: () -> Unit,
     onDeleteAllTabsClick: () -> Unit,
+    onTabPageClick: (Page) -> Unit = {},
 ) {
     AnimatedVisibility(
-        visible = state.isFloatingToolbarVisible,
+        visible = state.mode is TabsTrayState.Mode.Normal,
         modifier = modifier,
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = FirefoxTheme.layout.space.static200),
+            modifier = Modifier.padding(horizontal = FirefoxTheme.layout.space.static100),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (state.selectedPage != Page.TabGroups) {
+                if (state.isFloatingToolbarVisible && state.selectedPage != Page.TabGroups) {
                     FloatingToolbarActions(
                         state = state,
                         onMenuShown = {
@@ -128,21 +129,29 @@ internal fun TabManagerFloatingToolbar(
                 }
             }
 
-            Spacer(modifier = Modifier.width(FirefoxTheme.layout.space.static100))
+            RufoxTabPageSwitcher(
+                selectedPage = state.selectedPage,
+                normalTabCount = state.normalTabsState.tabCount,
+                privateTabCount = state.privateBrowsing.tabs.size,
+                hasTabDataLoaded = state.hasTabDataLoaded,
+                onPageClick = onTabPageClick,
+            )
 
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                FloatingToolbarFAB(
-                    state = state,
-                    onOpenNewNormalTabClicked = onOpenNewNormalTabClicked,
-                    onOpenNewPrivateTabClicked = onOpenNewPrivateTabClicked,
-                    onSyncedTabsFabClicked = onSyncedTabsFabClicked,
-                    onTabGroupsFabClicked = {
-                        onAction(TabGroupAction.NewTabGroupFabClicked)
-                    },
-                )
+                if (state.isFloatingToolbarVisible) {
+                    FloatingToolbarFAB(
+                        state = state,
+                        onOpenNewNormalTabClicked = onOpenNewNormalTabClicked,
+                        onOpenNewPrivateTabClicked = onOpenNewPrivateTabClicked,
+                        onSyncedTabsFabClicked = onSyncedTabsFabClicked,
+                        onTabGroupsFabClicked = {
+                            onAction(TabGroupAction.NewTabGroupFabClicked)
+                        },
+                    )
+                }
             }
         }
     }

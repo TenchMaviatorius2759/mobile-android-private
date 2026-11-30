@@ -90,7 +90,7 @@ private val RowHeight = 48.dp
  * @param onTabAutoCloseBannerDismiss Invoked when the user dismisses the auto-close banner.
  * @param onTabAutoCloseBannerShown Invoked when the auto-close banner is shown to the user.
  */
-@Suppress("LongParameterList", "LongMethod")
+@Suppress("LongParameterList", "LongMethod", "UNUSED_PARAMETER")
 @Composable
 fun TabsTrayBanner(
     state: TabsTrayState,
@@ -127,13 +127,6 @@ fun TabsTrayBanner(
                     ) >= TAB_COUNT_SHOW_CFR
             }
         }
-    val syncedTabCount =
-        remember(state.sync.syncedTabs) {
-            state.sync.syncedTabs.filterIsInstance<SyncedTabsListItem.DeviceSection>().sumOf {
-                deviceSection: SyncedTabsListItem.DeviceSection ->
-                deviceSection.tabs.size
-            }
-        }
 
     var hasAcknowledgedAutoCloseBanner by remember { mutableStateOf(false) }
     var hasAcknowledgedPbmLockBanner by remember { mutableStateOf(false) }
@@ -154,16 +147,14 @@ fun TabsTrayBanner(
                 onAddToTabGroup = { onAction(TabGroupAction.AddToTabGroup) },
             )
         } else {
-            TabPageBanner(
+            RufoxTabsHeader(
                 selectedPage = state.selectedPage,
-                normalTabCount = state.normalTabsState.tabCount,
-                privateTabCount = state.privateBrowsing.tabs.size,
-                shouldShowTabGroupsPage = state.config.tabGroupsEnabled,
-                tabGroupCount = state.tabGroupState.groups.size,
-                shouldShowTabGroupBadge = state.shouldShowTabGroupBadge,
-                syncedTabCount = syncedTabCount,
-                onTabPageIndicatorClicked = onTabPageIndicatorClicked,
-                hasTabDataLoaded = state.hasTabDataLoaded,
+                tabCount =
+                    if (state.selectedPage == Page.PrivateTabs) {
+                        state.privateBrowsing.tabs.size
+                    } else {
+                        state.normalTabsState.tabCount
+                    },
             )
         }
 

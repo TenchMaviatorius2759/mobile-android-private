@@ -3312,7 +3312,7 @@ class Settings(
     var tabGroupsDragAndDropEnabled by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_tab_groups_drag_and_drop),
-            default = { DefaultTabManagementFeatureHelper.tabGroupsDragAndDropEnabled },
+            default = { true },
         )
 
     /** Control whether reorder happens live during a drag and drop action for Tab Groups. */
