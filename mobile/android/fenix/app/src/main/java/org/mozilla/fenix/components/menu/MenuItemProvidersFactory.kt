@@ -41,7 +41,9 @@ import org.mozilla.fenix.components.UseCases
 import org.mozilla.fenix.components.accounts.MozillaAccountMenuItemProvider
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem
 import org.mozilla.fenix.customtabs.CustomTabAppMenuItemProvider
+import org.mozilla.fenix.darkmode.SiteDarkModeMenuItemProvider
 import org.mozilla.fenix.downloads.DownloadsMenuItemProvider
+import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.home.CustomizeHomepageMenuItemProvider
 import org.mozilla.fenix.home.topsites.ShortcutMenuItemProvider
 import org.mozilla.fenix.ipprotection.VpnMenuItemProvider
@@ -304,6 +306,14 @@ class MenuItemProvidersFactory(
                     browserStore = browserStore,
                     target = target,
                     printContent = useCases.sessionUseCases.printContent,
+                )
+
+            FenixMenuItem.SiteDarkMode ->
+                SiteDarkModeMenuItemProvider(
+                    browserStore = browserStore,
+                    target = target,
+                    controller = context.components.core.rufoxDarkMode,
+                    reload = useCases.sessionUseCases.reload,
                 )
 
             FenixMenuItem.ViewSource ->

@@ -153,6 +153,16 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/components/menu/MenuItemProvidersFactory.kt", r"RufoxExternalTranslation\.from\(", True,
      "пункт «Перевести» учитывает выбранного провайдера"),
 
+    # Тёмная тема сайтов
+    (f"{SRC}/components/Core.kt", r"rufoxDarkMode\.apply\(it\)", True,
+     "встроенный Dark Reader ставится или снимается по настройке"),
+    (f"{FENIX}/src/main/assets/extensions/darkreader/manifest.json", r'"id": "darkreader@rufox"', True,
+     "встроенный Dark Reader со своим id"),
+    (f"{FENIX}/src/main/assets/extensions/darkreader/background/index.js", r"connectNative", True,
+     "Dark Reader собран с мостом Rufox"),
+    (f"{FENIX}/src/main/assets/extensions/darkreader/background/index.js", r"setUninstallURL", False,
+     "Dark Reader не открывает страницы при установке и удалении"),
+
     # about:config
     (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxGeckoPrefsFragment\(\)", True,
      "пункт about:config открывает экран параметров"),
@@ -181,7 +191,7 @@ KNOWN_SETTINGS = {
     "pref_key_about", "pref_key_debug_settings", "pref_key_nimbus_experiments", "pref_key_start_profiler",
 }
 # Пункты, которые Rufox добавляет сам.
-RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs"}
+RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs", "pref_key_rufox_dark_mode"}
 
 
 def main() -> int:

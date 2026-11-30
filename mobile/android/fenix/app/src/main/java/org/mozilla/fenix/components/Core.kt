@@ -121,6 +121,8 @@ import org.mozilla.fenix.browser.desktopmode.DesktopModeMiddleware
 import org.mozilla.fenix.components.search.ApplicationSearchMiddleware
 import org.mozilla.fenix.components.search.SearchMigration
 import org.mozilla.fenix.components.search.SearchWidgetMiddleware
+import org.mozilla.fenix.darkmode.RufoxDarkModeController
+import org.mozilla.fenix.darkmode.RufoxSiteDarkMode
 import org.mozilla.fenix.downloads.DownloadService
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.isLargeWindow
@@ -163,6 +165,9 @@ class Core(
     visualCompletenessQueue: RunWhenReadyQueue,
     @Suppress("UnusedPrivateProperty") private val applicationScope: CoroutineScope,
 ) {
+    /** Installs or removes the bundled Dark Reader for forced dark mode on websites. */
+    val rufoxDarkMode by lazy { RufoxDarkModeController(context.components.settings) }
+
     /** The browser engine component initialized based on the build configuration (see build variants). */
     val engine: Engine by lazy {
         val defaultSettings =
@@ -263,6 +268,7 @@ class Core(
             )
             .also {
                 WebCompatFeature.install(it)
+                rufoxDarkMode.apply(it)
             }
     }
 
@@ -732,6 +738,7 @@ class Core(
                 Configuration.UI_MODE_NIGHT_YES
         val settings = context.components.settings
         return when {
+            RufoxSiteDarkMode.fromId(settings.rufoxSiteDarkMode) != RufoxSiteDarkMode.APP -> PreferredColorScheme.Dark
             settings.shouldUseDarkTheme || settings.shouldUseOledTheme -> PreferredColorScheme.Dark
             settings.shouldUseLightTheme -> PreferredColorScheme.Light
             inDark -> PreferredColorScheme.Dark

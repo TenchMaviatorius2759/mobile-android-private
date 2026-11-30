@@ -80,6 +80,9 @@ sealed interface FenixMenuItem {
     /** Opens the source of the current page in a new tab. */
     data object ViewSource : FenixMenuItem
 
+    /** Turns forced dark mode on or off for the current site. */
+    data object SiteDarkMode : FenixMenuItem
+
     /** A menu item allowing to sign in or manage the current Mozilla account. */
     data object MozillaAccount : FenixMenuItem
 

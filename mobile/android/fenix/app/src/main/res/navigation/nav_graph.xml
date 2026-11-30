@@ -608,6 +608,13 @@
             app:destination="@id/settingsSearchFragment"
             app:popUpTo="@id/settingsFragment" />
         <action
+            android:id="@+id/action_settingsFragment_to_rufoxDarkModeFragment"
+            app:destination="@id/rufoxDarkModeFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
             android:id="@+id/action_settingsFragment_to_rufoxGeckoPrefsFragment"
             app:destination="@id/rufoxGeckoPrefsFragment"
             app:enterAnim="@anim/slide_in_right"
@@ -908,6 +915,10 @@
             app:popEnterAnim="@anim/slide_in_left"
             app:popExitAnim="@anim/slide_out_right" />
     </fragment>
+    <fragment
+        android:id="@+id/rufoxDarkModeFragment"
+        android:name="org.mozilla.fenix.darkmode.RufoxDarkModeFragment"
+        android:label="@string/rufox_dark_mode_title" />
     <fragment
         android:id="@+id/rufoxGeckoPrefsFragment"
         android:name="org.mozilla.fenix.settings.rufox.RufoxGeckoPrefsFragment"

@@ -31,6 +31,7 @@ import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SaveToColle
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Settings
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Share
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Shortcut
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SiteDarkMode
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SummarizePage
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Translate
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.ViewSource
@@ -134,6 +135,7 @@ object BrowserMenuConfiguration {
                             Bookmark,
                             FindInPage,
                             DesktopSite,
+                            SiteDarkMode,
                             Extensions,
                             More(
                                 listOf(

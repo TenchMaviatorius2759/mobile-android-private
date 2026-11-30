@@ -58,6 +58,12 @@
             android:title="@string/preferences_customize" />
 
         <androidx.preference.Preference
+            android:key="@string/pref_key_rufox_dark_mode"
+            app:iconSpaceReserved="false"
+            android:summary="@string/rufox_dark_mode_summary"
+            android:title="@string/rufox_dark_mode_title" />
+
+        <androidx.preference.Preference
             android:key="@string/pref_key_passwords"
             app:iconSpaceReserved="false"
             android:title="@string/preferences_passwords_logins_and_passwords_2" />

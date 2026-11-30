@@ -51,4 +51,18 @@
     <string name="rufox_translation_provider_google_desc">Открывает страницу через translate.google.com в новой вкладке. Google видит адрес и текст страницы.</string>
     <string name="rufox_translation_provider_yandex">Яндекс Переводчик</string>
     <string name="rufox_translation_provider_yandex_desc">Открывает страницу через translate.yandex.ru в новой вкладке. Яндекс видит адрес и текст страницы.</string>
+    <string name="rufox_dark_mode_title">Тёмная тема сайтов</string>
+    <string name="rufox_dark_mode_summary">Просить у сайтов тёмную тему или затемнять их</string>
+    <string name="rufox_dark_mode_app">Как у приложения</string>
+    <string name="rufox_dark_mode_app_desc">Сайты с тёмной темой включают её, когда тёмная тема у самого Rufox, как в Firefox.</string>
+    <string name="rufox_dark_mode_native">Всегда просить тёмную тему</string>
+    <string name="rufox_dark_mode_native_desc">Сайты с тёмной темой всегда её включают. Сайты без неё остаются светлыми.</string>
+    <string name="rufox_dark_mode_force">Тёмная везде</string>
+    <string name="rufox_dark_mode_force_desc">Сайты с тёмной темой включают её, остальные затемняет встроенный Dark Reader. Некоторые страницы могут выглядеть странно: добавьте их в исключения.</string>
+    <string name="rufox_dark_mode_exceptions">Исключения</string>
+    <string name="rufox_dark_mode_exceptions_desc">Эти сайты не затемняются. Поддомены тоже.</string>
+    <string name="rufox_dark_mode_add">Добавить</string>
+    <string name="rufox_dark_mode_remove">Убрать</string>
+    <string name="rufox_dark_mode_site_disable">Светлая тема на этом сайте</string>
+    <string name="rufox_dark_mode_site_enable">Тёмная тема на этом сайте</string>
 </resources>

@@ -1,0 +1,112 @@
+diff --git a/src/background/index.ts b/src/background/index.ts
+index d71beb4..aa3450a 100644
+--- a/src/background/index.ts
++++ b/src/background/index.ts
+@@ -1,12 +1,12 @@
+ import {canInjectScript, keepListeningToEvents} from '../background/utils/extension-api';
+ import type {ColorScheme, DebugMessageBGtoCS, DebugMessageBGtoUI, DebugMessageCStoBG, ExtensionData, News, UserSettings} from '../definitions';
+-import {getHelpURL, UNINSTALL_URL} from '../utils/links';
+ import {emulateColorScheme, isSystemDarkModeEnabled} from '../utils/media-query';
+ import {DebugMessageTypeBGtoCS, DebugMessageTypeBGtoUI, DebugMessageTypeCStoBG} from '../utils/message';
+ import {isFirefox} from '../utils/platform';
+ 
+ import {Extension} from './extension';
+ import {makeChromiumHappy} from './make-chromium-happy';
++import {connectRufoxBridge} from './rufox-bridge';
+ import {setNewsForTesting} from './newsmaker';
+ import {ASSERT} from './utils/log';
+ import {sendLog} from './utils/sendLog';
+@@ -51,6 +51,7 @@ type TestMessage = {
+ 
+ // Start extension
+ const extension = Extension.start();
++connectRufoxBridge();
+ 
+ const welcome = `  /''''\\
+  (0)==(0)
+@@ -126,14 +127,6 @@ if (__WATCH__) {
+     };
+ 
+     listen();
+-} else if (!__DEBUG__ && !__TEST__) {
+-    chrome.runtime.onInstalled.addListener(({reason}) => {
+-        if (reason === 'install') {
+-            chrome.tabs.create({url: getHelpURL()});
+-        }
+-    });
+-
+-    chrome.runtime.setUninstallURL(UNINSTALL_URL);
+ }
+ 
+ if (__TEST__) {
+diff --git a/src/background/rufox-bridge.ts b/src/background/rufox-bridge.ts
+new file mode 100644
+index 0000000..094a4b2
+--- /dev/null
++++ b/src/background/rufox-bridge.ts
+@@ -0,0 +1,43 @@
++import {Extension} from './extension';
++
++const APP = 'rufox';
++const MAX_HOST_LENGTH = 253;
++const MAX_HOSTS = 2000;
++const RETRY_MS = 3000;
++
++function sanitizeHosts(value: unknown): string[] | null {
++    if (!Array.isArray(value)) {
++        return null;
++    }
++    return value
++        .filter((host): host is string => typeof host === 'string' && host.length > 0 && host.length <= MAX_HOST_LENGTH)
++        .map((host) => host.trim().toLowerCase())
++        .filter((host) => /^[a-z0-9.*-]+$/.test(host))
++        .slice(0, MAX_HOSTS);
++}
++
++// Rufox ships Dark Reader as a built-in extension. The app owns the settings: it sends the list of
++// sites where forced dark mode is off over native messaging, and nothing else is accepted.
++export function connectRufoxBridge(): void {
++    const runtime = chrome.runtime as typeof chrome.runtime & {connectNative?: (app: string) => chrome.runtime.Port};
++    if (typeof runtime.connectNative !== 'function') {
++        return;
++    }
++    let port: chrome.runtime.Port;
++    try {
++        port = runtime.connectNative(APP);
++    } catch {
++        setTimeout(connectRufoxBridge, RETRY_MS);
++        return;
++    }
++    port.onMessage.addListener((message: unknown) => {
++        if (!message || typeof message !== 'object') {
++            return;
++        }
++        const hosts = sanitizeHosts((message as {disabledFor?: unknown}).disabledFor);
++        if (hosts) {
++            Extension.changeSettings({disabledFor: hosts, enabledByDefault: true});
++        }
++    });
++    port.onDisconnect.addListener(() => setTimeout(connectRufoxBridge, RETRY_MS));
++}
+diff --git a/src/defaults.ts b/src/defaults.ts
+index 7e73c07..f0cdf5e 100644
+--- a/src/defaults.ts
++++ b/src/defaults.ts
+@@ -71,7 +71,7 @@ const filterModeSites = [
+ export const DEFAULT_SETTINGS: UserSettings = {
+     schemeVersion: 0,
+     enabled: true,
+-    fetchNews: true,
++    fetchNews: false,
+     theme: DEFAULT_THEME,
+     presets: [],
+     customThemes: filterModeSites.map((url) => {
+@@ -86,7 +86,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
+     enabledFor: [],
+     disabledFor: [],
+     changeBrowserTheme: false,
+-    syncSettings: true,
++    syncSettings: false,
+     syncSitesFixes: false,
+     automation: {
+         enabled: isEdge && isMobile ? true : false,

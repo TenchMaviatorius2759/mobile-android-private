@@ -27,3 +27,11 @@ Firefox, его сторонние компоненты и изменения ru
 
 Russian Trusted Root CA — открытый корневой сертификат, который Минцифры
 публикует на <https://gu-st.ru>. Проект не связан с Минцифры.
+
+## Dark Reader
+
+`mobile/android/fenix/app/src/main/assets/extensions/darkreader/` — сборка
+[Dark Reader](https://github.com/darkreader/darkreader) 4.9.135 с патчем
+`rurefox/darkreader/rufox.patch`. Copyright (c) Dark Reader Ltd., лицензия
+MIT, текст в `LICENSE` рядом со сборкой.
+

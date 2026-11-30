@@ -3147,6 +3147,20 @@ class Settings(
             default = "",
         )
 
+    /** Dark mode for websites: the id of a [org.mozilla.fenix.darkmode.RufoxSiteDarkMode]. */
+    var rufoxSiteDarkMode by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_rufox_site_dark_mode),
+            default = "app",
+        )
+
+    /** Sites where forced dark mode is off, as host names. */
+    var rufoxDarkModeExceptions by
+        stringSetPreference(
+            appContext.getPreferenceKey(R.string.pref_key_rufox_dark_mode_exceptions),
+            default = setOf(),
+        )
+
     /** Who translates pages: the id of a [org.mozilla.fenix.translations.RufoxTranslationProvider]. */
     var rufoxTranslationProvider by
         stringPreference(

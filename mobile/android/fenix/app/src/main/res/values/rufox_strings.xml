@@ -47,4 +47,21 @@
     <string name="rufox_translation_provider_google_desc">Opens the page through translate.google.com in a new tab. Google sees the address and the text of the page.</string>
     <string name="rufox_translation_provider_yandex">Yandex Translate</string>
     <string name="rufox_translation_provider_yandex_desc">Opens the page through translate.yandex.ru in a new tab. Yandex sees the address and the text of the page.</string>
+    <string name="pref_key_rufox_dark_mode" translatable="false">pref_key_rufox_dark_mode</string>
+    <string name="pref_key_rufox_site_dark_mode" translatable="false">pref_key_rufox_site_dark_mode</string>
+    <string name="pref_key_rufox_dark_mode_exceptions" translatable="false">pref_key_rufox_dark_mode_exceptions</string>
+    <string name="rufox_dark_mode_title">Dark theme for websites</string>
+    <string name="rufox_dark_mode_summary">Ask sites for a dark theme or darken them</string>
+    <string name="rufox_dark_mode_app">Follow the app theme</string>
+    <string name="rufox_dark_mode_app_desc">Sites that have a dark theme use it while Rufox itself is dark, as in Firefox.</string>
+    <string name="rufox_dark_mode_native">Always ask sites for a dark theme</string>
+    <string name="rufox_dark_mode_native_desc">Sites that have a dark theme always use it. Sites without one stay light.</string>
+    <string name="rufox_dark_mode_force">Dark everywhere</string>
+    <string name="rufox_dark_mode_force_desc">Sites with a dark theme use it, the rest are darkened by the built-in Dark Reader. Some pages can look off: add them to the exceptions.</string>
+    <string name="rufox_dark_mode_exceptions">Exceptions</string>
+    <string name="rufox_dark_mode_exceptions_desc">These sites are not darkened. Subdomains are included.</string>
+    <string name="rufox_dark_mode_add">Add</string>
+    <string name="rufox_dark_mode_remove">Remove</string>
+    <string name="rufox_dark_mode_site_disable">Light theme on this site</string>
+    <string name="rufox_dark_mode_site_enable">Dark theme on this site</string>
 </resources>
