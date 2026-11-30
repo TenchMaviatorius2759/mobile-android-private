@@ -3147,6 +3147,13 @@ class Settings(
             default = "",
         )
 
+    /** Who translates pages: the id of a [org.mozilla.fenix.translations.RufoxTranslationProvider]. */
+    var rufoxTranslationProvider by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_rufox_translation_provider),
+            default = "firefox",
+        )
+
     var lastSavedInFolderGuid by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_last_folder_saved_in),

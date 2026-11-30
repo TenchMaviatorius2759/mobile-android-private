@@ -147,6 +147,12 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/components/menu/configuration/BrowserMenuConfiguration.kt", r"Print,\s*\n\s*ViewSource,", True,
      "в меню «Ещё» есть «Исходный код страницы»"),
 
+    # Провайдеры перевода
+    (f"{SRC}/translations/settings/TranslationSettings.kt", r"RufoxTranslationProviderSection\(\)", True,
+     "в настройках перевода можно выбрать провайдера"),
+    (f"{SRC}/components/menu/MenuItemProvidersFactory.kt", r"RufoxExternalTranslation\.from\(", True,
+     "пункт «Перевести» учитывает выбранного провайдера"),
+
     # about:config
     (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxGeckoPrefsFragment\(\)", True,
      "пункт about:config открывает экран параметров"),

@@ -44,4 +44,11 @@
     <string name="rufox_tracking_check_show">Показать параметры</string>
     <string name="rufox_tracking_check_hide">Скрыть</string>
     <string name="rufox_view_source">Исходный код страницы</string>
+    <string name="rufox_translation_provider_header">Кто переводит</string>
+    <string name="rufox_translation_provider_firefox">Firefox, на устройстве</string>
+    <string name="rufox_translation_provider_firefox_desc">Страница переводится на телефоне, текст никуда не отправляется. Нужны скачанные языковые модели.</string>
+    <string name="rufox_translation_provider_google">Google Переводчик</string>
+    <string name="rufox_translation_provider_google_desc">Открывает страницу через translate.google.com в новой вкладке. Google видит адрес и текст страницы.</string>
+    <string name="rufox_translation_provider_yandex">Яндекс Переводчик</string>
+    <string name="rufox_translation_provider_yandex_desc">Открывает страницу через translate.yandex.ru в новой вкладке. Яндекс видит адрес и текст страницы.</string>
 </resources>

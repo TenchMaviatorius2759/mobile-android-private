@@ -50,10 +50,19 @@ class TranslationsMenuItemProvider(
     translationsSettings: TranslationsEnabledSettings,
     scope: CoroutineScope,
     private val isFeatureEnabled: Boolean = FxNimbus.features.translations.value().mainFlowBrowserMenuEnabled,
+    private val externalTranslation: RufoxExternalTranslation? = null,
 ) : MenuItemProvider {
     override val itemsFlow: StateFlow<List<MenuItem>> =
         if (target == MenuTarget.CustomizeMenu) {
             MutableStateFlow(listOf(DEFAULT_MENU_ITEM))
+        } else if (externalTranslation != null) {
+            val url = target.browserSessionFrom(browserStore.state)?.content?.url
+            MutableStateFlow(
+                listOfNotNull(
+                    DEFAULT_MENU_ITEM.copy(onClickEvent = RufoxExternalTranslateRequested)
+                        .takeIf { externalTranslation.canTranslate(url) }
+                )
+            )
         } else {
             combine(browserStore.stateFlow, translationsSettings.isEnabled) { state, isEnabled ->
                     listOfNotNull(state.translationsItem(isEnabled = isEnabled))
@@ -89,9 +98,17 @@ class TranslationsMenuItemProvider(
         return translationEngine.supportedLanguages?.findLanguage(translatedTo)?.localizedDisplayName
     }
 
-    override fun handles(event: MenuEvent) = event == MenuAction.Navigate.Translate
+    override fun handles(event: MenuEvent) =
+        event == MenuAction.Navigate.Translate || event == RufoxExternalTranslateRequested
 
     override fun onEvent(event: MenuEvent, menu: MenuHost) {
+        if (event == RufoxExternalTranslateRequested) {
+            val session = target.browserSessionFrom(browserStore.state) ?: return
+            menu.dismiss()
+            externalTranslation?.open(session)
+            return
+        }
+
         val tabId = target.browserSessionFrom(browserStore.state)?.id ?: return
 
         menu.navigate(MenuFragmentDirections.actionMenuFragmentToTranslationsDialogFragment(sessionId = tabId))
@@ -124,5 +141,8 @@ class TranslationsMenuItemProvider(
             )
     }
 }
+
+/** Menu event for translating the page with the external provider chosen in settings. */
+internal data object RufoxExternalTranslateRequested : MenuEvent
 
 private fun SessionState.isReaderViewActive() = (this as? TabSessionState)?.readerState?.active == true

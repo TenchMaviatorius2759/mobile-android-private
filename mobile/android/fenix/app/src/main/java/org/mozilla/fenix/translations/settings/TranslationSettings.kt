@@ -78,6 +78,10 @@ fun TranslationSettings(
                 )
             }
 
+            item {
+                RufoxTranslationProviderSection()
+            }
+
             items(state.switchItems) { item: TranslationSwitchItem ->
                 SwitchListItem(
                     label = item.textLabel,

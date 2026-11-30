@@ -60,6 +60,7 @@ import org.mozilla.fenix.shortcut.AddToHomeScreenMenuItemProvider
 import org.mozilla.fenix.summarization.SummarizePageMenuItemProvider
 import org.mozilla.fenix.summarization.eligibility.SummarizationEligibilityChecker
 import org.mozilla.fenix.summarization.onboarding.FenixSummarizationFeatureConfiguration
+import org.mozilla.fenix.translations.RufoxExternalTranslation
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
 import org.mozilla.fenix.translations.TranslationsMenuItemProvider
 import org.mozilla.fenix.utils.Settings
@@ -172,6 +173,8 @@ class MenuItemProvidersFactory(
                     target = target,
                     translationsSettings = translationsSettings,
                     scope = menuViewScope,
+                    externalTranslation =
+                        RufoxExternalTranslation.from(settings.rufoxTranslationProvider, useCases.tabsUseCases),
                 )
 
             FenixMenuItem.SummarizePage ->
