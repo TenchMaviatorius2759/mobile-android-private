@@ -208,6 +208,12 @@
             android:title="@string/preferences_downloads_2" />
 
         <androidx.preference.Preference
+            android:key="@string/pref_key_rufox_gecko_prefs"
+            app:iconSpaceReserved="false"
+            android:summary="@string/rufox_gecko_prefs_summary"
+            android:title="@string/rufox_gecko_prefs_title" />
+
+        <androidx.preference.Preference
             android:key="@string/pref_key_firefox_labs"
             app:iconSpaceReserved="false"
             android:title="@string/firefox_labs_title" />

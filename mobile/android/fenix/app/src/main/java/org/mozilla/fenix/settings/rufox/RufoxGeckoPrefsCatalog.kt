@@ -1,0 +1,216 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+package org.mozilla.fenix.settings.rufox
+
+import androidx.annotation.StringRes
+import org.mozilla.fenix.R
+
+/**
+ * A Gecko preference shown on the Rufox about:config screen.
+ *
+ * @property name The Gecko preference name.
+ * @property title Short name shown to the user.
+ * @property description What the preference does and what it costs.
+ * @property kind How the value is edited.
+ */
+internal data class RufoxGeckoPref(
+    val name: String,
+    @param:StringRes val title: Int,
+    @param:StringRes val description: Int,
+    val kind: Kind,
+) {
+    /** How a preference is edited. */
+    sealed interface Kind {
+        /** A boolean preference shown as a switch. */
+        data object Toggle : Kind
+
+        /**
+         * An integer preference with a fixed set of values.
+         *
+         * @property options Pairs of value and its label.
+         */
+        data class Choice(val options: List<Pair<Int, Int>>) : Kind
+    }
+}
+
+/**
+ * A titled group of preferences.
+ *
+ * @property title The section heading.
+ * @property prefs The preferences in this section.
+ */
+internal data class RufoxGeckoPrefSection(
+    @param:StringRes val title: Int,
+    val prefs: List<RufoxGeckoPref>,
+)
+
+/**
+ * The preferences Rufox shows with descriptions. Only preferences that Fenix itself does not set
+ * through GeckoRuntimeSettings are listed: runtime settings write the default branch, so a user
+ * value here would silently override a switch elsewhere in settings.
+ */
+internal object RufoxGeckoPrefsCatalog {
+    val sections: List<RufoxGeckoPrefSection> = listOf(
+        RufoxGeckoPrefSection(
+            title = R.string.rufox_gp_section_full,
+            prefs = listOf(
+                RufoxGeckoPref(
+                    name = "general.aboutConfig.enable",
+                    title = R.string.rufox_gp_aboutconfig_title,
+                    description = R.string.rufox_gp_aboutconfig_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+            ),
+        ),
+        RufoxGeckoPrefSection(
+            title = R.string.rufox_gp_section_privacy,
+            prefs = listOf(
+                RufoxGeckoPref(
+                    name = "privacy.resistFingerprinting",
+                    title = R.string.rufox_gp_rfp_title,
+                    description = R.string.rufox_gp_rfp_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "network.http.referer.XOriginPolicy",
+                    title = R.string.rufox_gp_refpolicy_title,
+                    description = R.string.rufox_gp_refpolicy_desc,
+                    kind = RufoxGeckoPref.Kind.Choice(
+                        listOf(0 to R.string.rufox_gp_refpolicy_opt0, 1 to R.string.rufox_gp_refpolicy_opt1, 2 to R.string.rufox_gp_refpolicy_opt2),
+                    ),
+                ),
+                RufoxGeckoPref(
+                    name = "network.http.referer.XOriginTrimmingPolicy",
+                    title = R.string.rufox_gp_reftrim_title,
+                    description = R.string.rufox_gp_reftrim_desc,
+                    kind = RufoxGeckoPref.Kind.Choice(
+                        listOf(0 to R.string.rufox_gp_reftrim_opt0, 1 to R.string.rufox_gp_reftrim_opt1, 2 to R.string.rufox_gp_reftrim_opt2),
+                    ),
+                ),
+                RufoxGeckoPref(
+                    name = "media.peerconnection.ice.default_address_only",
+                    title = R.string.rufox_gp_webrtcip_title,
+                    description = R.string.rufox_gp_webrtcip_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "media.peerconnection.enabled",
+                    title = R.string.rufox_gp_webrtc_title,
+                    description = R.string.rufox_gp_webrtc_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "beacon.enabled",
+                    title = R.string.rufox_gp_beacon_title,
+                    description = R.string.rufox_gp_beacon_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "dom.event.clipboardevents.enabled",
+                    title = R.string.rufox_gp_clipboard_title,
+                    description = R.string.rufox_gp_clipboard_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "geo.enabled",
+                    title = R.string.rufox_gp_geo_title,
+                    description = R.string.rufox_gp_geo_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+            ),
+        ),
+        RufoxGeckoPrefSection(
+            title = R.string.rufox_gp_section_security,
+            prefs = listOf(
+                RufoxGeckoPref(
+                    name = "network.IDN_show_punycode",
+                    title = R.string.rufox_gp_punycode_title,
+                    description = R.string.rufox_gp_punycode_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "security.tls.version.min",
+                    title = R.string.rufox_gp_tlsmin_title,
+                    description = R.string.rufox_gp_tlsmin_desc,
+                    kind = RufoxGeckoPref.Kind.Choice(
+                        listOf(3 to R.string.rufox_gp_tlsmin_opt3, 4 to R.string.rufox_gp_tlsmin_opt4),
+                    ),
+                ),
+                RufoxGeckoPref(
+                    name = "dom.security.https_first",
+                    title = R.string.rufox_gp_httpsfirst_title,
+                    description = R.string.rufox_gp_httpsfirst_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "webgl.disabled",
+                    title = R.string.rufox_gp_webgl_title,
+                    description = R.string.rufox_gp_webgl_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "javascript.options.wasm",
+                    title = R.string.rufox_gp_wasm_title,
+                    description = R.string.rufox_gp_wasm_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+            ),
+        ),
+        RufoxGeckoPrefSection(
+            title = R.string.rufox_gp_section_network,
+            prefs = listOf(
+                RufoxGeckoPref(
+                    name = "network.prefetch-next",
+                    title = R.string.rufox_gp_prefetch_title,
+                    description = R.string.rufox_gp_prefetch_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "network.dns.disablePrefetch",
+                    title = R.string.rufox_gp_dnsprefetch_title,
+                    description = R.string.rufox_gp_dnsprefetch_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "network.http.http3.enable",
+                    title = R.string.rufox_gp_http3_title,
+                    description = R.string.rufox_gp_http3_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "browser.cache.disk.enable",
+                    title = R.string.rufox_gp_diskcache_title,
+                    description = R.string.rufox_gp_diskcache_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+            ),
+        ),
+        RufoxGeckoPrefSection(
+            title = R.string.rufox_gp_section_pages,
+            prefs = listOf(
+                RufoxGeckoPref(
+                    name = "dom.webnotifications.enabled",
+                    title = R.string.rufox_gp_notifications_title,
+                    description = R.string.rufox_gp_notifications_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "general.smoothScroll",
+                    title = R.string.rufox_gp_smoothscroll_title,
+                    description = R.string.rufox_gp_smoothscroll_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+                RufoxGeckoPref(
+                    name = "pdfjs.disabled",
+                    title = R.string.rufox_gp_pdfjs_title,
+                    description = R.string.rufox_gp_pdfjs_desc,
+                    kind = RufoxGeckoPref.Kind.Toggle,
+                ),
+            ),
+        ),
+    )
+
+    val allNames: List<String> = sections.flatMap { section -> section.prefs.map { it.name } }
+}

@@ -22,4 +22,11 @@
     <string name="rufox_container_work">Work</string>
     <string name="rufox_container_banking">Banking</string>
     <string name="rufox_container_shopping">Shopping</string>
+    <string name="pref_key_rufox_gecko_prefs" translatable="false">pref_key_rufox_gecko_prefs</string>
+    <string name="rufox_gecko_prefs_title">about:config</string>
+    <string name="rufox_gecko_prefs_summary">Engine settings with descriptions</string>
+    <string name="rufox_gecko_prefs_intro">Changes apply right away. Open pages pick them up after a reload. Reset returns a setting to its default.</string>
+    <string name="rufox_gecko_prefs_reset">Reset</string>
+    <string name="rufox_gecko_prefs_load_failed">Couldn’t read engine settings</string>
+    <string name="rufox_gecko_prefs_set_failed">Couldn’t change the setting</string>
 </resources>

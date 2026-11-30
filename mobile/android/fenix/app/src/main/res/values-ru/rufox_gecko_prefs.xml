@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<resources>
+    <string name="rufox_gp_section_full">Полный доступ</string>
+    <string name="rufox_gp_aboutconfig_title">Страница about:config</string>
+    <string name="rufox_gp_aboutconfig_desc">Открывает полный список параметров движка по адресу about:config. Неосторожная правка там может сломать браузер.</string>
+    <string name="rufox_gp_section_privacy">Приватность</string>
+    <string name="rufox_gp_rfp_title">Строгая защита от отпечатка</string>
+    <string name="rufox_gp_rfp_desc">Режим из Tor Browser: сайт видит одинаковые для всех экран, часовой пояс UTC, шрифты и язык. Сильно мешает слежке, но часть сайтов покажет неверное время или сломается.</string>
+    <string name="rufox_gp_refpolicy_title">Кому сообщать, откуда вы пришли</string>
+    <string name="rufox_gp_refpolicy_desc">Заголовок Referer при переходе на другой сайт.</string>
+    <string name="rufox_gp_refpolicy_opt0">Всем сайтам</string>
+    <string name="rufox_gp_refpolicy_opt1">Только своим поддоменам</string>
+    <string name="rufox_gp_refpolicy_opt2">Только тому же адресу</string>
+    <string name="rufox_gp_reftrim_title">Сколько адреса передавать</string>
+    <string name="rufox_gp_reftrim_desc">Какую часть адреса страницы получает другой сайт в Referer.</string>
+    <string name="rufox_gp_reftrim_opt0">Полный адрес</string>
+    <string name="rufox_gp_reftrim_opt1">Без параметров после «?»</string>
+    <string name="rufox_gp_reftrim_opt2">Только домен</string>
+    <string name="rufox_gp_webrtcip_title">WebRTC без локальных адресов</string>
+    <string name="rufox_gp_webrtcip_desc">Звонки в браузере не раскрывают сайтам адреса вашей домашней сети и VPN-интерфейсов.</string>
+    <string name="rufox_gp_webrtc_title">WebRTC</string>
+    <string name="rufox_gp_webrtc_desc">Видео- и аудиозвонки прямо в браузере. Если выключить, утечка IP через WebRTC невозможна, но звонки в Meet, Jitsi и похожих сервисах перестанут работать.</string>
+    <string name="rufox_gp_beacon_title">Отправка данных при уходе со страницы</string>
+    <string name="rufox_gp_beacon_desc">API sendBeacon. Им пользуется в основном аналитика, чтобы отправить статистику, когда вы закрываете вкладку.</string>
+    <string name="rufox_gp_clipboard_title">Сайты видят копирование и вставку</string>
+    <string name="rufox_gp_clipboard_desc">Если выключить, сайт не узнает, что вы скопировали, и не сможет подменить текст в буфере. Некоторые редакторы перестанут вставлять форматирование.</string>
+    <string name="rufox_gp_geo_title">Геолокация для сайтов</string>
+    <string name="rufox_gp_geo_desc">Если выключить, ни один сайт не сможет даже спросить ваше местоположение.</string>
+    <string name="rufox_gp_section_security">Безопасность</string>
+    <string name="rufox_gp_punycode_title">Показывать домены в punycode</string>
+    <string name="rufox_gp_punycode_desc">Защита от фишинга с похожими буквами: аpple.com с русской «а» превратится в xn--pple-43d.com. Кириллические домены вроде госуслуги.рф тоже будут показаны как xn--.</string>
+    <string name="rufox_gp_tlsmin_title">Минимальная версия TLS</string>
+    <string name="rufox_gp_tlsmin_desc">TLS 1.3 надёжнее, но старые сайты и часть государственных порталов без него не откроются.</string>
+    <string name="rufox_gp_tlsmin_opt3">TLS 1.2</string>
+    <string name="rufox_gp_tlsmin_opt4">TLS 1.3</string>
+    <string name="rufox_gp_httpsfirst_title">Сначала пробовать HTTPS</string>
+    <string name="rufox_gp_httpsfirst_desc">Браузер сам пробует защищённую версию сайта и откатывается на HTTP, только если её нет. Мягче, чем режим «Только HTTPS».</string>
+    <string name="rufox_gp_webgl_title">Отключить WebGL</string>
+    <string name="rufox_gp_webgl_desc">WebGL рисует 3D и раскрывает модель видеочипа, это частый источник отпечатка. Карты и игры без него работают хуже или не работают.</string>
+    <string name="rufox_gp_wasm_title">WebAssembly</string>
+    <string name="rufox_gp_wasm_desc">Быстрый код в браузере для редакторов, игр и звонков. Его же используют майнеры и сложные эксплойты.</string>
+    <string name="rufox_gp_section_network">Сеть и скорость</string>
+    <string name="rufox_gp_prefetch_title">Предзагрузка ссылок</string>
+    <string name="rufox_gp_prefetch_desc">Сайт может попросить заранее скачать следующую страницу. Быстрее, но это лишний трафик и лишние запросы к чужим серверам.</string>
+    <string name="rufox_gp_dnsprefetch_title">Запретить DNS-предзагрузку</string>
+    <string name="rufox_gp_dnsprefetch_desc">Браузер не будет заранее узнавать адреса доменов из ссылок на странице.</string>
+    <string name="rufox_gp_http3_title">HTTP/3 (QUIC)</string>
+    <string name="rufox_gp_http3_desc">Новый протокол поверх UDP, быстрее на мобильной связи. В некоторых сетях UDP режется, тогда выключение помогает.</string>
+    <string name="rufox_gp_diskcache_title">Кэш на диске</string>
+    <string name="rufox_gp_diskcache_desc">Сохранять картинки и скрипты на телефоне между запусками. Если выключить, меньше следов на устройстве, но страницы грузятся дольше.</string>
+    <string name="rufox_gp_section_pages">Страницы</string>
+    <string name="rufox_gp_notifications_title">Уведомления от сайтов</string>
+    <string name="rufox_gp_notifications_desc">Если выключить, сайты перестанут просить разрешение на уведомления.</string>
+    <string name="rufox_gp_smoothscroll_title">Плавная прокрутка</string>
+    <string name="rufox_gp_smoothscroll_desc">Анимация прокрутки при переходе по якорям и клавишам.</string>
+    <string name="rufox_gp_pdfjs_title">Не открывать PDF в браузере</string>
+    <string name="rufox_gp_pdfjs_desc">PDF будут скачиваться, а не открываться во встроенном просмотрщике.</string>
+</resources>

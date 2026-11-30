@@ -26,4 +26,10 @@
     <string name="rufox_container_work">Работа</string>
     <string name="rufox_container_banking">Банки</string>
     <string name="rufox_container_shopping">Покупки</string>
+    <string name="rufox_gecko_prefs_title">about:config</string>
+    <string name="rufox_gecko_prefs_summary">Параметры движка с описаниями</string>
+    <string name="rufox_gecko_prefs_intro">Изменения применяются сразу, открытые страницы подхватят их после перезагрузки. «Сбросить» возвращает значение по умолчанию.</string>
+    <string name="rufox_gecko_prefs_reset">Сбросить</string>
+    <string name="rufox_gecko_prefs_load_failed">Не удалось прочитать параметры движка</string>
+    <string name="rufox_gecko_prefs_set_failed">Не удалось изменить параметр</string>
 </resources>

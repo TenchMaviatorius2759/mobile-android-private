@@ -130,6 +130,10 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "окна, открытые сайтом, остаются в контейнере"),
     (f"{SRC}/tabstray/ui/tabitems/TabGridTabItem.kt", r"RufoxContainerStripe\(tabId = tab\.id\)", True,
      "карточка вкладки в контейнере помечена цветом"),
+
+    # about:config
+    (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxGeckoPrefsFragment\(\)", True,
+     "пункт about:config открывает экран параметров"),
 ]
 
 REMOVED_FILE = f"{SRC}/settings/RufoxRemovedPreferences.kt"
@@ -155,7 +159,7 @@ KNOWN_SETTINGS = {
     "pref_key_about", "pref_key_debug_settings", "pref_key_nimbus_experiments", "pref_key_start_profiler",
 }
 # Пункты, которые Rufox добавляет сам.
-RUFOX_SETTINGS: set[str] = set()
+RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs"}
 
 
 def main() -> int:

@@ -608,6 +608,13 @@
             app:destination="@id/settingsSearchFragment"
             app:popUpTo="@id/settingsFragment" />
         <action
+            android:id="@+id/action_settingsFragment_to_rufoxGeckoPrefsFragment"
+            app:destination="@id/rufoxGeckoPrefsFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
             android:id="@+id/action_settingsFragment_to_dataChoicesFragment"
             app:destination="@id/dataChoicesFragment"
             app:enterAnim="@anim/slide_in_right"
@@ -901,6 +908,10 @@
             app:popEnterAnim="@anim/slide_in_left"
             app:popExitAnim="@anim/slide_out_right" />
     </fragment>
+    <fragment
+        android:id="@+id/rufoxGeckoPrefsFragment"
+        android:name="org.mozilla.fenix.settings.rufox.RufoxGeckoPrefsFragment"
+        android:label="@string/rufox_gecko_prefs_title" />
     <fragment
         android:id="@+id/wallpaperSettingsFragment"
         android:name="org.mozilla.fenix.settings.wallpaper.WallpaperSettingsFragment"

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<resources>
+    <string name="rufox_gp_section_full">Full access</string>
+    <string name="rufox_gp_aboutconfig_title">about:config page</string>
+    <string name="rufox_gp_aboutconfig_desc">Opens the full list of engine settings at about:config. A careless change there can break the browser.</string>
+    <string name="rufox_gp_section_privacy">Privacy</string>
+    <string name="rufox_gp_rfp_title">Strict fingerprinting protection</string>
+    <string name="rufox_gp_rfp_desc">Tor Browser mode: sites see the same screen size, UTC time zone, fonts and language as everyone else. Stops a lot of tracking but some sites show the wrong time or break.</string>
+    <string name="rufox_gp_refpolicy_title">Who learns where you came from</string>
+    <string name="rufox_gp_refpolicy_desc">The Referer header sent when you move to another site.</string>
+    <string name="rufox_gp_refpolicy_opt0">All sites</string>
+    <string name="rufox_gp_refpolicy_opt1">Same base domain only</string>
+    <string name="rufox_gp_refpolicy_opt2">Same host only</string>
+    <string name="rufox_gp_reftrim_title">How much of the address to send</string>
+    <string name="rufox_gp_reftrim_desc">How much of the page address another site receives in the Referer header.</string>
+    <string name="rufox_gp_reftrim_opt0">Full address</string>
+    <string name="rufox_gp_reftrim_opt1">Without the query</string>
+    <string name="rufox_gp_reftrim_opt2">Domain only</string>
+    <string name="rufox_gp_webrtcip_title">WebRTC without local addresses</string>
+    <string name="rufox_gp_webrtcip_desc">Browser calls don\'t reveal your home network or VPN interface addresses to sites.</string>
+    <string name="rufox_gp_webrtc_title">WebRTC</string>
+    <string name="rufox_gp_webrtc_desc">Video and audio calls in the browser. Turning it off rules out IP leaks through WebRTC but breaks calls in Meet, Jitsi and similar services.</string>
+    <string name="rufox_gp_beacon_title">Send data when leaving a page</string>
+    <string name="rufox_gp_beacon_desc">The sendBeacon API. Mostly used by analytics to report when you close a tab.</string>
+    <string name="rufox_gp_clipboard_title">Sites see copy and paste</string>
+    <string name="rufox_gp_clipboard_desc">When off, a site can\'t tell what you copied or change the clipboard text. Some editors lose formatted paste.</string>
+    <string name="rufox_gp_geo_title">Location for sites</string>
+    <string name="rufox_gp_geo_desc">When off, no site can even ask for your location.</string>
+    <string name="rufox_gp_section_security">Security</string>
+    <string name="rufox_gp_punycode_title">Show domains as punycode</string>
+    <string name="rufox_gp_punycode_desc">Protects against look-alike phishing: аpple.com with a Cyrillic «а» shows as xn--pple-43d.com. Cyrillic domains are shown as xn-- too.</string>
+    <string name="rufox_gp_tlsmin_title">Minimum TLS version</string>
+    <string name="rufox_gp_tlsmin_desc">TLS 1.3 is stronger, but old sites and some government portals won\'t open without TLS 1.2.</string>
+    <string name="rufox_gp_tlsmin_opt3">TLS 1.2</string>
+    <string name="rufox_gp_tlsmin_opt4">TLS 1.3</string>
+    <string name="rufox_gp_httpsfirst_title">Try HTTPS first</string>
+    <string name="rufox_gp_httpsfirst_desc">The browser tries the secure version of a site and falls back to HTTP only if there is none. Softer than HTTPS-only mode.</string>
+    <string name="rufox_gp_webgl_title">Disable WebGL</string>
+    <string name="rufox_gp_webgl_desc">WebGL draws 3D and reveals your GPU model, a common fingerprinting source. Maps and games work worse or not at all without it.</string>
+    <string name="rufox_gp_wasm_title">WebAssembly</string>
+    <string name="rufox_gp_wasm_desc">Fast in-browser code for editors, games and calls. Also used by miners and advanced exploits.</string>
+    <string name="rufox_gp_section_network">Network and speed</string>
+    <string name="rufox_gp_prefetch_title">Link prefetching</string>
+    <string name="rufox_gp_prefetch_desc">A site can ask to download the next page ahead of time. Faster, but costs traffic and extra requests to third-party servers.</string>
+    <string name="rufox_gp_dnsprefetch_title">Disable DNS prefetching</string>
+    <string name="rufox_gp_dnsprefetch_desc">The browser won\'t look up domains from links on the page ahead of time.</string>
+    <string name="rufox_gp_http3_title">HTTP/3 (QUIC)</string>
+    <string name="rufox_gp_http3_desc">A newer protocol over UDP, faster on mobile networks. Some networks block UDP, and turning it off helps there.</string>
+    <string name="rufox_gp_diskcache_title">Disk cache</string>
+    <string name="rufox_gp_diskcache_desc">Keep images and scripts on the device between launches. Off leaves fewer traces on the phone but pages load slower.</string>
+    <string name="rufox_gp_section_pages">Pages</string>
+    <string name="rufox_gp_notifications_title">Site notifications</string>
+    <string name="rufox_gp_notifications_desc">When off, sites stop asking for permission to send notifications.</string>
+    <string name="rufox_gp_smoothscroll_title">Smooth scrolling</string>
+    <string name="rufox_gp_smoothscroll_desc">Animated scrolling for anchors and keys.</string>
+    <string name="rufox_gp_pdfjs_title">Don\'t open PDFs in the browser</string>
+    <string name="rufox_gp_pdfjs_desc">PDFs are downloaded instead of shown in the built-in viewer.</string>
+</resources>

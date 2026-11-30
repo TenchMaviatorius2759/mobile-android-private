@@ -490,6 +490,10 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
                 }
 
                 // Advanced preferences
+                resources.getString(R.string.pref_key_rufox_gecko_prefs) -> {
+                    SettingsFragmentDirections.actionSettingsFragmentToRufoxGeckoPrefsFragment()
+                }
+
                 resources.getString(R.string.pref_key_addons) -> {
                     Addons.openAddonsInSettings.record(NoExtras())
                     SettingsFragmentDirections.actionSettingsFragmentToAddonsFragment()
