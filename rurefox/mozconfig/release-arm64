@@ -1,7 +1,8 @@
 # Полная сборка Gecko и Fenix для телефонов arm64-v8a.
 ac_add_options --enable-project=mobile/android
 ac_add_options --target=aarch64-linux-android
-ac_add_options --enable-release
+# Без --enable-release: с ним gkrust собирается с полным Rust LTO, на что
+# у бесплатного раннера GitHub (7,7 ГБ памяти) не хватает ресурсов.
 ac_add_options --disable-debug
 ac_add_options --enable-optimize
 ac_add_options --disable-debug-symbols
