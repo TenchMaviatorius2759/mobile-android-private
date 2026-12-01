@@ -629,13 +629,6 @@
             app:popEnterAnim="@anim/slide_in_left"
             app:popExitAnim="@anim/slide_out_right" />
         <action
-            android:id="@+id/action_settingsFragment_to_rufoxDarkModeFragment"
-            app:destination="@id/rufoxDarkModeFragment"
-            app:enterAnim="@anim/slide_in_right"
-            app:exitAnim="@anim/slide_out_left"
-            app:popEnterAnim="@anim/slide_in_left"
-            app:popExitAnim="@anim/slide_out_right" />
-        <action
             android:id="@+id/action_settingsFragment_to_rufoxGeckoPrefsFragment"
             app:destination="@id/rufoxGeckoPrefsFragment"
             app:enterAnim="@anim/slide_in_right"
@@ -1197,6 +1190,13 @@
         <action
             android:id="@+id/action_customizationFragment_to_customizeMenuFragment"
             app:destination="@id/customizeMenuFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
+            android:id="@+id/action_customizationFragment_to_rufoxDarkModeFragment"
+            app:destination="@id/rufoxDarkModeFragment"
             app:enterAnim="@anim/slide_in_right"
             app:exitAnim="@anim/slide_out_left"
             app:popEnterAnim="@anim/slide_in_left"

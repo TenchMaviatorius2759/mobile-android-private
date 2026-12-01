@@ -438,6 +438,12 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
             resources.getString(R.string.pref_key_dynamic_toolbar) -> {
                 CustomizationSettings.dynamicToolbar.set(requireComponents.settings.isDynamicToolbarEnabled)
             }
+            resources.getString(R.string.pref_key_rufox_dark_mode) -> {
+                nav(
+                    id = R.id.customizationFragment,
+                    directions = CustomizationFragmentDirections.actionCustomizationFragmentToRufoxDarkModeFragment(),
+                )
+            }
             resources.getString(R.string.pref_key_customize_menu) -> {
                 nav(
                     id = R.id.customizationFragment,

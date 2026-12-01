@@ -56,6 +56,7 @@ import org.mozilla.fenix.components.appstate.AppAction.SearchAction.SearchEnded
 import org.mozilla.fenix.components.metrics.MetricsUtils
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.getRootView
+import org.mozilla.fenix.home.rufox.LocalRufoxSearchOverWallpaper
 import org.mozilla.fenix.search.BrowserStoreToFenixSearchMapperMiddleware
 import org.mozilla.fenix.search.BrowserToolbarToFenixSearchMapperMiddleware
 import org.mozilla.fenix.search.FenixSearchMiddleware
@@ -210,9 +211,15 @@ class AwesomeBarComposable(
                 )
             }
             if (state.shouldShowSearchSuggestions) {
+                val suggestionsBackground =
+                    if (LocalRufoxSearchOverWallpaper.current) {
+                        MaterialTheme.colorScheme.surface.copy(alpha = RUFOX_SUGGESTIONS_ALPHA)
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    }
                 Box(
                     modifier =
-                        modifier.background(MaterialTheme.colorScheme.surface).fillMaxSize().pointerInput(
+                        modifier.background(suggestionsBackground).fillMaxSize().pointerInput(
                             WindowInsets.isImeVisible
                         ) {
                             detectTapGestures(
@@ -347,3 +354,5 @@ class AwesomeBarComposable(
             )
         }
 }
+
+private const val RUFOX_SUGGESTIONS_ALPHA = 0.6f

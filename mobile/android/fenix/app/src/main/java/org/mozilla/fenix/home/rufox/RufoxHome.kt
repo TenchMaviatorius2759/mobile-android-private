@@ -45,6 +45,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -86,6 +87,7 @@ private const val MAX_FAVORITES = 24
 private const val MAX_SHORTCUTS = 16
 private val TileWidth = 76.dp
 private val KeyboardBlur = 24.dp
+private const val SEARCH_EXTRA_DIM = 0.2f
 
 /**
  * The Rufox home page: shortcuts the user adds, favourites from the top level of mobile
@@ -180,13 +182,28 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
 }
 
 /**
- * The user's wallpaper, darkened so text on top stays readable, and blurred while the keyboard
- * is open. Without a wallpaper [fallback] is drawn instead.
+ * True on the home page while the user's wallpaper is shown: the search suggestions then use a
+ * translucent background, so the blurred wallpaper stays visible behind them.
+ */
+internal val LocalRufoxSearchOverWallpaper = staticCompositionLocalOf { false }
+
+/** Whether the user has set a wallpaper for the home page. */
+@Composable
+internal fun rememberRufoxWallpaperActive(): Boolean {
+    val context = LocalContext.current
+    remember { RufoxHomePrefs.load(context, context.components.settings.preferences) }
+    return RufoxHomePrefs.wallpaperVersion != 0L
+}
+
+/**
+ * The user's wallpaper, darkened so text on top stays readable, and blurred while searching or
+ * while the keyboard is open. Without a wallpaper [fallback] is drawn instead.
  *
+ * @param searchActive Whether the address bar is being edited.
  * @param fallback The regular background.
  */
 @Composable
-internal fun RufoxHomeBackground(fallback: @Composable () -> Unit) {
+internal fun RufoxHomeBackground(searchActive: Boolean, fallback: @Composable () -> Unit) {
     val context = LocalContext.current
     remember { RufoxHomePrefs.load(context, context.components.settings.preferences) }
     val version = RufoxHomePrefs.wallpaperVersion
@@ -202,7 +219,7 @@ internal fun RufoxHomeBackground(fallback: @Composable () -> Unit) {
             }
     }
 
-    Box(modifier = Modifier.fillMaxSize().keyboardBlur()) {
+    Box(modifier = Modifier.fillMaxSize().keyboardBlur(force = searchActive)) {
         val image = bitmap
         if (version == 0L || image == null) {
             fallback()
@@ -214,7 +231,7 @@ internal fun RufoxHomeBackground(fallback: @Composable () -> Unit) {
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
-        val dim = RufoxHomePrefs.wallpaperDim
+        val dim = RufoxHomePrefs.wallpaperDim + if (searchActive) SEARCH_EXTRA_DIM else 0f
         Box(
             modifier =
                 Modifier
@@ -232,9 +249,12 @@ internal fun RufoxHomeBackground(fallback: @Composable () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Modifier.keyboardBlur(): Modifier {
+private fun Modifier.keyboardBlur(force: Boolean = false): Modifier {
     val imeVisible = WindowInsets.isImeVisible
-    val radius by animateDpAsState(targetValue = if (imeVisible) KeyboardBlur else 0.dp, label = "keyboardBlur")
+    val radius by animateDpAsState(
+        targetValue = if (imeVisible || force) KeyboardBlur else 0.dp,
+        label = "keyboardBlur",
+    )
     return when {
         radius == 0.dp -> this
         // RenderEffect blur exists only on Android 12+; older versions just fade the page.

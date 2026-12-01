@@ -416,10 +416,6 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
                 }
 
 
-                resources.getString(R.string.pref_key_rufox_dark_mode) -> {
-                    SettingsFragmentDirections.actionSettingsFragmentToRufoxDarkModeFragment()
-                }
-
                 resources.getString(R.string.pref_key_passwords) -> {
                     SettingsMetrics.passwords.record()
                     SettingsFragmentDirections.actionSettingsFragmentToSavedLoginsAuthFragment()
