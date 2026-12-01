@@ -157,6 +157,18 @@
     <string name="rufox_ministry_role_root">Root</string>
     <string name="rufox_ministry_role_sub">Issuing CA</string>
     <string name="rufox_ministry_cert_meta">Issued by %1$s · valid until %2$s</string>
+    <string name="rufox_about_version">Version %1$s</string>
+    <string name="rufox_about_tagline">A personal Firefox build: Ministry of Digital Development certificates, own homepage, containers, no telemetry or ads.</string>
+    <string name="rufox_about_engine">Engine</string>
+    <string name="rufox_about_build">Build</string>
+    <string name="rufox_about_build_date">Built on</string>
+    <string name="rufox_about_commit">Commit</string>
+    <string name="rufox_about_app_services">Application Services</string>
+    <string name="rufox_about_system">System</string>
+    <string name="rufox_about_device">Device</string>
+    <string name="rufox_about_copy">Copy details</string>
+    <string name="rufox_about_copied">Details copied</string>
+    <string name="rufox_about_footer">Based on Mozilla Firefox and distributed under the Mozilla Public License 2.0. Firefox is a trademark of the Mozilla Foundation; Rufox is not affiliated with Mozilla.</string>
     <!-- Secret settings -->
     <string name="rufox_secret_settings_category_toolbar_title">Toolbar</string>
     <string name="rufox_secret_settings_category_search_title">Search</string>

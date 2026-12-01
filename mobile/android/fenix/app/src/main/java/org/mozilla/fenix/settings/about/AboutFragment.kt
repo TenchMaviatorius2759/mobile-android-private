@@ -4,8 +4,9 @@
 
 package org.mozilla.fenix.settings.about
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -13,27 +14,26 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.annotation.VisibleForTesting
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.DividerItemDecoration
 import mozilla.components.support.utils.ext.packageManagerCompatHelper
 import org.mozilla.fenix.BuildConfig
-import org.mozilla.fenix.GleanMetrics.Events
 import org.mozilla.fenix.R
-import org.mozilla.fenix.databinding.FragmentAboutBinding
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.openToBrowser
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
-import org.mozilla.fenix.settings.SupportUtils
 import org.mozilla.fenix.settings.about.AboutItemType.LICENSING_INFO
 import org.mozilla.fenix.settings.about.AboutItemType.PRIVACY_NOTICE
 import org.mozilla.fenix.settings.about.AboutItemType.RIGHTS
 import org.mozilla.fenix.settings.about.AboutItemType.SUPPORT
 import org.mozilla.fenix.settings.about.AboutItemType.WHATS_NEW
+import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.whatsnew.WhatsNew
 import org.mozilla.geckoview.BuildConfig as GeckoViewBuildConfig
@@ -43,42 +43,39 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
     Fragment(), AboutPageListener, SystemInsetsPaddedFragment {
 
     private lateinit var appName: String
-    private var aboutPageAdapter: AboutPageAdapter? = null
-    private var _binding: FragmentAboutBinding? = null
-
-    private val binding
-        get() = _binding!!
+    private var secretDebugMenuTrigger: SecretDebugMenuTrigger? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        _binding = FragmentAboutBinding.inflate(inflater, container, false)
         appName = getString(R.string.app_name)
-
-        return binding.root
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        if (aboutPageAdapter == null) {
-            aboutPageAdapter = AboutPageAdapter(this)
-        }
-
-        binding.aboutList.run {
-            adapter = aboutPageAdapter
-            addItemDecoration(
-                DividerItemDecoration(
-                    context,
-                    DividerItemDecoration.VERTICAL,
-                )
+        val settings = requireContext().components.settings
+        val trigger =
+            SecretDebugMenuTrigger(
+                onLogoClicked = { clicksLeft -> onLogoClicked(requireContext(), clicksLeft) },
+                onDebugMenuActivated = { onDebugMenuActivated(requireContext(), settings) },
             )
+        secretDebugMenuTrigger = trigger
+        lifecycle.addObserver(trigger)
+
+        val info = buildInfo()
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                FirefoxTheme {
+                    RufoxAboutScreen(
+                        info = info,
+                        onLogoClick = {
+                            if (!settings.showSecretDebugMenuThisSession) trigger.onClick()
+                        },
+                        onCopyInfo = { copyInfo(info) },
+                        onItemClick = ::onAboutItemClicked,
+                    )
+                }
+            }
         }
-
-        setupDebugMenu(binding.wordmark, view.context.components.settings, lifecycle)
-
-        populateAboutHeader()
-        aboutPageAdapter?.submitList(populateAboutList())
     }
 
     override fun onResume() {
@@ -88,9 +85,8 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
 
     override fun onDestroyView() {
         super.onDestroyView()
-        binding.aboutList.adapter = null
-        aboutPageAdapter = null
-        _binding = null
+        secretDebugMenuTrigger?.let { lifecycle.removeObserver(it) }
+        secretDebugMenuTrigger = null
     }
 
     /**
@@ -148,95 +144,32 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
         )
     }
 
-    private fun populateAboutHeader() {
-        val aboutText =
-            try {
-                val packageInfo =
-                    requireContext()
-                        .packageManagerCompatHelper
-                        .getPackageInfoCompat(
-                            requireContext().packageName,
-                            0,
-                        )
-                val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo).toString()
-                val maybeFenixVcsHash = if (BuildConfig.VCS_HASH.isNotBlank()) ", ${BuildConfig.VCS_HASH}" else ""
-                val maybeGecko = getString(R.string.gecko_view_abbreviation)
-                val geckoVersion = GeckoViewBuildConfig.MOZ_APP_VERSION + "-" + GeckoViewBuildConfig.MOZ_APP_BUILDID
-                val appServicesAbbreviation = getString(R.string.app_services_abbreviation)
-                val appServicesVersion = mozilla.components.Build.APPLICATION_SERVICES_VERSION
-                val operatingSystemAbbrevation = "OS"
-                val operatingSystemVersion = "Android ${Build.VERSION.RELEASE}"
-
-                String.format(
-                    "%s (Build #%s)%s\n%s: %s\n%s: %s\n%s: %s",
-                    packageInfo.versionName,
-                    versionCode,
-                    maybeFenixVcsHash,
-                    maybeGecko,
-                    geckoVersion,
-                    appServicesAbbreviation,
-                    appServicesVersion,
-                    operatingSystemAbbrevation,
-                    operatingSystemVersion,
-                )
-            } catch (e: PackageManager.NameNotFoundException) {
-                ""
-            }
-
-        val content = getString(R.string.about_content, appName)
-        val buildDate = BuildConfig.BUILD_DATE
-
-        binding.aboutText.text = aboutText
-        binding.aboutContent.text = content
-        binding.buildDate.text = buildDate
+    private fun buildInfo(): RufoxAboutInfo {
+        val packageInfo =
+            runCatching {
+                requireContext().packageManagerCompatHelper.getPackageInfoCompat(requireContext().packageName, 0)
+            }.getOrNull()
+        return RufoxAboutInfo(
+            appName = appName,
+            version = packageInfo?.versionName.orEmpty(),
+            buildNumber = packageInfo?.let { PackageInfoCompat.getLongVersionCode(it).toString() }.orEmpty(),
+            buildDate = BuildConfig.BUILD_DATE.take(BUILD_DATE_LENGTH),
+            commit = BuildConfig.VCS_HASH.take(COMMIT_LENGTH),
+            gecko = GeckoViewBuildConfig.MOZ_APP_VERSION + "-" + GeckoViewBuildConfig.MOZ_APP_BUILDID,
+            appServices = mozilla.components.Build.APPLICATION_SERVICES_VERSION,
+            android = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            device = "${Build.MANUFACTURER} ${Build.MODEL}",
+        )
     }
 
-    private fun populateAboutList(): List<AboutPageItem> {
+    private fun copyInfo(info: RufoxAboutInfo) {
         val context = requireContext()
-
-        return listOf(
-            AboutPageItem(
-                AboutItem.ExternalLink(
-                    WHATS_NEW,
-                    SupportUtils.WHATS_NEW_URL,
-                ),
-                // Note: Fenix only has release notes for 'Release' versions, NOT 'Beta' & 'Nightly'.
-                getString(R.string.about_whats_new, getString(R.string.firefox)),
-            ),
-            AboutPageItem(
-                AboutItem.ExternalLink(
-                    SUPPORT,
-                    SupportUtils.getSumoURLForTopic(context, SupportUtils.SumoTopic.HELP),
-                ),
-                getString(R.string.about_support),
-            ),
-            AboutPageItem(
-                AboutItem.Crashes,
-                getString(R.string.about_crashes),
-            ),
-            AboutPageItem(
-                AboutItem.ExternalLink(
-                    PRIVACY_NOTICE,
-                    SupportUtils.getMozillaPageUrl(SupportUtils.MozillaPage.PRIVACY_NOTICE),
-                ),
-                getString(R.string.about_privacy_notice),
-            ),
-            AboutPageItem(
-                AboutItem.ExternalLink(
-                    RIGHTS,
-                    SupportUtils.getSumoURLForTopic(context, SupportUtils.SumoTopic.YOUR_RIGHTS),
-                ),
-                getString(R.string.about_know_your_rights),
-            ),
-            AboutPageItem(
-                AboutItem.ExternalLink(LICENSING_INFO, ABOUT_LICENSE_URL),
-                getString(R.string.about_licensing_information),
-            ),
-            AboutPageItem(
-                AboutItem.Libraries,
-                getString(R.string.about_other_open_source_libraries),
-            ),
-        )
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(info.appName, info.asText()))
+        // Android 13+ shows its own confirmation when something is copied.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            toastHandler.showToast(context, getString(R.string.rufox_about_copied), Toast.LENGTH_SHORT)
+        }
     }
 
     private fun openLinkInNormalTab(url: String) {
@@ -256,10 +189,7 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
         when (item) {
             is AboutItem.ExternalLink -> {
                 when (item.type) {
-                    WHATS_NEW -> {
-                        WhatsNew.userViewedWhatsNew(requireContext())
-                        Events.whatsNewTapped.record(Events.WhatsNewTappedExtra(source = "ABOUT"))
-                    }
+                    WHATS_NEW -> WhatsNew.userViewedWhatsNew(requireContext())
                     SUPPORT,
                     PRIVACY_NOTICE,
                     LICENSING_INFO,
@@ -279,7 +209,9 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
     }
 
     companion object {
-        private const val ABOUT_LICENSE_URL = "about:license"
+        internal const val ABOUT_LICENSE_URL = "about:license"
+        private const val BUILD_DATE_LENGTH = 10
+        private const val COMMIT_LENGTH = 12
     }
 
     /** Helper functions for handling Toast messages. */
