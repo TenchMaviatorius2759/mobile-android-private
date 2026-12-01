@@ -189,6 +189,16 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "окна, открытые сайтом, остаются в контейнере"),
     (f"{SRC}/tabstray/ui/tabitems/TabGridTabItem.kt", r"RufoxContainerStripe\(tabId = tab\.id\)", True,
      "карточка вкладки в контейнере помечена цветом"),
+    (f"{SRC}/tabstray/ui/tabitems/TabGridTabItem.kt", r"RufoxContainerBadge\(container = container\)", True,
+     "на карточке вкладки в контейнере есть значок с иконкой"),
+    (f"{SRC}/tabstray/ui/tabitems/TabListTabItem.kt", r"RufoxContainerLabel\(", True,
+     "в списке вкладок у контейнера значок и название"),
+    (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxContainersFragment\(\)", True,
+     "в «Приватность и защита» есть пункт «Контейнеры»"),
+    (f"{SRC}/settings/rufox/RufoxContainersFragment.kt", r"clearDataForSessionContext\(container\.contextId\)", True,
+     "данные контейнера можно очистить"),
+    (f"{SRC}/settings/rufox/RufoxContainersFragment.kt", r'url\.startsWith\("https://", ignoreCase = true\)', True,
+     "новая вкладка контейнера открывает как адрес только http(s), остальное ищется"),
 
     # Слежка в настройках Gecko
     ("mobile/android/app/geckoview-prefs.js", r'pref\("toolkit\.telemetry\.enabled", false\);', True,
@@ -253,7 +263,8 @@ KNOWN_SETTINGS = {
     "pref_key_about", "pref_key_debug_settings", "pref_key_nimbus_experiments", "pref_key_start_profiler",
 }
 # Пункты, которые Rufox добавляет сам.
-RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs", "pref_key_rufox_dark_mode", "pref_key_rufox_ministry_certs"}
+RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs", "pref_key_rufox_dark_mode", "pref_key_rufox_ministry_certs",
+                         "pref_key_rufox_containers"}
 
 
 def main() -> int:

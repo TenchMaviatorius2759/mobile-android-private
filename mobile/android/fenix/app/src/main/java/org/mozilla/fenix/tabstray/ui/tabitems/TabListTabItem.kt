@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -25,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,7 +39,7 @@ import mozilla.components.compose.base.RadioCheckmark
 import mozilla.components.compose.draggable.ItemInteractionState
 import mozilla.components.support.base.utils.MAX_URI_LENGTH
 import org.mozilla.fenix.R
-import org.mozilla.fenix.containers.RufoxContainerStripe
+import org.mozilla.fenix.containers.RufoxContainerLabel
 import org.mozilla.fenix.compose.SwipeToDismissBackground
 import org.mozilla.fenix.compose.TabThumbnail
 import org.mozilla.fenix.compose.rememberSwipeToDismissBoxState
@@ -174,9 +171,9 @@ private fun TabContent(
                 maxLines = 1,
             )
 
-            RufoxContainerStripe(
+            RufoxContainerLabel(
                 tabId = tab.id,
-                modifier = Modifier.padding(top = 4.dp).width(24.dp).clip(CircleShape),
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
 

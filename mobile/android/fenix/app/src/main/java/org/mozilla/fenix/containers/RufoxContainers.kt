@@ -8,6 +8,7 @@ import android.content.Context
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -15,6 +16,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import mozilla.components.concept.engine.HitResult
 import mozilla.components.feature.contextmenu.ContextMenuCandidate
 import mozilla.components.feature.tabs.TabsUseCases
+import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 
 /**
@@ -34,18 +36,20 @@ internal object RufoxContainers {
      * @property contextId The GeckoView session context id stored in the tab.
      * @property nameRes The display name.
      * @property color The colour shown on the tab card, matching desktop's palette.
+     * @property icon The icon shown on the tab card.
      */
     data class Container(
         val contextId: String,
         @param:StringRes val nameRes: Int,
         val color: Color,
+        @param:DrawableRes val icon: Int,
     )
 
     val all: List<Container> = listOf(
-        Container("rufox-personal", R.string.rufox_container_personal, Color(0xFF37ADFF)),
-        Container("rufox-work", R.string.rufox_container_work, Color(0xFFFF9F00)),
-        Container("rufox-banking", R.string.rufox_container_banking, Color(0xFF51CD00)),
-        Container("rufox-shopping", R.string.rufox_container_shopping, Color(0xFFFF4BDA)),
+        Container("rufox-personal", R.string.rufox_container_personal, Color(0xFF37ADFF), iconsR.drawable.mozac_ic_avatar_circle_fill_24),
+        Container("rufox-work", R.string.rufox_container_work, Color(0xFFFF9F00), iconsR.drawable.mozac_ic_folder_24),
+        Container("rufox-banking", R.string.rufox_container_banking, Color(0xFF51CD00), iconsR.drawable.mozac_ic_credit_card_24),
+        Container("rufox-shopping", R.string.rufox_container_shopping, Color(0xFFFF4BDA), R.drawable.rufox_ic_shopping_bag_24),
     )
 
     /** Returns the container for [contextId], or null for ordinary tabs and unknown ids. */

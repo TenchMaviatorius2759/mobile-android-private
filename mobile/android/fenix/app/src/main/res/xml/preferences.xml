@@ -147,6 +147,12 @@
             android:title="@string/rufox_ministry_title" />
 
         <androidx.preference.Preference
+            android:key="@string/pref_key_rufox_containers"
+            app:iconSpaceReserved="false"
+            android:summary="@string/rufox_containers_summary"
+            android:title="@string/rufox_containers_title" />
+
+        <androidx.preference.Preference
             android:key="@string/pref_key_doh_settings"
             app:iconSpaceReserved="false"
             app:isPreferenceVisible="false"

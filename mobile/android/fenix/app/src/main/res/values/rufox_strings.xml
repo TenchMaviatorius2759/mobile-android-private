@@ -22,6 +22,23 @@
     <string name="rufox_container_work">Work</string>
     <string name="rufox_container_banking">Banking</string>
     <string name="rufox_container_shopping">Shopping</string>
+    <string name="rufox_container_badge_description">Container: %1$s</string>
+    <string name="pref_key_rufox_containers" translatable="false">pref_key_rufox_containers</string>
+    <string name="rufox_containers_title">Containers</string>
+    <string name="rufox_containers_summary">Separate cookies and sign-ins for different tasks</string>
+    <string name="rufox_containers_intro">Each container keeps its own cookies, sign-ins and site data. A site opened in “Banking” can’t see what you do in “Shopping”. To open a link in a container, long-press it.</string>
+    <string name="rufox_containers_no_tabs">No open tabs</string>
+    <string name="rufox_containers_new_tab">New tab</string>
+    <string name="rufox_containers_close_tabs">Close tabs</string>
+    <string name="rufox_containers_clear">Clear data</string>
+    <string name="rufox_containers_new_tab_title">New tab in “%1$s”</string>
+    <string name="rufox_containers_new_tab_hint">Search or address</string>
+    <string name="rufox_containers_open">Open</string>
+    <string name="rufox_containers_clear_title">Clear data in “%1$s”?</string>
+    <string name="rufox_containers_clear_message">Cookies, sign-ins and site data in this container will be deleted. Open tabs stay, but sites will ask you to sign in again.</string>
+    <string name="rufox_containers_clear_confirm">Clear</string>
+    <string name="rufox_containers_cancel">Cancel</string>
+    <string name="rufox_containers_cleared">Container data cleared</string>
     <string name="pref_key_rufox_gecko_prefs" translatable="false">pref_key_rufox_gecko_prefs</string>
     <string name="rufox_gecko_prefs_title">about:config</string>
     <string name="rufox_gecko_prefs_summary">Engine settings with descriptions</string>

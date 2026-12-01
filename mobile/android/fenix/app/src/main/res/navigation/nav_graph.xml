@@ -608,6 +608,13 @@
             app:destination="@id/settingsSearchFragment"
             app:popUpTo="@id/settingsFragment" />
         <action
+            android:id="@+id/action_settingsFragment_to_rufoxContainersFragment"
+            app:destination="@id/rufoxContainersFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
             android:id="@+id/action_settingsFragment_to_rufoxMinistryCertsFragment"
             app:destination="@id/rufoxMinistryCertsFragment"
             app:enterAnim="@anim/slide_in_right"
@@ -922,6 +929,10 @@
             app:popEnterAnim="@anim/slide_in_left"
             app:popExitAnim="@anim/slide_out_right" />
     </fragment>
+    <fragment
+        android:id="@+id/rufoxContainersFragment"
+        android:name="org.mozilla.fenix.settings.rufox.RufoxContainersFragment"
+        android:label="@string/rufox_containers_title" />
     <fragment
         android:id="@+id/rufoxMinistryCertsFragment"
         android:name="org.mozilla.fenix.settings.rufox.RufoxMinistryCertsFragment"

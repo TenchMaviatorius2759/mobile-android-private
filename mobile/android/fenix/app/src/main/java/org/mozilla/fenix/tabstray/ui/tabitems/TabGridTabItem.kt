@@ -57,7 +57,9 @@ import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
 import mozilla.components.support.base.utils.MAX_URI_LENGTH
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
+import org.mozilla.fenix.containers.RufoxContainerBadge
 import org.mozilla.fenix.containers.RufoxContainerStripe
+import org.mozilla.fenix.containers.rememberRufoxContainer
 import org.mozilla.fenix.compose.Favicon
 import org.mozilla.fenix.compose.TabThumbnail
 import org.mozilla.fenix.compose.swipeToDismissFade
@@ -254,6 +256,11 @@ private fun Header(
             overflow = TextOverflow.Ellipsis,
             style = FirefoxTheme.typography.caption,
         )
+
+        rememberRufoxContainer(tab.id)?.let { container ->
+            Spacer(modifier = Modifier.width(FirefoxTheme.layout.space.static50))
+            RufoxContainerBadge(container = container)
+        }
 
         Spacer(modifier = Modifier.width(FirefoxTheme.layout.space.static50))
 
