@@ -1,0 +1,20 @@
+{
+    "manifest_version": 2,
+    "name": "Rufox page translator",
+    "version": "1.0",
+    "description": "Translates the text of the current page in place with the provider chosen in Rufox.",
+    "background": {
+        "scripts": ["background.js"]
+    },
+    "permissions": [
+        "tabs",
+        "<all_urls>",
+        "nativeMessaging"
+    ],
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "translate@rufox",
+            "strict_min_version": "128.0"
+        }
+    }
+}

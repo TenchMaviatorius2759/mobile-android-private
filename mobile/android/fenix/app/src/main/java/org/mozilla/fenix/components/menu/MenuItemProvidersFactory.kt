@@ -176,7 +176,7 @@ class MenuItemProvidersFactory(
                     translationsSettings = translationsSettings,
                     scope = menuViewScope,
                     externalTranslation =
-                        RufoxExternalTranslation.from(settings.rufoxTranslationProvider, useCases.tabsUseCases),
+                        RufoxExternalTranslation.from(context.components.core.rufoxPageTranslator),
                 )
 
             FenixMenuItem.SummarizePage ->

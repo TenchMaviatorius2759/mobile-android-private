@@ -149,6 +149,7 @@ import org.mozilla.fenix.summarization.onboarding.FenixSummarizationFeatureConfi
 import org.mozilla.fenix.summarization.onboarding.SummarizationFeatureDiscoveryConfiguration
 import org.mozilla.fenix.tabgroups.middleware.TabGroupMiddleware
 import org.mozilla.fenix.telemetry.TelemetryMiddleware
+import org.mozilla.fenix.translations.RufoxPageTranslator
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
 import org.mozilla.fenix.utils.Settings.DeleteDownloadBehavior
 import org.mozilla.fenix.utils.getUndoDelay
@@ -167,6 +168,7 @@ class Core(
 ) {
     /** Installs or removes the bundled Dark Reader for forced dark mode on websites. */
     val rufoxDarkMode by lazy { RufoxDarkModeController(context.components.settings) }
+    val rufoxPageTranslator by lazy { RufoxPageTranslator(context, context.components.settings, client) }
 
     /** The browser engine component initialized based on the build configuration (see build variants). */
     val engine: Engine by lazy {
@@ -269,6 +271,7 @@ class Core(
             .also {
                 WebCompatFeature.install(it)
                 rufoxDarkMode.apply(it)
+                rufoxPageTranslator.apply(it)
             }
     }
 

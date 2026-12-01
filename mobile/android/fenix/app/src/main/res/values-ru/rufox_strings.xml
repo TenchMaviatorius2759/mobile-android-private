@@ -117,9 +117,9 @@
     <string name="rufox_translation_provider_firefox">Firefox, на устройстве</string>
     <string name="rufox_translation_provider_firefox_desc">Страница переводится на телефоне, текст никуда не отправляется. Нужны скачанные языковые модели.</string>
     <string name="rufox_translation_provider_google">Google Переводчик</string>
-    <string name="rufox_translation_provider_google_desc">Открывает страницу через translate.google.com в новой вкладке. Google видит адрес и текст страницы.</string>
+    <string name="rufox_translation_provider_google_desc">Переводит страницу прямо на месте. Текст страницы уходит в Google, cookie и адрес — нет.</string>
     <string name="rufox_translation_provider_yandex">Яндекс Переводчик</string>
-    <string name="rufox_translation_provider_yandex_desc">Открывает страницу через translate.yandex.ru в новой вкладке. Яндекс видит адрес и текст страницы.</string>
+    <string name="rufox_translation_provider_yandex_desc">Переводит страницу прямо на месте. Текст страницы уходит в Яндекс, cookie и адрес — нет.</string>
     <string name="rufox_dark_mode_title">Тёмная тема сайтов</string>
     <string name="rufox_dark_mode_summary">Просить у сайтов тёмную тему или затемнять их</string>
     <string name="rufox_dark_mode_app">Как у приложения</string>
@@ -171,6 +171,14 @@
     <string name="rufox_about_copy">Скопировать сведения</string>
     <string name="rufox_about_copied">Сведения скопированы</string>
     <string name="rufox_about_footer">Основан на Mozilla Firefox и распространяется по лицензии Mozilla Public License 2.0. Firefox — товарный знак Mozilla Foundation, Rufox с Mozilla не связан.</string>
+    <string name="rufox_translate_not_ready">Переводчик запускается, попробуйте через секунду</string>
+    <string name="rufox_translate_in_progress">Перевод через %1$s…</string>
+    <string name="rufox_translate_done">Переведено: %1$s</string>
+    <string name="rufox_translate_original">Показан оригинал</string>
+    <string name="rufox_translate_show_original">Показать оригинал</string>
+    <string name="rufox_translate_again">Перевести</string>
+    <string name="rufox_translate_failed">Не удалось перевести</string>
+    <string name="rufox_translate_close">Закрыть</string>
     <!-- Secret settings -->
     <string name="preferences_debug_settings">Секретные настройки</string>
     <string name="rufox_secret_settings_category_toolbar_title">Панель</string>

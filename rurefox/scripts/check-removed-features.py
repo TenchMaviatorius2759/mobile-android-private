@@ -200,6 +200,16 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/settings/rufox/RufoxContainersFragment.kt", r'url\.startsWith\("https://", ignoreCase = true\)', True,
      "новая вкладка контейнера открывает как адрес только http(s), остальное ищется"),
 
+    # Перевод на странице
+    (f"{SRC}/translations/RufoxTranslationProviders.kt", r"translate\.googleapis\.com/translate_a/t", True,
+     "Google переводит текст на самой странице"),
+    (f"{SRC}/translations/RufoxTranslationProviders.kt", r"translate\.google\.com/translate|addTab\(", False,
+     "перевод больше не открывает вкладку переводчика"),
+    ("mobile/android/fenix/app/src/main/assets/extensions/translate/content.js", r"innerHTML|insertAdjacentHTML|outerHTML", False,
+     "перевод вставляется только как текст, не как разметка"),
+    (f"{SRC}/translations/RufoxTranslationProviders.kt", r"cookiePolicy = Request\.CookiePolicy\.OMIT", True,
+     "запросы к переводчикам идут без cookie"),
+
     # Библиотеки Google
     ("mobile/android/fenix/app/build.gradle",
      r"lib-push-firebase|lib-installation-blockstore|lib-integrity-googleplay|libs\.installreferrer|libs\.play\.review", False,

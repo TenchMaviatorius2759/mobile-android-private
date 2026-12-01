@@ -39,7 +39,8 @@ import org.mozilla.fenix.translations.RufoxTranslationProvider
 @Composable
 internal fun RufoxTranslationProviderSection() {
     if (LocalInspectionMode.current) return
-    val settings = LocalContext.current.components.settings
+    val components = LocalContext.current.components
+    val settings = components.settings
     var selected by remember { mutableStateOf(RufoxTranslationProvider.fromId(settings.rufoxTranslationProvider)) }
 
     Column(modifier = Modifier.fillMaxWidth().selectableGroup().padding(top = 16.dp)) {
@@ -67,6 +68,7 @@ internal fun RufoxTranslationProviderSection() {
                             onClick = {
                                 selected = provider
                                 settings.rufoxTranslationProvider = provider.id
+                                components.core.rufoxPageTranslator.apply(components.core.engine)
                             },
                         )
                         .padding(horizontal = FirefoxTheme.layout.space.dynamic200, vertical = 8.dp),

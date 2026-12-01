@@ -113,9 +113,9 @@
     <string name="rufox_translation_provider_firefox">Firefox, on this device</string>
     <string name="rufox_translation_provider_firefox_desc">Pages are translated on the phone and nothing is sent anywhere. Needs downloaded language models.</string>
     <string name="rufox_translation_provider_google">Google Translate</string>
-    <string name="rufox_translation_provider_google_desc">Opens the page through translate.google.com in a new tab. Google sees the address and the text of the page.</string>
+    <string name="rufox_translation_provider_google_desc">Translates the page right here. The page text is sent to Google, cookies and the address are not.</string>
     <string name="rufox_translation_provider_yandex">Yandex Translate</string>
-    <string name="rufox_translation_provider_yandex_desc">Opens the page through translate.yandex.ru in a new tab. Yandex sees the address and the text of the page.</string>
+    <string name="rufox_translation_provider_yandex_desc">Translates the page right here. The page text is sent to Yandex, cookies and the address are not.</string>
     <string name="pref_key_rufox_dark_mode" translatable="false">pref_key_rufox_dark_mode</string>
     <string name="pref_key_rufox_site_dark_mode" translatable="false">pref_key_rufox_site_dark_mode</string>
     <string name="pref_key_rufox_dark_mode_exceptions" translatable="false">pref_key_rufox_dark_mode_exceptions</string>
@@ -169,6 +169,14 @@
     <string name="rufox_about_copy">Copy details</string>
     <string name="rufox_about_copied">Details copied</string>
     <string name="rufox_about_footer">Based on Mozilla Firefox and distributed under the Mozilla Public License 2.0. Firefox is a trademark of the Mozilla Foundation; Rufox is not affiliated with Mozilla.</string>
+    <string name="rufox_translate_not_ready">The translator is starting, try again in a second</string>
+    <string name="rufox_translate_in_progress">Translating with %1$s…</string>
+    <string name="rufox_translate_done">Translated by %1$s</string>
+    <string name="rufox_translate_original">Original shown</string>
+    <string name="rufox_translate_show_original">Show original</string>
+    <string name="rufox_translate_again">Translate</string>
+    <string name="rufox_translate_failed">Couldn’t translate</string>
+    <string name="rufox_translate_close">Close</string>
     <!-- Secret settings -->
     <string name="rufox_secret_settings_category_toolbar_title">Toolbar</string>
     <string name="rufox_secret_settings_category_search_title">Search</string>
