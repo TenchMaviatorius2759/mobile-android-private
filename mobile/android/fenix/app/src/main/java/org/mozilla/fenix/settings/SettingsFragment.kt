@@ -415,9 +415,6 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
                     SettingsFragmentDirections.actionSettingsFragmentToRufoxCookiesFragment()
                 }
 
-                resources.getString(R.string.pref_key_rufox_user_agent) -> {
-                    SettingsFragmentDirections.actionSettingsFragmentToRufoxUserAgentFragment()
-                }
 
                 resources.getString(R.string.pref_key_rufox_dark_mode) -> {
                     SettingsFragmentDirections.actionSettingsFragmentToRufoxDarkModeFragment()

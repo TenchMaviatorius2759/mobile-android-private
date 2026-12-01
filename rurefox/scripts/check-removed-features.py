@@ -210,15 +210,9 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/settings/rufox/RufoxCookiesFragment.kt", r"manager\.stop\(\)", True,
      "расширение менеджера cookie удаляется при выходе с экрана"),
 
-    # User-Agent
-    (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxUserAgentFragment\(\)", True,
-     "в «Приватность и защита» есть пункт «User-Agent»"),
-    (f"{SRC}/HomeActivity.kt", r"RufoxUserAgent\.apply\(components\.core\.engine", True,
-     "выбранный User-Agent заново записывается в Gecko при запуске"),
-    (f"{SRC}/settings/rufox/RufoxUserAgent.kt", r"userAgent\.all \{ it in ' '\.\.'~' \}", True,
-     "свой User-Agent — только печатный ASCII, без переносов строк"),
-    ("mobile/shared/modules/geckoview/GeckoViewSettings.sys.mjs", r'"general\.useragent\.rufox\.desktop_override"', True,
-     "у версии для ПК своя строка User-Agent"),
+    # User-Agent убран в пятой пачке
+    (f"{SRC}/HomeActivity.kt", r'clearBrowserUserPref\("general\.useragent\.override"', True,
+     "подмена User-Agent убрана, старое значение стирается при запуске"),
 
     (f"{SRC}/home/HomeFragment.kt", r"savedInstanceState != null && requireComponents\.appStore\.state\.searchState\.isSearchActive", True,
      "после пересоздания экрана зависший поиск сбрасывается, панель откликается"),
@@ -309,7 +303,6 @@ KNOWN_SETTINGS = {
 # Пункты, которые Rufox добавляет сам.
 RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs", "pref_key_rufox_dark_mode", "pref_key_rufox_ministry_certs",
                          "pref_key_rufox_containers",
-                         "pref_key_rufox_user_agent",
                          "pref_key_rufox_cookies"}
 
 

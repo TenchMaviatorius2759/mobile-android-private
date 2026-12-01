@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import mozilla.appservices.places.BookmarkRoot
+import mozilla.components.ExperimentalAndroidComponentsApi
 import mozilla.components.browser.state.action.MediaSessionAction
 import mozilla.components.browser.state.action.SearchAction
 import mozilla.components.browser.state.action.WebExtensionAction
@@ -195,7 +196,6 @@ import org.mozilla.fenix.privacyreport.PrivacyReportNotificationScheduler
 import org.mozilla.fenix.session.PrivateNotificationService
 import org.mozilla.fenix.settings.SupportUtils
 import org.mozilla.fenix.settings.rufox.RufoxCookieManager
-import org.mozilla.fenix.settings.rufox.RufoxUserAgent
 import org.mozilla.fenix.shortcut.NewTabShortcutIntentProcessor.Companion.ACTION_OPEN_PRIVATE_TAB
 import org.mozilla.fenix.splashscreen.ApplyExperimentsOperation
 import org.mozilla.fenix.splashscreen.DefaultExperimentsOperationStorage
@@ -526,7 +526,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         ).start(this)
 
         if (savedInstanceState == null) {
-            RufoxUserAgent.apply(components.core.engine, RufoxUserAgent.load(components.settings.preferences))
+            clearRufoxUserAgentPrefs()
             RufoxCookieManager.uninstall(components.core.engine)
         }
 
@@ -1686,6 +1686,14 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
             return inflater
         }
         return super.getSystemService(name)
+    }
+
+    /** User-Agent spoofing (batch 3) is gone; drop what it may have written to Gecko. */
+    @OptIn(ExperimentalAndroidComponentsApi::class)
+    private fun clearRufoxUserAgentPrefs() {
+        val engine = components.core.engine
+        engine.clearBrowserUserPref("general.useragent.override", onSuccess = {}, onError = {})
+        engine.clearBrowserUserPref("general.useragent.rufox.desktop_override", onSuccess = {}, onError = {})
     }
 
     private fun createBrowsingModeManager(intent: Intent?, isColdStart: Boolean = false): BrowsingModeManager {

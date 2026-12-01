@@ -39,17 +39,6 @@
     <string name="rufox_containers_clear_confirm">Clear</string>
     <string name="rufox_containers_cancel">Cancel</string>
     <string name="rufox_containers_cleared">Container data cleared</string>
-    <string name="pref_key_rufox_user_agent" translatable="false">pref_key_rufox_user_agent</string>
-    <string name="rufox_user_agent_title">User-Agent</string>
-    <string name="rufox_user_agent_firefox">Firefox (default)</string>
-    <string name="rufox_user_agent_chrome">Chrome</string>
-    <string name="rufox_user_agent_yandex">Yandex Browser</string>
-    <string name="rufox_user_agent_custom">Custom User-Agent</string>
-    <string name="rufox_user_agent_help">User-Agent is the line a browser introduces itself with to sites. Pick another one if a site refuses to work in Firefox or shows a stripped-down version. Presets have separate mobile and desktop variants. The engine stays Gecko: sites that rely on Chrome-only features may still break, and other browser details are not hidden.</string>
-    <string name="rufox_user_agent_custom_note">The same line is used for both mobile and desktop sites</string>
-    <string name="rufox_user_agent_invalid">Enter up to %1$d printable ASCII characters, no line breaks</string>
-    <string name="rufox_user_agent_save">Save</string>
-    <string name="rufox_user_agent_applies">Applies to new page loads right away, no restart needed. A tab in desktop mode picks it up after desktop mode is switched off and on again.</string>
     <string name="pref_key_rufox_cookies" translatable="false">pref_key_rufox_cookies</string>
     <string name="rufox_cookies_title">Cookies</string>
     <string name="rufox_cookies_summary_pref">See and delete cookies by site</string>
