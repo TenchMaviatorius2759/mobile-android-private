@@ -130,6 +130,24 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/components/toolbar/BrowserToolbarMiddleware.kt", r"openNewTabAfterMenuCloses\(Private\)", True,
      "меню счётчика вкладок закрывается до перехода в инкогнито"),
 
+    # Сбои, фоновый запуск, память, скорость
+    (f"{FENIX}/src/main/AndroidManifest.xml", r'lib\.crash\.service\.SendCrashReportService"\s*\n\s*tools:node="remove"', True,
+     "сервис отправки отчётов о сбоях удалён"),
+    (f"{FENIX}/src/main/AndroidManifest.xml", r'lib\.crash\.service\.SendCrashTelemetryService"\s*\n\s*tools:node="remove"', True,
+     "сервис телеметрии сбоев удалён"),
+    (f"{FENIX}/src/main/AndroidManifest.xml", r'glean\.debug\.GleanDebugActivity"\s*\n\s*tools:node="remove"', True,
+     "отладочная активити Glean удалена"),
+    (f"{SRC}/components/Analytics.kt", r"MozillaSocorroService\(|GleanCrashReporterService\(", False,
+     "отчёты о сбоях никуда не отправляются"),
+    (f"{FENIX}/src/main/AndroidManifest.xml", r'push\.FirebasePushService"', False,
+     "нет Firebase push, будящего приложение"),
+    (f"{FENIX}/src/main/AndroidManifest.xml", r'QAMessageNotificationWorkerReceiver|QANimbusToolingReceiver', False,
+     "нет экспортированных QA-приёмников"),
+    (f"{SRC}/FenixApplication.kt", r"RufoxBackgroundPolicy\(", True,
+     "в фоне нет периодических задач, вкладки выгружаются"),
+    ("mobile/android/app/geckoview-prefs.js", r'pref\("network\.http\.pacing\.requests\.enabled", false\);', True,
+     "ускоренная загрузка страниц"),
+
     # Splash и иконка
     (f"{FENIX}/src/main/res/values/styles.xml", r"windowSplashScreenAnimatedIcon\">@drawable/rufox_splash_logo", True,
      "splash с гербом"),

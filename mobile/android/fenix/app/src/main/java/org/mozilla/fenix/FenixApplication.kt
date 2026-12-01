@@ -132,6 +132,7 @@ import org.mozilla.fenix.onboarding.reconcileOnboardingCompletionState
 import org.mozilla.fenix.perf.ApplicationExitInfoMetrics
 import org.mozilla.fenix.perf.MarkersActivityLifecycleCallbacks
 import org.mozilla.fenix.perf.ProfilerMarkerFactProcessor
+import org.mozilla.fenix.perf.RufoxBackgroundPolicy
 import org.mozilla.fenix.perf.StartupTimeline
 import org.mozilla.fenix.perf.StorageStatsMetrics
 import org.mozilla.fenix.perf.runBlockingIncrement
@@ -449,6 +450,10 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
         ProcessLifecycleOwner.get()
             .lifecycle
             .addObservers(
+                RufoxBackgroundPolicy(
+                    context = applicationContext,
+                    store = components.core.store,
+                ),
                 StoreLifecycleObserver(
                     appStore = components.appStore,
                     browserStore = components.core.store,

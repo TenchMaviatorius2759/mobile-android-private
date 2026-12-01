@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.work.WorkManager
+import mozilla.components.concept.base.crash.Breadcrumb
+import mozilla.components.lib.crash.Crash
 import mozilla.components.lib.crash.CrashReporter
 import mozilla.components.lib.crash.runtimetagproviders.BuildRuntimeTagProvider
 import mozilla.components.lib.crash.runtimetagproviders.EnvironmentRuntimeProvider
@@ -54,21 +56,6 @@ class Analytics(
     val buildMetadata: BuildMetadata,
 ) {
     val crashReporter: CrashReporter by lazy {
-        val services = mutableListOf<CrashReporterService>()
-        val distributionId = "Mozilla"
-
-        // The name "Fenix" here matches the product name on Socorro and is unrelated to the actual app name:
-        // https://bugzilla.mozilla.org/show_bug.cgi?id=1523284
-        val socorroService =
-            MozillaSocorroService(
-                context,
-                appName = "Fenix",
-                vendor = MOZ_APP_VENDOR,
-                releaseChannel = MOZ_UPDATE_CHANNEL,
-                distributionId = distributionId,
-            )
-        services.add(socorroService)
-
         val intent =
             Intent(context, HomeActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -87,28 +74,11 @@ class Analytics(
                 crashReportingIntentFlags,
             )
 
-        val gleanServerEndpoint =
-            if (Config.channel.isNightlyOrDebug) {
-                // for testing, if custom glean server url is set in the secret menu, use it to initialize Glean
-                getCustomGleanServerUrlIfAvailable(context)
-            } else {
-                null
-            }
-
+        // Rufox: crash reports are never sent anywhere: no Socorro and no Glean crash pings.
         CrashReporter(
             context = context,
-            services = services,
-            telemetryServices =
-                listOf(
-                    GleanCrashReporterService(
-                        context,
-                        appChannel = MOZ_UPDATE_CHANNEL,
-                        appVersion = MOZ_APP_VERSION,
-                        appBuildId = MOZ_APP_BUILDID,
-                        isUploadEnabled = settings.isTelemetryEnabled,
-                        serverEndpoint = gleanServerEndpoint,
-                    )
-                ),
+            services = listOf(RufoxNoUploadCrashService),
+            telemetryServices = emptyList(),
             shouldPrompt = CrashReporter.Prompt.ALWAYS,
             promptConfiguration =
                 CrashReporter.PromptConfiguration(
@@ -170,3 +140,20 @@ private val Context.versionInfoProvider: VersionInfoProvider
             )
         return VersionInfoProvider.fromPackageInfo(packageInfo)
     }
+
+/**
+ * CrashReporter needs at least one service. This one keeps every report on the device: nothing is
+ * uploaded to Mozilla or anyone else.
+ */
+private object RufoxNoUploadCrashService : CrashReporterService {
+    override val id: String = "rufox-no-upload"
+    override val name: String = "Rufox"
+
+    override fun createCrashReportUrl(identifier: String): String? = null
+
+    override fun report(crash: Crash.UncaughtExceptionCrash): String? = null
+
+    override fun report(crash: Crash.NativeCodeCrash): String? = null
+
+    override fun report(throwable: Throwable, breadcrumbs: ArrayList<Breadcrumb>): String? = null
+}

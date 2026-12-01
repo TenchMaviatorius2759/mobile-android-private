@@ -308,7 +308,7 @@ pref("media.navigator.permission.device", true);
 pref("media.throttle-cellular-regardless-of-download-rate", true);
 
 // Increase necko buffer sizes for Android (bug 560591)
-pref("network.buffer.cache.size",  16384);
+pref("network.buffer.cache.size",  32768); // Rufox: fewer copies on fast networks
 
 // Set HPACK receive buffer size appropriately for Android (bug 1296280)
 pref("network.http.http2.default-hpack-buffer", 4096);
@@ -423,3 +423,12 @@ pref("network.prefetch-next", false);
 // security/certverifier/RurefoxMinistryPolicy.h. Edited in Settings →
 // Privacy and security → Ministry certificates.
 pref("security.rurefox.ministry_ca.permitted", "ru,xn--p1ai,su");
+
+// Rufox: faster page loads. More parallel connections, no request pacing,
+// no initial paint delay and larger image decode chunks.
+pref("network.http.max-connections", 256);
+pref("network.http.max-persistent-connections-per-server", 8);
+pref("network.http.max-urgent-start-excessive-connections-per-host", 5);
+pref("network.http.pacing.requests.enabled", false);
+pref("nglayout.initialpaint.delay", 0);
+pref("image.mem.decode_bytes_at_a_time", 65536);
