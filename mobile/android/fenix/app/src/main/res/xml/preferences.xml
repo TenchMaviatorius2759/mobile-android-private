@@ -153,6 +153,11 @@
             android:title="@string/rufox_containers_title" />
 
         <androidx.preference.Preference
+            android:key="@string/pref_key_rufox_user_agent"
+            app:iconSpaceReserved="false"
+            android:title="@string/rufox_user_agent_title" />
+
+        <androidx.preference.Preference
             android:key="@string/pref_key_doh_settings"
             app:iconSpaceReserved="false"
             app:isPreferenceVisible="false"

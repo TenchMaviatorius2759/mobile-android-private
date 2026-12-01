@@ -62,6 +62,16 @@ export class GeckoViewSettings extends GeckoViewModule {
       return Services.rfp.getSpoofedUserAgent(true);
     }
 
+    // Rufox: a spoofed mobile User-Agent cannot be turned into a desktop one
+    // by the regexps below, so the app passes the desktop string separately.
+    const rufoxDesktop = Services.prefs.getStringPref(
+      "general.useragent.rufox.desktop_override",
+      ""
+    );
+    if (rufoxDesktop) {
+      return rufoxDesktop;
+    }
+
     return this.getMobileUserAgent()
       .replace(/Android \d.+?; [a-zA-Z]+/, "X11; Linux x86_64")
       .replace(/Gecko\/[0-9\.]+/, "Gecko/20100101");

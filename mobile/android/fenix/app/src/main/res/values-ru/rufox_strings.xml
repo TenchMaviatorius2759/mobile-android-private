@@ -42,6 +42,16 @@
     <string name="rufox_containers_clear_confirm">Очистить</string>
     <string name="rufox_containers_cancel">Отмена</string>
     <string name="rufox_containers_cleared">Данные контейнера очищены</string>
+    <string name="rufox_user_agent_title">User-Agent</string>
+    <string name="rufox_user_agent_firefox">Firefox (по умолчанию)</string>
+    <string name="rufox_user_agent_chrome">Chrome</string>
+    <string name="rufox_user_agent_yandex">Яндекс Браузер</string>
+    <string name="rufox_user_agent_custom">Свой User-Agent</string>
+    <string name="rufox_user_agent_help">User-Agent — строка, которой браузер представляется сайтам. Выберите другую, если сайт не работает в Firefox или показывает урезанную версию. У готовых вариантов отдельные строки для мобильной версии и версии для ПК. Движок остаётся Gecko: сайты, которым нужны функции только из Chrome, могут работать с ошибками, а остальные сведения о браузере не скрываются.</string>
+    <string name="rufox_user_agent_custom_note">Одна строка и для мобильной версии, и для версии для ПК</string>
+    <string name="rufox_user_agent_invalid">До %1$d печатных символов ASCII, без переносов строк</string>
+    <string name="rufox_user_agent_save">Сохранить</string>
+    <string name="rufox_user_agent_applies">Действует сразу для новых загрузок страниц, перезапуск не нужен. Вкладка в режиме «Версия для ПК» получит новую строку, когда режим выключат и включат снова.</string>
     <string name="rufox_gecko_prefs_title">about:config</string>
     <string name="rufox_gecko_prefs_summary">Параметры движка с описаниями</string>
     <string name="rufox_gecko_prefs_intro">Изменения применяются сразу, открытые страницы подхватят их после перезагрузки. «Сбросить» возвращает значение по умолчанию.</string>
