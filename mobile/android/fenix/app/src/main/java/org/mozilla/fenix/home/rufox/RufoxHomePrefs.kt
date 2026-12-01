@@ -73,22 +73,22 @@ internal object RufoxHomePrefs {
         forgetBing(context)
     }
 
-    fun setShowTitle(value: Boolean) {
+    fun saveShowTitle(value: Boolean) {
         showTitle = value
         prefs.edit { putBoolean(KEY_TITLE, value) }
     }
 
-    fun setShowShortcuts(value: Boolean) {
+    fun saveShowShortcuts(value: Boolean) {
         showShortcuts = value
         prefs.edit { putBoolean(KEY_SHORTCUTS, value) }
     }
 
-    fun setShowFavorites(value: Boolean) {
+    fun saveShowFavorites(value: Boolean) {
         showFavorites = value
         prefs.edit { putBoolean(KEY_FAVORITES, value) }
     }
 
-    fun setWallpaperDim(value: Float) {
+    fun saveWallpaperDim(value: Float) {
         wallpaperDim = value.coerceIn(0f, MAX_DIM)
         prefs.edit { putFloat(KEY_DIM, wallpaperDim) }
     }

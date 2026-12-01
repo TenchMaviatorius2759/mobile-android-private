@@ -109,7 +109,7 @@ class RufoxHomeSettingsFragment : Fragment(), SystemInsetsPaddedFragment {
                         },
                         onPickFile = { pickFromFiles.launch(arrayOf("image/*")) },
                         onRemoveWallpaper = { RufoxHomePrefs.removeWallpaper(requireContext()) },
-                        onOpeningScreen = ::setOpeningScreen,
+                        onOpeningScreen = ::chooseOpeningScreen,
                     )
                 }
             }
@@ -130,7 +130,7 @@ class RufoxHomeSettingsFragment : Fragment(), SystemInsetsPaddedFragment {
         }
     }
 
-    private fun setOpeningScreen(value: OpeningScreen) {
+    private fun chooseOpeningScreen(value: OpeningScreen) {
         openingScreen = value
         value.applyTo(requireComponents.settings)
     }
@@ -204,7 +204,7 @@ private fun RufoxHomeSettingsScreen(
             )
             Slider(
                 value = RufoxHomePrefs.wallpaperDim,
-                onValueChange = RufoxHomePrefs::setWallpaperDim,
+                onValueChange = RufoxHomePrefs::saveWallpaperDim,
                 valueRange = 0f..RufoxHomePrefs.MAX_DIM,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
@@ -212,9 +212,9 @@ private fun RufoxHomeSettingsScreen(
         Hint(R.string.rufox_home_wallpaper_note)
 
         Header(R.string.rufox_home_sections)
-        SwitchRow(R.string.rufox_home_show_title, RufoxHomePrefs.showTitle, RufoxHomePrefs::setShowTitle)
-        SwitchRow(R.string.rufox_home_shortcuts, RufoxHomePrefs.showShortcuts, RufoxHomePrefs::setShowShortcuts)
-        SwitchRow(R.string.rufox_home_show_favorites, RufoxHomePrefs.showFavorites, RufoxHomePrefs::setShowFavorites)
+        SwitchRow(R.string.rufox_home_show_title, RufoxHomePrefs.showTitle, RufoxHomePrefs::saveShowTitle)
+        SwitchRow(R.string.rufox_home_shortcuts, RufoxHomePrefs.showShortcuts, RufoxHomePrefs::saveShowShortcuts)
+        SwitchRow(R.string.rufox_home_show_favorites, RufoxHomePrefs.showFavorites, RufoxHomePrefs::saveShowFavorites)
         Hint(R.string.rufox_home_shortcuts_note)
 
         Header(R.string.preferences_opening_screen)
