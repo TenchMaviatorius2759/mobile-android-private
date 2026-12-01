@@ -11,6 +11,7 @@
 #include "RurefoxTrustAnchors.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/StaticMutex.h"
+#include "nsCharSeparatedTokenizer.h"
 #include "nsReadableUtils.h"
 #include "nsString.h"
 #include "nsThreadUtils.h"
@@ -125,7 +126,7 @@ void OnPermittedPrefChanged(const char*, void*) {
   }
 
   nsTArray<nsCString> names;
-  for (const auto& token : value.Split(',')) {
+  for (const auto& token : nsCCharSeparatedTokenizer(value, ',').ToRange()) {
     nsAutoCString name(token);
     name.Trim(" \t");
     ToLowerCase(name);
@@ -176,9 +177,10 @@ bool GetRurefoxMinistryNameConstraints(nsTArray<uint8_t>& aOut) {
   return true;
 }
 
-Result CheckRurefoxMinistryChain(const nsTArray<nsTArray<uint8_t>>& aCertArray) {
+pkix::Result CheckRurefoxMinistryChain(
+    const nsTArray<nsTArray<uint8_t>>& aCertArray) {
   if (aCertArray.IsEmpty()) {
-    return Success;
+    return pkix::Success;
   }
   const nsTArray<uint8_t>& root = aCertArray.LastElement();
   // An issuing CA the user installed in Android as a root would skip the
@@ -188,24 +190,24 @@ Result CheckRurefoxMinistryChain(const nsTArray<nsTArray<uint8_t>>& aCertArray) 
                  sizeof(kRussianTrustedSubCA2022)) ||
       BytesEqual(root.Elements(), root.Length(), kRussianTrustedSubCA2024,
                  sizeof(kRussianTrustedSubCA2024))) {
-    return Result::ERROR_UNTRUSTED_ISSUER;
+    return pkix::Result::ERROR_UNTRUSTED_ISSUER;
   }
   if (!BytesEqual(root.Elements(), root.Length(), kRussianTrustedRootCA,
                   sizeof(kRussianTrustedRootCA))) {
-    return Success;
+    return pkix::Success;
   }
 
   {
     StaticMutexAutoLock lock(sMutex);
     if (sDisabled) {
-      return Result::ERROR_UNTRUSTED_ISSUER;
+      return pkix::Result::ERROR_UNTRUSTED_ISSUER;
     }
   }
 
   // Exactly leaf -> pinned issuing CA -> root: the root never signs sites
   // directly and no other intermediate is accepted.
   if (aCertArray.Length() != 3) {
-    return Result::ERROR_UNTRUSTED_ISSUER;
+    return pkix::Result::ERROR_UNTRUSTED_ISSUER;
   }
   const nsTArray<uint8_t>& issuer = aCertArray[1];
   bool pinned = BytesEqual(issuer.Elements(), issuer.Length(),
@@ -214,7 +216,7 @@ Result CheckRurefoxMinistryChain(const nsTArray<nsTArray<uint8_t>>& aCertArray) 
                 BytesEqual(issuer.Elements(), issuer.Length(),
                            kRussianTrustedSubCA2024,
                            sizeof(kRussianTrustedSubCA2024));
-  return pinned ? Success : Result::ERROR_UNTRUSTED_ISSUER;
+  return pinned ? pkix::Success : pkix::Result::ERROR_UNTRUSTED_ISSUER;
 }
 
 }  // namespace psm
