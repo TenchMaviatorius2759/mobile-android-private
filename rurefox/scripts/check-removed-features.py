@@ -210,6 +210,11 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     ("mobile/shared/modules/geckoview/GeckoViewSettings.sys.mjs", r'"general\.useragent\.rufox\.desktop_override"', True,
      "у версии для ПК своя строка User-Agent"),
 
+    (f"{SRC}/home/HomeFragment.kt", r"RufoxPendingSearch\.consume\(\)", True,
+     "после переключения в инкогнито из меню счётчика поиск открывается на новом экране"),
+    (f"{SRC}/home/toolbar/BrowserToolbarMiddleware.kt", r"RufoxPendingSearch\.request\(\)", True,
+     "меню счётчика на главной не запускает поиск до пересоздания экрана"),
+
     # Домашняя страница
     (f"{SRC}/home/HomeFragment.kt", r"RufoxHome\(\s*interactor = sessionControlInteractor", True,
      "в обычном режиме открывается домашняя страница Rufox"),

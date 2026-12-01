@@ -12,6 +12,7 @@ import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.navigation.NavController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -70,6 +71,7 @@ import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode.Normal
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode.Private
 import org.mozilla.fenix.browser.browsingmode.BrowsingModeManager
+import org.mozilla.fenix.browser.browsingmode.RufoxPendingSearch
 import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.components.appstate.AppAction.SearchAction.SearchStarted
@@ -340,6 +342,16 @@ class BrowserToolbarMiddleware(
         store: Store<BrowserToolbarState, BrowserToolbarAction>,
         browsingMode: BrowsingMode,
     ) {
+        if (!settings.enableHomepageAsNewTab && browsingMode != browsingModeManager.mode) {
+            // The mode switch recreates the activity; let the menu close first and let the new
+            // home screen start the search.
+            RufoxPendingSearch.request()
+            scope.launch(Dispatchers.Main) {
+                delay(MENU_CLOSE_DELAY_MS)
+                browsingModeManager.mode = browsingMode
+            }
+            return
+        }
         if (settings.enableHomepageAsNewTab) {
             fenixBrowserUseCases.addNewHomepageTab(private = browsingMode.isPrivate)
             browsingModeManager.mode = browsingMode
@@ -855,3 +867,5 @@ class BrowserToolbarMiddleware(
             ShortcutType.NONE -> null
         }
 }
+
+private const val MENU_CLOSE_DELAY_MS = 150L
