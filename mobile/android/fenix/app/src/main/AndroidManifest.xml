@@ -110,8 +110,8 @@
             android:name="${applicationId}.AlternativeApp"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_alternative"
-            android:roundIcon="@mipmap/ic_launcher_round_alternative"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -132,8 +132,8 @@
             android:name="${applicationId}.AppSolidLight"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_solid_light"
-            android:roundIcon="@mipmap/ic_launcher_solid_light"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -148,8 +148,8 @@
             android:name="${applicationId}.AppSolidDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_solid_dark"
-            android:roundIcon="@mipmap/ic_launcher_solid_dark"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -164,8 +164,8 @@
             android:name="${applicationId}.AppSolidRed"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_solid_red"
-            android:roundIcon="@mipmap/ic_launcher_solid_red"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -180,8 +180,8 @@
             android:name="${applicationId}.AppSolidGreen"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_solid_green"
-            android:roundIcon="@mipmap/ic_launcher_solid_green"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -196,8 +196,8 @@
             android:name="${applicationId}.AppSolidBlue"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_solid_blue"
-            android:roundIcon="@mipmap/ic_launcher_solid_blue"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -212,8 +212,8 @@
             android:name="${applicationId}.AppSolidPurple"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_solid_purple"
-            android:roundIcon="@mipmap/ic_launcher_solid_purple"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -228,8 +228,8 @@
             android:name="${applicationId}.AppSolidPurpleDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_solid_purple_dark"
-            android:roundIcon="@mipmap/ic_launcher_solid_purple_dark"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -246,8 +246,8 @@
             android:name="${applicationId}.AppGradientSunrise"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_gradient_sunrise"
-            android:roundIcon="@mipmap/ic_launcher_gradient_sunrise"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -262,8 +262,8 @@
             android:name="${applicationId}.AppGradientGoldenHour"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_gradient_golden_hour"
-            android:roundIcon="@mipmap/ic_launcher_gradient_golden_hour"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -278,8 +278,8 @@
             android:name="${applicationId}.AppGradientSunset"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_gradient_sunset"
-            android:roundIcon="@mipmap/ic_launcher_gradient_sunset"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -294,8 +294,8 @@
             android:name="${applicationId}.AppGradientBlueHour"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_gradient_blue_hour"
-            android:roundIcon="@mipmap/ic_launcher_gradient_blue_hour"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -310,8 +310,8 @@
             android:name="${applicationId}.AppGradientTwilight"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_gradient_twilight"
-            android:roundIcon="@mipmap/ic_launcher_gradient_twilight"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -326,8 +326,8 @@
             android:name="${applicationId}.AppGradientMidnight"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_gradient_midnight"
-            android:roundIcon="@mipmap/ic_launcher_gradient_midnight"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -342,8 +342,8 @@
             android:name="${applicationId}.AppGradientNorthernLights"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_gradient_northern_lights"
-            android:roundIcon="@mipmap/ic_launcher_gradient_northern_lights"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -360,8 +360,8 @@
             android:name="${applicationId}.AppRetro2004"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_retro_2004"
-            android:roundIcon="@mipmap/ic_launcher_retro_2004"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -376,8 +376,8 @@
             android:name="${applicationId}.AppPixelated"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_pixelated"
-            android:roundIcon="@mipmap/ic_launcher_pixelated"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -392,8 +392,8 @@
             android:name="${applicationId}.AppCuddling"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_cuddling"
-            android:roundIcon="@mipmap/ic_launcher_cuddling"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -408,8 +408,8 @@
             android:name="${applicationId}.AppPride"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_pride"
-            android:roundIcon="@mipmap/ic_launcher_pride"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -424,8 +424,8 @@
             android:name="${applicationId}.AppFlaming"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_flaming"
-            android:roundIcon="@mipmap/ic_launcher_flaming"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -440,8 +440,8 @@
             android:name="${applicationId}.AppMinimal"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_minimal"
-            android:roundIcon="@mipmap/ic_launcher_minimal"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -456,8 +456,8 @@
             android:name="${applicationId}.AppMomo"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_momo"
-            android:roundIcon="@mipmap/ic_launcher_momo"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -471,8 +471,8 @@
             android:name="${applicationId}.AppCool"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_cool"
-            android:roundIcon="@mipmap/ic_launcher_cool"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

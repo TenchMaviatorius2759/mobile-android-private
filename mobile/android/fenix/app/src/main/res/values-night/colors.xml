@@ -57,7 +57,7 @@
     <color name="fx_mobile_icon_private">@color/novaViolet50</color>
     <color name="fx_mobile_scrim">@color/novaBlackA50</color>
 
-    <color name="fx_mobile_splashscreen_background">#210340</color>
+    <color name="fx_mobile_splashscreen_background">#C8102E</color>
 
     <!-- Design system color variables -->
 

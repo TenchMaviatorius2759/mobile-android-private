@@ -130,6 +130,16 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/components/toolbar/BrowserToolbarMiddleware.kt", r"openNewTabAfterMenuCloses\(Private\)", True,
      "меню счётчика вкладок закрывается до перехода в инкогнито"),
 
+    # Splash и иконка
+    (f"{FENIX}/src/main/res/values/styles.xml", r"windowSplashScreenAnimatedIcon\">@drawable/rufox_splash_logo", True,
+     "splash с гербом"),
+    (f"{FENIX}/src/main/res/values/colors.xml", r'fx_mobile_splashscreen_background">#C8102E', True,
+     "красный фон splash"),
+    (f"{FENIX}/src/main/AndroidManifest.xml", r'android:icon="@mipmap/ic_launcher_(?!round)', False,
+     "у всех ярлыков только иконка Rufox"),
+    (f"{FENIX}/src/main/res/xml/customization_preferences.xml",
+     r'category_app_icon"\s*\n\s*app:isPreferenceVisible="false"', True, "выбор иконки скрыт"),
+
     # Размытие
     (f"{SRC}/tabstray/ui/tabstray/TabsTray.kt", r"RufoxProgressiveBlurBox\(", True,
      "под нижней панелью раздела вкладок progressive blur"),
@@ -207,6 +217,9 @@ REMOVED_KEYS = {
     "pref_key_ip_protection_settings",
 }
 
+# Убранные пункты с других экранов настроек (не preferences.xml).
+OTHER_SCREEN_REMOVED_KEYS = {"pref_key_app_icon"}
+
 # Пункты главного экрана настроек Firefox 161, которые остаются в Rufox.
 KNOWN_SETTINGS = {
     "pref_key_search_settings", "pref_key_tabs", "pref_key_home", "pref_key_customize",
@@ -239,9 +252,9 @@ def main() -> int:
 
     removed_src = (TREE / REMOVED_FILE).read_text(encoding="utf-8")
     listed = set(re.findall(r"R\.string\.(pref_key_\w+)", removed_src))
-    if listed != REMOVED_KEYS:
+    if listed != REMOVED_KEYS | OTHER_SCREEN_REMOVED_KEYS:
         problems.append(f"{REMOVED_FILE}: список убранных пунктов разошёлся со скриптом: "
-                        f"{sorted(listed ^ REMOVED_KEYS)}")
+                        f"{sorted(listed ^ (REMOVED_KEYS | OTHER_SCREEN_REMOVED_KEYS))}")
 
     prefs = (TREE / f"{FENIX}/src/main/res/xml/preferences.xml").read_text(encoding="utf-8")
     keys = set(re.findall(r'android:key="@string/(pref_key_\w+)"', prefs))

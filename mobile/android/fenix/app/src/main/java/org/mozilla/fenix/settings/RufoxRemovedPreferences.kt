@@ -25,4 +25,5 @@ internal val RUFOX_REMOVED_PREFERENCES = listOf(
     R.string.pref_key_rate,
     R.string.pref_key_email_masks,
     R.string.pref_key_ip_protection_settings,
+    R.string.pref_key_app_icon,
 )
