@@ -5,14 +5,6 @@
 package org.mozilla.fenix.components.metrics
 
 import android.content.Context
-import androidx.work.BackoffPolicy
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import java.util.concurrent.TimeUnit
-import mozilla.components.support.base.log.logger.Logger
 import org.mozilla.fenix.utils.Settings
 
 /**
@@ -25,41 +17,12 @@ class InstallReferrerMetricsService(
     private val context: Context,
     private val settings: Settings,
 ) : MetricsService {
-    private val logger = Logger("InstallReferrerMetricsService")
     override val type = MetricServiceType.Data
 
-    override fun start() {
-        if (settings.utmParamsKnown) {
-            logger.debug("UTM params already known, skipping")
-            return
-        }
-
-        logger.info("Scheduling install referrer attribution via WorkManager")
-        scheduleWorker()
-    }
+    // Rufox ships without the Google Play Install Referrer library: nothing to schedule.
+    override fun start() = Unit
 
     override fun stop() = Unit
-
-    private fun scheduleWorker() {
-        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-
-        val workRequest =
-            OneTimeWorkRequestBuilder<InstallReferrerWorker>()
-                .setConstraints(constraints)
-                .setBackoffCriteria(
-                    BackoffPolicy.EXPONENTIAL,
-                    INITIAL_BACKOFF_DELAY_SECONDS,
-                    TimeUnit.SECONDS,
-                )
-                .build()
-
-        WorkManager.getInstance(context)
-            .enqueueUniqueWork(
-                WORK_NAME,
-                ExistingWorkPolicy.KEEP,
-                workRequest,
-            )
-    }
 
     override fun track(event: Event) = Unit
 
@@ -67,7 +30,5 @@ class InstallReferrerMetricsService(
 
     companion object {
         internal const val MAX_RETRIES = 3
-        private const val INITIAL_BACKOFF_DELAY_SECONDS = 5L
-        private const val WORK_NAME = "INSTALL_REFERRER"
     }
 }

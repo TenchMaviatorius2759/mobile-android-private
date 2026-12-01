@@ -5,10 +5,7 @@
 package org.mozilla.fenix.components.metrics
 
 import android.content.Context
-import android.os.RemoteException
 import androidx.annotation.VisibleForTesting
-import com.android.installreferrer.api.InstallReferrerClient
-import com.android.installreferrer.api.InstallReferrerStateListener
 import java.net.URLDecoder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,95 +34,12 @@ class InstallReferrerHandlingService(
 ) {
     private val logger = Logger("InstallReferrerHandlingService")
 
-    @VisibleForTesting
-    internal var clientFactory: (Context) -> InstallReferrerClientWrapper = ::DefaultInstallReferrerClient
-
-    /** Starts the connection with the install referrer and handle the response. */
+    /**
+     * Rufox ships without the Google Play Install Referrer library, so there is no referrer to
+     * read: install attribution and the marketing onboarding it would unlock are simply off.
+     */
     fun start() {
-        val client = clientFactory(context)
-
-        client.startConnection(
-            object : InstallReferrerStateListener {
-                override fun onInstallReferrerSetupFinished(responseCode: Int) {
-                    when (responseCode) {
-                        InstallReferrerClient.InstallReferrerResponse.OK -> {
-                            // Connection established.
-                            val installReferrerResponse =
-                                try {
-                                    client.getInstallReferrer()
-                                } catch (e: RemoteException) {
-                                    // We can't do anything about this.
-                                    logger.error("Failed to retrieve install referrer response", e)
-                                    null
-                                } catch (e: SecurityException) {
-                                    // https://issuetracker.google.com/issues/72926755
-                                    logger.error("Failed to retrieve install referrer response", e)
-                                    null
-                                }
-
-                            val distributionIdManager = context.components.distributionIdManager
-
-                            if (!installReferrerResponse.isNullOrBlank()) {
-                                response = installReferrerResponse
-                                context.components.settings.isUserMetaAttributed =
-                                    isMetaAttribution(installReferrerResponse)
-                                context.components.settings.isUserTikTokAttributed =
-                                    isTikTokAttribution(installReferrerResponse)
-                                context.components.settings.isUserRedditAttributed =
-                                    isRedditAttribution(installReferrerResponse)
-                                context.components.settings.isUserXTwitterAttributed =
-                                    isXTwitterAttribution(installReferrerResponse)
-                                context.components.settings.isUserMolocoAttributed =
-                                    isMolocoAttribution(installReferrerResponse)
-                                context.components.settings.isUserRakutenAttributed =
-                                    isRakutenAttribution(installReferrerResponse)
-                                context.components.settings.isUserSkyflagAttributed =
-                                    isSkyflagAttribution(installReferrerResponse)
-                                context.components.settings.isUserQuoraAttributed =
-                                    isQuoraAttribution(installReferrerResponse)
-                                context.components.settings.isUserPairingCampaignAttributed =
-                                    isPairingCampaignAttribution(
-                                        installReferrerResponse,
-                                        FxNimbus.features.pairingSigninPrompt.value().campaignUtmContent,
-                                    )
-                                distributionIdManager.updateDistributionIdFromUtmParams(
-                                    UTMParams.parseUTMParameters(installReferrerResponse)
-                                )
-                                scope.launch {
-                                    distributionIdManager.startAdjustIfSkippingConsentScreen()
-                                }
-                            }
-
-                            scope.launch {
-                                context.components.settings.shouldShowMarketingOnboarding =
-                                    shouldShowMarketingOnboarding(
-                                        installReferrerResponse,
-                                        distributionIdManager,
-                                    )
-                            }
-
-                            safeEndConnection(client)
-                            return
-                        }
-
-                        InstallReferrerClient.InstallReferrerResponse.FEATURE_NOT_SUPPORTED,
-                        InstallReferrerClient.InstallReferrerResponse.DEVELOPER_ERROR,
-                        InstallReferrerClient.InstallReferrerResponse.PERMISSION_ERROR,
-                        InstallReferrerClient.InstallReferrerResponse.SERVICE_UNAVAILABLE,
-                        InstallReferrerClient.InstallReferrerResponse.SERVICE_DISCONNECTED -> {
-                            context.components.settings.shouldShowMarketingOnboarding = false
-                            safeEndConnection(client)
-                            return
-                        }
-                    }
-                }
-
-                override fun onInstallReferrerServiceDisconnected() {
-                    context.components.settings.shouldShowMarketingOnboarding = false
-                    safeEndConnection(client)
-                }
-            }
-        )
+        context.components.settings.shouldShowMarketingOnboarding = false
     }
 
     /**
@@ -134,15 +48,6 @@ class InstallReferrerHandlingService(
      */
     companion object {
         private val marketingPrefixes = listOf(GCLID_PREFIX, ADJUST_REFTAG_PREFIX)
-
-        @Suppress("TooGenericExceptionCaught")
-        private fun safeEndConnection(client: InstallReferrerClientWrapper) {
-            try {
-                client.endConnection()
-            } catch (e: Exception) {
-                // endConnection can throw if the binding is already dead.
-            }
-        }
 
         /**
          * The raw install referrer string. Only read this after the user has accepted ToS — do not use it to trigger

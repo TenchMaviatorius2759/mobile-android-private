@@ -200,6 +200,13 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/settings/rufox/RufoxContainersFragment.kt", r'url\.startsWith\("https://", ignoreCase = true\)', True,
      "новая вкладка контейнера открывает как адрес только http(s), остальное ищется"),
 
+    # Библиотеки Google
+    ("mobile/android/fenix/app/build.gradle",
+     r"lib-push-firebase|lib-installation-blockstore|lib-integrity-googleplay|libs\.installreferrer|libs\.play\.review", False,
+     "в сборке нет Firebase, Block Store, Play Integrity, Install Referrer и Play Review"),
+    ("mobile/android/android-components/components/feature/ipprotection/build.gradle", r"lib-integrity-googleplay", False,
+     "IP-защита не тянет Play Integrity"),
+
     # О Rufox
     (f"{SRC}/settings/about/AboutFragment.kt", r"RufoxAboutScreen\(", True,
      "экран «О Rufox» в новом оформлении"),

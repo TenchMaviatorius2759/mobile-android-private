@@ -4,11 +4,7 @@
 
 package org.mozilla.fenix.components.metrics
 
-import androidx.work.BackoffPolicy
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import java.util.concurrent.TimeUnit
 import mozilla.components.support.base.log.logger.Logger
 import mozilla.components.support.utils.RunWhenReadyQueue
 import org.mozilla.fenix.nimbus.FxNimbus
@@ -57,24 +53,10 @@ class InstallationMetricsService(
         workManager().cancelUniqueWork(WORK_NAME)
     }
 
-    private fun scheduleWorker() {
-        val workRequest =
-            OneTimeWorkRequestBuilder<InstallationWorker>()
-                .setInitialDelay(INITIAL_DELAY_SECONDS, TimeUnit.SECONDS)
-                .setBackoffCriteria(
-                    BackoffPolicy.EXPONENTIAL,
-                    INITIAL_BACKOFF_DELAY_SECONDS,
-                    TimeUnit.SECONDS,
-                )
-                .build()
-
-        workManager()
-            .enqueueUniqueWork(
-                WORK_NAME,
-                ExistingWorkPolicy.KEEP,
-                workRequest,
-            )
-    }
+    // Firefox kept an installation id in Google Block Store here. Rufox ships without that
+    // library, so there is nothing to schedule.
+    @Suppress("UnusedPrivateMember")
+    private fun scheduleWorker() = Unit
 
     override fun track(event: Event) = Unit
 
@@ -82,8 +64,6 @@ class InstallationMetricsService(
 
     companion object {
         internal const val MAX_RETRIES = 3
-        private const val INITIAL_DELAY_SECONDS = 5L
-        private const val INITIAL_BACKOFF_DELAY_SECONDS = 5L
         internal const val WORK_NAME = "org.mozilla.fenix.metrics.installation.work"
     }
 }

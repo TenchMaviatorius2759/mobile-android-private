@@ -10,12 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
-import com.google.android.play.core.review.ReviewManagerFactory
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import mozilla.components.concept.ai.controls.AIFeatureBlock
 import mozilla.components.concept.ai.controls.AIFeatureRegistry
-import mozilla.components.concept.integrity.RequestHashProvider
+import mozilla.components.concept.integrity.IntegrityClient
 import mozilla.components.feature.addons.AddonManager
 import mozilla.components.feature.addons.amo.AMOAddonsProvider
 import mozilla.components.feature.addons.migration.DefaultSupportedAddonsChecker
@@ -30,8 +29,6 @@ import mozilla.components.lib.ai.controls.dataStore
 import mozilla.components.lib.ai.controls.default
 import mozilla.components.lib.crash.store.CrashAction
 import mozilla.components.lib.crash.store.CrashMiddleware
-import mozilla.components.lib.integrity.googleplay.GooglePlayIntegrityClient
-import mozilla.components.lib.integrity.googleplay.IntegrityConsumer
 import mozilla.components.lib.llm.mlpa.MlpaTokenStorage
 import mozilla.components.lib.publicsuffixlist.PublicSuffixList
 import mozilla.components.service.fxrelay.eligibility.RelayEligibilityStore
@@ -292,7 +289,6 @@ class Components(
 
     val playStoreReviewPromptController by lazy {
         PlayStoreReviewPromptController(
-            manager = ReviewManagerFactory.create(context),
             numberOfAppLaunches = { settings.numberOfAppLaunches },
         )
     }
@@ -447,13 +443,7 @@ class Components(
         )
     }
 
-    val integrityClient by lazy {
-        GooglePlayIntegrityClient.create(
-            context = context,
-            projectNumberToken = BuildConfig.GPS_INTEGRITY_TOKEN,
-            requestHashProvider = RequestHashProvider { clientUUID.generateHash() },
-        )
-    }
+    val integrityClient: IntegrityClient = RufoxNoIntegrityClient
 
     val termsOfUsePromptRepository by lazy {
         DefaultTermsOfUsePromptRepository(settings)
@@ -580,7 +570,7 @@ class Components(
             client = core.client,
             storage = MlpaTokenStorage.sharedPrefs(context),
             fxaTokenProvider = backgroundServices.accountManager.accessTokenProvider,
-            integrityClient = integrityClient.forConsumer(IntegrityConsumer.Summarize),
+            integrityClient = integrityClient,
             userIdProvider = clientUUID,
         )
     }

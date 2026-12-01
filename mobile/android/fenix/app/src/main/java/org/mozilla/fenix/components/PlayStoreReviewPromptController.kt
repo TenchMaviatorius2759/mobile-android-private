@@ -9,14 +9,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
-import com.google.android.play.core.review.ReviewException
-import com.google.android.play.core.review.ReviewInfo
-import com.google.android.play.core.review.ReviewManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.tasks.await
 import mozilla.components.support.base.log.logger.Logger
 import org.mozilla.fenix.GleanMetrics.ReviewPrompt
 import org.mozilla.fenix.components.ReviewPromptAttemptResult.Displayed
@@ -27,56 +22,19 @@ import org.mozilla.fenix.settings.SupportUtils
 
 val logger = Logger("PlayStoreReviewPromptController")
 
-/** Wraps the Play Store In-App Review API. */
+/**
+ * Firefox asked Google Play for an in-app review here. Rufox is not on Google Play and ships
+ * without the Play Core review library, so the prompt is never shown.
+ */
 class PlayStoreReviewPromptController(
-    private val manager: ReviewManager,
     private val numberOfAppLaunches: () -> Int,
 ) {
 
-    /** Launch the in-app review flow, unless we've hit the quota. */
-    @Suppress("TooGenericExceptionCaught")
-    suspend fun tryPromptReview(activity: Activity): ReviewPromptAttemptResult {
-        logger.info("tryPromptReview in progress...")
-        val reviewInfoTask = manager.requestReviewFlow()
-
-        val result =
-            try {
-                val reviewInfo = reviewInfoTask.await()
-
-                logger.info("Review flow launched.")
-                // Launch the in-app flow.
-                manager.launchReviewFlow(activity, reviewInfo)
-
-                ReviewPromptAttemptResult.from(reviewInfo.toString())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Error(e)
-            }
-
-        when (result) {
-            NotDisplayed -> {
-                logger.warn("In-app review flow reported as not displayed, even though there was no error.")
-            }
-
-            is Error -> {
-                val reviewErrorCode = (result.exception as? ReviewException)?.errorCode ?: ERROR_CODE_UNEXPECTED
-                logger.warn("Failed to launch in-app review flow due to: $reviewErrorCode.")
-            }
-
-            Displayed,
-            Unknown -> {}
-        }
-
-        recordReviewPromptEvent(
-            promptAttemptResult = result,
-            numberOfAppLaunches = numberOfAppLaunches(),
-            now = Date(),
-        )
-
-        logger.info("tryPromptReview completed.")
-
-        return result
+    /** Reports that no review prompt was shown. */
+    @Suppress("UNUSED_PARAMETER")
+    fun tryPromptReview(activity: Activity): ReviewPromptAttemptResult {
+        logger.info("In-app review is not available in Rufox (launch ${numberOfAppLaunches()}).")
+        return NotDisplayed
     }
 
     /** Try to launch the play store review flow. */
@@ -100,10 +58,6 @@ class PlayStoreReviewPromptController(
         logger.info("tryLaunchPlayStoreReview completed.")
     }
 
-    companion object {
-        /** Placeholder for unexpected exception type. */
-        private const val ERROR_CODE_UNEXPECTED: Int = -42
-    }
 }
 
 /** Result of an attempt to show a Play Store In-App Review Prompt. */
@@ -122,11 +76,11 @@ sealed interface ReviewPromptAttemptResult {
 
     companion object {
         /**
-         * The docs for [ReviewManager.launchReviewFlow] state 'In some circumstances the review flow will not be shown
+         * The docs for ReviewManager.launchReviewFlow state 'In some circumstances the review flow will not be shown
          * to the user, e.g. they have already seen it recently, so do not assume that calling this method will always
-         * display the review dialog.' However, investigation has shown that a [ReviewInfo] instance with the flag:
+         * display the review dialog.' However, investigation has shown that a ReviewInfo instance with the flag:
          * - 'isNoOp=true' indicates that the prompt has NOT been displayed.
-         * - 'isNoOp=false' indicates that a prompt has been displayed. [ReviewManager.launchReviewFlow] will modify the
+         * - 'isNoOp=false' indicates that a prompt has been displayed. ReviewManager.launchReviewFlow will modify the
          *   ReviewInfo instance which can be used to determine which of these flags is present.
          *
          * The internals of ReviewInfo cannot be accessed directly or cast nicely, so let's simply use the object as a

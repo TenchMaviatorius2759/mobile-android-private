@@ -14,7 +14,7 @@ import mozilla.components.lib.crash.CrashReporter
 import mozilla.components.support.base.log.logger.Logger
 import org.mozilla.fenix.R
 import org.mozilla.fenix.ext.components
-import org.mozilla.fenix.push.FirebasePushService
+import org.mozilla.fenix.push.RufoxNoPushService
 
 /**
  * Component group for push services. These components use services that strongly depend on push messaging (e.g.
@@ -63,5 +63,5 @@ class Push(val context: Context, crashReporter: CrashReporter) {
         }
     }
 
-    private val pushService by lazy { FirebasePushService() }
+    private val pushService by lazy { RufoxNoPushService() }
 }
