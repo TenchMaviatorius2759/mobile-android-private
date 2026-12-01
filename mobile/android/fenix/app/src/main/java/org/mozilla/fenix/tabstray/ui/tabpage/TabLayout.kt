@@ -962,7 +962,7 @@ private fun LazyGridItemScope.ReorderableTabGridItemContent(
                 TabGridTabItem(
                     tab = tabsTrayItem,
                     swipeToDismissBoxState = swipeToDismissBoxState,
-                    swipingEnabled = false,
+                    swipingEnabled = !isInMultiSelectMode,
                     interactionState = interactionState,
                     onCloseClick = onTabClose,
                     onClick = onItemClick,
@@ -987,6 +987,7 @@ private fun LazyGridItemScope.ReorderableTabGridItemContent(
                     onShareTabGroupClick = onShareTabGroupClick,
                     onDeleteTabGroupClick = onDeleteTabGroupClick,
                     onUngroupTabGroupClick = { onUngroupTabGroupClick(tabsTrayItem) },
+                    swipingEnabled = !isInMultiSelectMode,
                 )
             }
         }
@@ -1051,7 +1052,7 @@ private fun LazyGridItemScope.InteractableTabGridItemContent(
                 TabGridTabItem(
                     tab = tabsTrayItem,
                     swipeToDismissBoxState = swipeToDismissBoxState,
-                    swipingEnabled = false,
+                    swipingEnabled = !isInMultiSelectMode,
                     interactionState = interactionState,
                     onCloseClick = onTabClose,
                     onClick = onItemClick,
@@ -1079,6 +1080,7 @@ private fun LazyGridItemScope.InteractableTabGridItemContent(
                     onShareTabGroupClick = onShareTabGroupClick,
                     onDeleteTabGroupClick = onDeleteTabGroupClick,
                     onUngroupTabGroupClick = { onUngroupTabGroupClick(tabsTrayItem) },
+                    swipingEnabled = !isInMultiSelectMode,
                     modifier = modifier,
                     itemInfo = itemInfo,
                     accessibilityActions = accessibilityActions,
@@ -1134,7 +1136,6 @@ private fun TabListItemContent(
                 selectionState = selectionState,
                 interactionState = itemInteractionState,
                 shouldClickListen = shouldClickListen,
-                swipingEnabled = false,
                 onCloseClick = onTabClose,
                 onClick = onItemClick,
             )
@@ -1659,7 +1660,6 @@ private fun ReorderableTabList(
                                     ),
                                 selectionState = selectionState,
                                 shouldClickListen = shouldClickListen,
-                                swipingEnabled = false,
                                 onCloseClick = onTabClose,
                                 onClick = onItemClick,
                             )

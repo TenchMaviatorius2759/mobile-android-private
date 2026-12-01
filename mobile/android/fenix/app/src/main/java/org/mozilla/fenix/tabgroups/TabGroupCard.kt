@@ -24,11 +24,17 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +53,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import mozilla.components.compose.base.annotation.FlexibleWindowLightDarkPreview
 import mozilla.components.compose.base.theme.surfaceDimVariant
 import mozilla.components.compose.draggable.ItemInteractionState
@@ -68,6 +75,7 @@ import org.mozilla.fenix.tabstray.ui.tabitems.TabHeaderIconTouchTargetSize
 import org.mozilla.fenix.tabstray.ui.tabitems.TabsTrayItemClickHandler
 import org.mozilla.fenix.tabstray.ui.tabitems.TabsTrayItemSelectionState
 import org.mozilla.fenix.tabstray.ui.tabitems.gridItemAspectRatio
+import org.mozilla.fenix.tabstray.ui.tabitems.rememberTabSwipeToDismissBoxState
 import org.mozilla.fenix.tabstray.ui.tabitems.tabContentCardShape
 import org.mozilla.fenix.tabstray.ui.tabitems.tabGridItemContainerColor
 import org.mozilla.fenix.tabstray.ui.tabitems.tabItemClickable
@@ -96,8 +104,9 @@ const val BOTTOM_END_THUMBNAIL_INDEX = 3
  * @param onUngroupTabGroupClick Invoked when the user clicks to ungroup the tab group.
  * @param itemInfo: Optional CollectionItemInfo? for reading this item in a list.
  * @param accessibilityActions Accessibility actions offered on the item, such as reordering it.
+ * @param swipingEnabled Whether swiping the card sideways asks to delete the group.
  */
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LongMethod")
 @Composable
 fun TabGroupCard(
     group: TabsTrayItem.TabGroup,
@@ -112,9 +121,30 @@ fun TabGroupCard(
     onUngroupTabGroupClick: () -> Unit,
     itemInfo: CollectionItemInfo? = null,
     accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
+    swipingEnabled: Boolean = false,
 ) {
     val containerColor = tabGridItemContainerColor(selectionState)
 
+    // A swipe asks for the usual delete confirmation, and the card slides back: the group stays
+    // until the user confirms.
+    val swipeState = rememberTabSwipeToDismissBoxState(group.id)
+    val scope = rememberCoroutineScope()
+    val currentGroup by rememberUpdatedState(group)
+    val currentOnDelete by rememberUpdatedState(onDeleteTabGroupClick)
+    val onDismiss = remember {
+        { _: SwipeToDismissBoxValue ->
+            currentOnDelete(currentGroup)
+            scope.launch { swipeState.reset() }
+            Unit
+        }
+    }
+
+    SwipeToDismissBox(
+        state = swipeState,
+        backgroundContent = {},
+        gesturesEnabled = swipingEnabled,
+        onDismiss = onDismiss,
+    ) {
     Box(
         modifier =
             modifier
@@ -153,6 +183,7 @@ fun TabGroupCard(
                 onUngroupTabGroupClick = onUngroupTabGroupClick,
             )
         }
+    }
     }
 }
 

@@ -61,6 +61,7 @@ import mozilla.components.browser.state.action.WebExtensionAction
 import mozilla.components.browser.state.search.SearchAccessPoint
 import mozilla.components.browser.state.search.SearchEngine
 import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
+import mozilla.components.browser.state.selector.privateTabs
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.ActiveOptionsPage
 import mozilla.components.browser.state.state.WebExtensionState
@@ -116,6 +117,7 @@ import org.mozilla.fenix.browser.BrowserFragmentDirections
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.browser.browsingmode.BrowsingModeManager
 import org.mozilla.fenix.browser.browsingmode.DefaultBrowsingModeManager
+import org.mozilla.fenix.browser.browsingmode.RufoxPrivateModeExit
 import org.mozilla.fenix.components.DefaultHomepageAsANewTabPreferenceRepository
 import org.mozilla.fenix.components.DefaultShortcutManagerCompatWrapper
 import org.mozilla.fenix.components.accounts.FenixFxAEntryPoint
@@ -488,7 +490,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         // There is disk read violations on some devices such as samsung and pixel for android 9/10
         components.strictMode.allowViolation(StrictMode::allowThreadDiskReads) {
             // Browsing mode & theme setup should always be called before super.onCreate.
-            browsingModeManager = createBrowsingModeManager(intent)
+            browsingModeManager = createBrowsingModeManager(intent, isColdStart = savedInstanceState == null)
             setupTheme()
 
             super.onCreate(savedInstanceState)
@@ -514,6 +516,12 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         )
 
         components.publicSuffixList.prefetch()
+
+        RufoxPrivateModeExit(
+            store = components.core.store,
+            browsingModeManager = browsingModeManager,
+            navController = { navHost.navController },
+        ).start(this)
 
         // Changing a language on the Language screen restarts the activity, but the activity keeps
         // the old layout direction. We have to update the direction manually.
@@ -1673,10 +1681,11 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         return super.getSystemService(name)
     }
 
-    private fun createBrowsingModeManager(intent: Intent?): BrowsingModeManager {
+    private fun createBrowsingModeManager(intent: Intent?, isColdStart: Boolean = false): BrowsingModeManager {
         return DefaultBrowsingModeManager(
             intent = intent,
             settings = components.settings,
+            isColdStartWithoutPrivateTabs = isColdStart && components.core.store.state.privateTabs.isEmpty(),
             onModeChange = { newMode ->
                 updateSecureWindowFlags(newMode)
 

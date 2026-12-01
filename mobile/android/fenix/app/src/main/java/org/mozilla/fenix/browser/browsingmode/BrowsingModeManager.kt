@@ -44,11 +44,14 @@ interface BrowsingModeManager {
  * @param intent The [Intent] that started the activity.
  * @param settings [Settings] used to persist the current browsing mode in storage.
  * @param onModeChange Callback invoked when the browsing mode changes.
+ * @param isColdStartWithoutPrivateTabs Whether the app starts fresh with no private tabs; the last
+ * known mode is then ignored and normal mode is used.
  */
 class DefaultBrowsingModeManager(
     intent: Intent?,
     private val settings: Settings,
     private val onModeChange: (BrowsingMode) -> Unit,
+    private val isColdStartWithoutPrivateTabs: Boolean = false,
 ) : BrowsingModeManager {
     override var mode: BrowsingMode = BrowsingMode.Normal
         set(value) {
@@ -74,6 +77,11 @@ class DefaultBrowsingModeManager(
             }
         }
 
+        // Rufox: private tabs never survive the app closing, so a fresh start does not reopen an
+        // empty private screen.
+        if (isColdStartWithoutPrivateTabs) {
+            return BrowsingMode.Normal
+        }
         return settings.lastKnownMode
     }
 }

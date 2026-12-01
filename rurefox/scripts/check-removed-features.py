@@ -119,8 +119,10 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "верхний ряд страниц не показывается"),
     (f"{SRC}/tabstray/ui/tabpage/TabLayout.kt", r"includeCloseOption = true", False,
      "у группы нет «Закрыть»: закрытую группу без страницы групп не открыть"),
-    (f"{SRC}/tabstray/ui/tabpage/TabLayout.kt", r"swipingEnabled = !isInMultiSelectMode", False,
-     "свайп по карточке не закрывает вкладку, а листает страницы"),
+    (f"{SRC}/tabgroups/TabGroupCard.kt", r"gesturesEnabled = swipingEnabled", True,
+     "группу можно удалить свайпом по самой карточке"),
+    (f"{SRC}/HomeActivity.kt", r"RufoxPrivateModeExit\(", True,
+     "после последней вкладки инкогнито браузер возвращается в обычный режим"),
 
     # Исправления багов Firefox
     (f"{SRC}/utils/Settings.kt", r"pref_key_dynamic_toolbar\),\s*\n\s*default = false,", True,
