@@ -210,6 +210,16 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     ("mobile/shared/modules/geckoview/GeckoViewSettings.sys.mjs", r'"general\.useragent\.rufox\.desktop_override"', True,
      "у версии для ПК своя строка User-Agent"),
 
+    # Домашняя страница
+    (f"{SRC}/home/HomeFragment.kt", r"RufoxHome\(\s*interactor = sessionControlInteractor", True,
+     "в обычном режиме открывается домашняя страница Rufox"),
+    (f"{SRC}/home/HomeFragment.kt", r"RufoxHomeBackground \{ WallpaperBackground\(currentWallpaper\) \}", True,
+     "фото дня Bing рисуется вместо обоев, если включено"),
+    (f"{SRC}/home/rufox/RufoxBingWallpaper.kt", r"cookiePolicy = Request\.CookiePolicy\.OMIT", True,
+     "запросы к Bing идут без cookie"),
+    (f"{SRC}/home/rufox/RufoxBingWallpaper.kt", r'Regex\("""/th\\\?id=\[A-Za-z0-9\._-\]', True,
+     "адрес картинки Bing собирается только из проверенного id"),
+
     # Слежка в настройках Gecko
     ("mobile/android/app/geckoview-prefs.js", r'pref\("toolkit\.telemetry\.enabled", false\);', True,
      "телеметрия Gecko выключена"),

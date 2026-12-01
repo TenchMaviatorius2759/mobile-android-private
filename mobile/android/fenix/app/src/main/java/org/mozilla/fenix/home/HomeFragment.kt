@@ -152,6 +152,8 @@ import org.mozilla.fenix.home.recenttabs.RecentTabsListFeature
 import org.mozilla.fenix.home.recenttabs.controller.DefaultRecentTabsController
 import org.mozilla.fenix.home.recentvisits.RecentVisitsFeature
 import org.mozilla.fenix.home.recentvisits.controller.DefaultRecentVisitsController
+import org.mozilla.fenix.home.rufox.RufoxHome
+import org.mozilla.fenix.home.rufox.RufoxHomeBackground
 import org.mozilla.fenix.home.search.DefaultHomeSearchController
 import org.mozilla.fenix.home.sessioncontrol.DefaultSessionControlController
 import org.mozilla.fenix.home.sessioncontrol.SessionControlController
@@ -722,7 +724,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                     // The wallpaper stays edge-to-edge and only the Scaffold content is inset (below).
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (!isPrivateMode) {
-                            WallpaperBackground(currentWallpaper)
+                            RufoxHomeBackground { WallpaperBackground(currentWallpaper) }
                         }
 
                         if (searchBackgroundColor != null && searchBackgroundColor.alpha > 0f) {
@@ -973,34 +975,42 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                         )
                 }
         ) {
-            Homepage(
-                state =
-                    HomepageState.build(
-                        appState = appState,
-                        privacyNoticeBannerState = privacyNoticeBannerState,
-                        collectionsMigrationCardState = collectionsMigrationCardState,
-                        settings = settings,
-                        browsingModeManager = browsingModeManager,
-                    ),
-                interactor = sessionControlInteractor,
-                onCollectionsMigrationCardAction = { action ->
-                    collectionsMigrationCardStore.dispatch(action)
+            val homepageState =
+                HomepageState.build(
+                    appState = appState,
+                    privacyNoticeBannerState = privacyNoticeBannerState,
+                    collectionsMigrationCardState = collectionsMigrationCardState,
+                    settings = settings,
+                    browsingModeManager = browsingModeManager,
+                )
+            if (homepageState is HomepageState.Normal) {
+                RufoxHome(
+                    interactor = sessionControlInteractor,
+                    onShown = { StartupTimeline.onTopSitesItemBound(activity = (requireActivity() as HomeActivity)) },
+                )
+            } else {
+                Homepage(
+                    state = homepageState,
+                    interactor = sessionControlInteractor,
+                    onCollectionsMigrationCardAction = { action ->
+                        collectionsMigrationCardStore.dispatch(action)
 
-                    when (action) {
-                        is CollectionsMigrationCardAction.ViewTabGroupsClicked -> openTabGroups()
-                    }
-                },
-                onTopSitesItemBound = {
-                    StartupTimeline.onTopSitesItemBound(activity = (requireActivity() as HomeActivity))
-                },
-                onMiddleSearchBarVisibilityChanged = { isVisible ->
-                    toolbarView.updateAddressBarVisibility(!isVisible)
-                },
-                modifier =
-                    Modifier.thenConditional(Modifier.verticalFadingEdges(HOMEPAGE_EDGE_FADE_LENGTH)) {
-                        fadeContentEdges
+                        when (action) {
+                            is CollectionsMigrationCardAction.ViewTabGroupsClicked -> openTabGroups()
+                        }
                     },
-            )
+                    onTopSitesItemBound = {
+                        StartupTimeline.onTopSitesItemBound(activity = (requireActivity() as HomeActivity))
+                    },
+                    onMiddleSearchBarVisibilityChanged = { isVisible ->
+                        toolbarView.updateAddressBarVisibility(!isVisible)
+                    },
+                    modifier =
+                        Modifier.thenConditional(Modifier.verticalFadingEdges(HOMEPAGE_EDGE_FADE_LENGTH)) {
+                            fadeContentEdges
+                        },
+                )
+            }
 
             if (microsurveyVisible) {
                 MicrosurveyPrompt(

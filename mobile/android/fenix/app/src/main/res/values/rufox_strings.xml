@@ -50,6 +50,13 @@
     <string name="rufox_user_agent_invalid">Enter up to %1$d printable ASCII characters, no line breaks</string>
     <string name="rufox_user_agent_save">Save</string>
     <string name="rufox_user_agent_applies">Applies to new page loads right away, no restart needed. A tab in desktop mode picks it up after desktop mode is switched off and on again.</string>
+    <string name="rufox_home_search_hint">Search or address</string>
+    <string name="rufox_home_choose_engine">Choose search engine</string>
+    <string name="rufox_home_favorites">Favorites</string>
+    <string name="rufox_home_all_bookmarks">All bookmarks</string>
+    <string name="rufox_home_favorites_empty">Bookmarks from “Mobile bookmarks” show up here. Add a site with the star in the menu.</string>
+    <string name="rufox_home_background">Background</string>
+    <string name="rufox_home_bing">Bing photo of the day</string>
     <string name="pref_key_rufox_gecko_prefs" translatable="false">pref_key_rufox_gecko_prefs</string>
     <string name="rufox_gecko_prefs_title">about:config</string>
     <string name="rufox_gecko_prefs_summary">Engine settings with descriptions</string>
