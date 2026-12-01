@@ -183,6 +183,32 @@ def verify_der(der: bytes, expected_sha256: str) -> list[str]:
     return warnings
 
 
+def load_verified_intermediates(root_der: bytes) -> list[tuple[str, bytes, str]]:
+    """Выпускающие УЦ из lock-файла: SHA-256, имя и подпись корнем."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives.asymmetric import padding
+
+    root = x509.load_der_x509_certificate(root_der)
+    result = []
+    for entry in load_lock().get("intermediates", []):
+        der = pem_to_der((ROOT / "certificates" / entry["file"]).read_text(encoding="ascii"))
+        digest = hashlib.sha256(der).hexdigest()
+        if digest != entry["der_sha256"]:
+            raise CertError(f"{entry['file']}: SHA-256 {digest} не совпадает с lock")
+        cert = x509.load_der_x509_certificate(der)
+        if cert.issuer != root.subject:
+            raise CertError(f"{entry['file']}: выпущен не корнем Минцифры")
+        root.public_key().verify(cert.signature, cert.tbs_certificate_bytes,
+                                 padding.PKCS1v15(), cert.signature_hash_algorithm)
+        bc = cert.extensions.get_extension_for_class(x509.BasicConstraints)
+        if not (bc.critical and bc.value.ca and bc.value.path_length == 0):
+            raise CertError(f"{entry['file']}: ожидался CA:TRUE, pathlen:0")
+        if cert.not_valid_after_utc < dt.datetime.now(dt.timezone.utc):
+            print(f"предупреждение: {entry['file']} истёк", file=sys.stderr)
+        result.append((entry["name"], der, digest))
+    return result
+
+
 # --- команды ---------------------------------------------------------------
 
 def cmd_verify(_: argparse.Namespace) -> None:
@@ -246,7 +272,13 @@ def load_verified_der() -> tuple[bytes, str]:
 
 
 def render_header(der: bytes, sha256: str) -> str:
-    return HEADER_TEMPLATE.format(sha256=sha256, length=len(der), body=c_bytes(der))
+    intermediates = "".join(
+        f"\n// DER SHA-256: {digest}\nstatic const uint8_t {name}[{len(sub)}] = {{\n{c_bytes(sub)}\n}};\n"
+        for name, sub, digest in load_verified_intermediates(der))
+    subject = subject_der(der)
+    return HEADER_TEMPLATE.format(sha256=sha256, length=len(der), body=c_bytes(der),
+                                  intermediates=intermediates,
+                                  subject_length=len(subject), subject=c_bytes(subject))
 
 
 def render_constraints(der: bytes) -> str:
@@ -306,8 +338,9 @@ HEADER_TEMPLATE = """\
  *
  * Корень добавляется как сторонний (third-party) якорь доверия, а не во
  * встроенный список NSS. Поэтому к нему не применяется требование
- * Certificate Transparency, а ограничения имён (.ru, .xn--p1ai, .su, без
- * IP-адресов) навязываются через таблицу в security/nss/lib/certdb/genname.c.
+ * Certificate Transparency. Ограничения имён берутся из настроек
+ * (RurefoxMinistryPolicy.cpp); пока настройки не прочитаны, действует
+ * таблица в security/nss/lib/certdb/genname.c (.ru, .xn--p1ai, .su).
  *
  * Сгенерировано rurefox/scripts/ministry_ca.py update-tree. Не править вручную.
  * DER SHA-256: {sha256}
@@ -328,21 +361,38 @@ static const uint8_t kRussianTrustedRootCA[{length}] = {{
 {body}
 }};
 
-// Добавить встроенные якоря rurefox, если их ещё нет в списке
-// (пользователь мог сам поставить этот же корень в хранилище Android).
-inline void AppendRurefoxTrustAnchors(nsTArray<EnterpriseCert>& aCerts) {{
+// Subject корня: по нему FindIssuer подставляет ограничения из настроек.
+static const uint8_t kRussianTrustedRootSubject[{subject_length}] = {{
+{subject}
+}};
+
+// Выпускающие УЦ. Только для построения цепочки, когда сервер присылает один
+// сертификат сайта; якорями доверия они не становятся.
+{intermediates}
+inline void AppendRurefoxCert(nsTArray<EnterpriseCert>& aCerts,
+                              const uint8_t* aDer, size_t aLength,
+                              bool aIsRoot) {{
   nsTArray<uint8_t> existing;
   for (const auto& cert : aCerts) {{
     existing.Clear();
     cert.CopyBytes(existing);
-    if (existing.Length() == sizeof(kRussianTrustedRootCA) &&
-        memcmp(existing.Elements(), kRussianTrustedRootCA,
-               sizeof(kRussianTrustedRootCA)) == 0) {{
+    if (existing.Length() == aLength &&
+        memcmp(existing.Elements(), aDer, aLength) == 0) {{
       return;
     }}
   }}
-  aCerts.AppendElement(EnterpriseCert(kRussianTrustedRootCA,
-                                      sizeof(kRussianTrustedRootCA), true));
+  aCerts.AppendElement(EnterpriseCert(aDer, aLength, aIsRoot));
+}}
+
+// Добавить встроенные сертификаты rurefox, если их ещё нет в списке
+// (пользователь мог сам поставить их в хранилище Android).
+inline void AppendRurefoxTrustAnchors(nsTArray<EnterpriseCert>& aCerts) {{
+  AppendRurefoxCert(aCerts, kRussianTrustedRootCA,
+                    sizeof(kRussianTrustedRootCA), true);
+  AppendRurefoxCert(aCerts, kRussianTrustedSubCA2022,
+                    sizeof(kRussianTrustedSubCA2022), false);
+  AppendRurefoxCert(aCerts, kRussianTrustedSubCA2024,
+                    sizeof(kRussianTrustedSubCA2024), false);
 }}
 
 }}  // namespace psm

@@ -16,6 +16,11 @@ UNIFIED_SOURCES += [
     "OCSPCache.cpp",
 ]
 
+# rurefox: built on its own, its file-local names stay out of unified chunks.
+SOURCES += [
+    "RurefoxMinistryPolicy.cpp",
+]
+
 if not CONFIG["NSS_NO_EV_CERTS"]:
     UNIFIED_SOURCES += [
         "ExtendedValidation.cpp",

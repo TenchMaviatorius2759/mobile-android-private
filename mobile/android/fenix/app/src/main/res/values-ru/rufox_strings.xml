@@ -65,4 +65,29 @@
     <string name="rufox_dark_mode_remove">Убрать</string>
     <string name="rufox_dark_mode_site_disable">Светлая тема на этом сайте</string>
     <string name="rufox_dark_mode_site_enable">Тёмная тема на этом сайте</string>
+    <string name="rufox_ministry_title">Сертификаты Минцифры</string>
+    <string name="rufox_ministry_summary">Доверие к удостоверяющему центру Минцифры</string>
+    <string name="rufox_ministry_zone_ru">Зона .ru</string>
+    <string name="rufox_ministry_zone_rf">Зона .рф</string>
+    <string name="rufox_ministry_zone_su">Зона .su</string>
+    <string name="rufox_ministry_zones">Зоны</string>
+    <string name="rufox_ministry_domains">Отдельные домены</string>
+    <string name="rufox_ministry_domains_desc">До %d доменов. Каждая запись включает поддомены и работает и с зонами, и без них.</string>
+    <string name="rufox_ministry_domain_invalid">Это не домен</string>
+    <string name="rufox_ministry_domain_limit">Список заполнен</string>
+    <string name="rufox_ministry_domain_covered">Уже входит во включённую зону</string>
+    <string name="rufox_ministry_status_off">Доверие к УЦ Минцифры выключено</string>
+    <string name="rufox_ministry_status_zones">Доверие для %s</string>
+    <plurals name="rufox_ministry_status_domains">
+        <item quantity="one">Только для %d домена</item>
+        <item quantity="few">Только для %d доменов</item>
+        <item quantity="many">Только для %d доменов</item>
+        <item quantity="other">Только для %d домена</item>
+    </plurals>
+    <string name="rufox_ministry_status_note">Действует для новых соединений. Если сайт уже открыт, перезагрузите его.</string>
+    <string name="rufox_ministry_details">Подробнее</string>
+    <string name="rufox_ministry_rules">Сайту доверяют только по точной цепочке: сертификат сайта → один из двух выпускающих УЦ Минцифры ниже → корень Минцифры. Корень не подписывает сайты напрямую, незнакомый выпускающий УЦ отклоняется, сертификаты с IP-адресами не принимаются. Срок действия, подпись и имя сайта проверяются как у любого сертификата. На сертификаты других УЦ это не влияет.</string>
+    <string name="rufox_ministry_role_root">Корень</string>
+    <string name="rufox_ministry_role_sub">Выпускающий УЦ</string>
+    <string name="rufox_ministry_cert_meta">Издатель %1$s · действует до %2$s</string>
 </resources>

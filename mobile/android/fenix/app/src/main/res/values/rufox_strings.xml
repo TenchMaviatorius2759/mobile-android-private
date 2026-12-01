@@ -64,4 +64,28 @@
     <string name="rufox_dark_mode_remove">Remove</string>
     <string name="rufox_dark_mode_site_disable">Light theme on this site</string>
     <string name="rufox_dark_mode_site_enable">Dark theme on this site</string>
+    <string name="pref_key_rufox_ministry_certs" translatable="false">pref_key_rufox_ministry_certs</string>
+    <string name="rufox_ministry_title">Ministry certificates</string>
+    <string name="rufox_ministry_summary">Trust in the Russian Ministry of Digital Development CA</string>
+    <string name="rufox_ministry_zone_ru">.ru zone</string>
+    <string name="rufox_ministry_zone_rf">.рф zone</string>
+    <string name="rufox_ministry_zone_su">.su zone</string>
+    <string name="rufox_ministry_zones">Zones</string>
+    <string name="rufox_ministry_domains">Own domains</string>
+    <string name="rufox_ministry_domains_desc">Up to %d domains. Each entry includes its subdomains and works with or without the zones.</string>
+    <string name="rufox_ministry_domain_invalid">Not a domain name</string>
+    <string name="rufox_ministry_domain_limit">The list is full</string>
+    <string name="rufox_ministry_domain_covered">Already covered by an enabled zone</string>
+    <string name="rufox_ministry_status_off">Trust in the Ministry CA is off</string>
+    <string name="rufox_ministry_status_zones">Trusted for %s</string>
+    <plurals name="rufox_ministry_status_domains">
+        <item quantity="one">Only for %d domain</item>
+        <item quantity="other">Only for %d domains</item>
+    </plurals>
+    <string name="rufox_ministry_status_note">Applies to new connections. If a site is already open, reload it.</string>
+    <string name="rufox_ministry_details">Details</string>
+    <string name="rufox_ministry_rules">A site is trusted only through the exact chain: site certificate → one of the two Ministry issuing CAs below → the Ministry root. The root never vouches for a site directly, an unknown issuing CA is rejected, and certificates with IP addresses are not accepted. Validity, signature and site name are checked as for any certificate. Certificates from other authorities are not affected.</string>
+    <string name="rufox_ministry_role_root">Root</string>
+    <string name="rufox_ministry_role_sub">Issuing CA</string>
+    <string name="rufox_ministry_cert_meta">Issued by %1$s · valid until %2$s</string>
 </resources>

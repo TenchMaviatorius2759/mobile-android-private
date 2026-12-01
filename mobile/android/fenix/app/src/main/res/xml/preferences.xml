@@ -141,6 +141,12 @@
             android:title="@string/preferences_https_only_title" />
 
         <androidx.preference.Preference
+            android:key="@string/pref_key_rufox_ministry_certs"
+            app:iconSpaceReserved="false"
+            android:summary="@string/rufox_ministry_summary"
+            android:title="@string/rufox_ministry_title" />
+
+        <androidx.preference.Preference
             android:key="@string/pref_key_doh_settings"
             app:iconSpaceReserved="false"
             app:isPreferenceVisible="false"

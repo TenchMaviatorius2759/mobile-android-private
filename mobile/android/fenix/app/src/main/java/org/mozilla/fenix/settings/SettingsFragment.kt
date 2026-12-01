@@ -403,6 +403,10 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
                     SettingsFragmentDirections.actionSettingsFragmentToCustomizationFragment()
                 }
 
+                resources.getString(R.string.pref_key_rufox_ministry_certs) -> {
+                    SettingsFragmentDirections.actionSettingsFragmentToRufoxMinistryCertsFragment()
+                }
+
                 resources.getString(R.string.pref_key_rufox_dark_mode) -> {
                     SettingsFragmentDirections.actionSettingsFragmentToRufoxDarkModeFragment()
                 }

@@ -14,6 +14,7 @@
 #include "NSSErrorsService.h"
 #include "PKCS11ModuleDB.h"
 #include "PublicKeyPinningService.h"
+#include "RurefoxMinistryPolicy.h"
 #include "cert.h"
 #include "cert_storage/src/cert_storage.h"
 #include "certdb.h"
@@ -207,6 +208,20 @@ Result NSSCertDBTrustDomain::FindIssuer(Input encodedIssuerName,
     nameConstraintsInputPtr = &nameConstraintsInput;
   } else if (PR_GetError() != SEC_ERROR_EXTENSION_NOT_FOUND) {
     return Result::FATAL_ERROR_LIBRARY_FAILURE;
+  }
+  // rurefox: the Ministry root gets the domains chosen in settings instead of
+  // the fixed list from NSS.
+  // A separate Input: nameConstraintsInput is already initialized with the
+  // NSS list for this root, and an Input can be initialized only once.
+  nsTArray<uint8_t> rurefoxConstraints;
+  Input rurefoxConstraintsInput;
+  if (IsRurefoxMinistryRootSubject(encodedIssuerName) &&
+      GetRurefoxMinistryNameConstraints(rurefoxConstraints)) {
+    if (rurefoxConstraintsInput.Init(rurefoxConstraints.Elements(),
+                                     rurefoxConstraints.Length()) != Success) {
+      return Result::FATAL_ERROR_LIBRARY_FAILURE;
+    }
+    nameConstraintsInputPtr = &rurefoxConstraintsInput;
   }
 
   // First try all relevant certificates known to Gecko, which avoids calling
@@ -1317,6 +1332,10 @@ Result NSSCertDBTrustDomain::IsChainValid(const DERArray& reversedDERArray,
     return rv;
   }
   rv = IsCertBuiltInRoot(rootInput, mIsBuiltChainRootBuiltInRoot);
+  if (rv != Result::Success) {
+    return rv;
+  }
+  rv = CheckRurefoxMinistryChain(certArray);
   if (rv != Result::Success) {
     return rv;
   }

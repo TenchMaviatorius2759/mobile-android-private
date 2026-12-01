@@ -128,6 +128,18 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/components/toolbar/BrowserToolbarComposable.kt", r"rufoxFadeAbove\(", True,
      "над нижней панелью браузера плавный переход"),
 
+    # Сертификаты Минцифры
+    ("security/certverifier/CertVerifier.cpp", r"InitRurefoxMinistryPolicy\(\);", True,
+     "политика Минцифры читает зоны и домены из настроек"),
+    ("security/certverifier/NSSCertDBTrustDomain.cpp", r"rv = CheckRurefoxMinistryChain\(certArray\);", True,
+     "цепочка Минцифры закреплена: сайт → выпускающий УЦ → корень"),
+    ("security/certverifier/NSSCertDBTrustDomain.cpp", r"GetRurefoxMinistryNameConstraints\(rurefoxConstraints\)", True,
+     "ограничения имён для корня Минцифры берутся из настроек"),
+    ("security/certverifier/moz.build", r'"RurefoxMinistryPolicy\.cpp"', True,
+     "RurefoxMinistryPolicy.cpp собирается"),
+    ("mobile/android/app/geckoview-prefs.js", r'pref\("security\.rurefox\.ministry_ca\.permitted", "ru,xn--p1ai,su"\);', True,
+     "по умолчанию доверие для .ru, .рф и .su"),
+
     # Многопоточная загрузка
     ("mobile/android/android-components/components/feature/downloads/src/main/java/mozilla/components/feature/"
      "downloads/AbstractFetchDownloadService.kt", r"copyInSegments\(currentDownloadJobState", True,
@@ -202,7 +214,7 @@ KNOWN_SETTINGS = {
     "pref_key_about", "pref_key_debug_settings", "pref_key_nimbus_experiments", "pref_key_start_profiler",
 }
 # Пункты, которые Rufox добавляет сам.
-RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs", "pref_key_rufox_dark_mode"}
+RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs", "pref_key_rufox_dark_mode", "pref_key_rufox_ministry_certs"}
 
 
 def main() -> int:
@@ -232,6 +244,12 @@ def main() -> int:
         problems.append(f"preferences.xml: новый пункт настроек {key}. Если он про аккаунт, синхронизацию, "
                         "сбор данных, эксперименты или ИИ — добавьте его в RufoxRemovedPreferences.kt, "
                         "иначе — в KNOWN_SETTINGS этого скрипта")
+
+    for name in ("russian_trusted_root_ca", "russian_trusted_sub_ca", "russian_trusted_sub_ca_2024"):
+        bundled = TREE / f"{FENIX}/src/main/res/raw/rufox_{name}.pem"
+        source = TREE / f"rurefox/certificates/{name}.pem"
+        if not bundled.exists() or bundled.read_bytes() != source.read_bytes():
+            problems.append(f"{bundled.relative_to(TREE)} не совпадает с rurefox/certificates/{name}.pem")
 
     gv_prefs = (TREE / "mobile/android/app/geckoview-prefs.js").read_text(encoding="utf-8")
     checks_src = (TREE / f"{SRC}/settings/rufox/RufoxGeckoPrefsCatalog.kt").read_text(encoding="utf-8")

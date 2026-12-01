@@ -419,3 +419,7 @@ pref("browser.safebrowsing.provider.google4.dataSharing.enabled", false);
 // Hyperlink auditing and speculative fetches of links a page asks for.
 pref("browser.send_pings", false);
 pref("network.prefetch-next", false);
+// Domains trusted with the Ministry of Digital Development CA, see
+// security/certverifier/RurefoxMinistryPolicy.h. Edited in Settings →
+// Privacy and security → Ministry certificates.
+pref("security.rurefox.ministry_ca.permitted", "ru,xn--p1ai,su");
