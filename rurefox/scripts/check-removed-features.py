@@ -220,10 +220,10 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     ("mobile/shared/modules/geckoview/GeckoViewSettings.sys.mjs", r'"general\.useragent\.rufox\.desktop_override"', True,
      "у версии для ПК своя строка User-Agent"),
 
-    (f"{SRC}/home/HomeFragment.kt", r"RufoxPendingSearch\.consume\(\)", True,
-     "после переключения в инкогнито из меню счётчика поиск открывается на новом экране"),
-    (f"{SRC}/home/toolbar/BrowserToolbarMiddleware.kt", r"RufoxPendingSearch\.request\(\)", True,
-     "меню счётчика на главной не запускает поиск до пересоздания экрана"),
+    (f"{SRC}/home/HomeFragment.kt", r"savedInstanceState != null && requireComponents\.appStore\.state\.searchState\.isSearchActive", True,
+     "после пересоздания экрана зависший поиск сбрасывается, панель откликается"),
+    (f"{SRC}/home/toolbar/BrowserToolbarMiddleware.kt", r"delay\(MENU_CLOSE_DELAY_MS\)\s*browsingModeManager\.mode = browsingMode\s*\}\s*return", True,
+     "«Новая инкогнито» из меню счётчика на главной только переключает режим"),
 
     # Домашняя страница
     (f"{SRC}/home/HomeFragment.kt", r"RufoxHome\(\s*interactor = sessionControlInteractor", True,

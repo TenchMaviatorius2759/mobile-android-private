@@ -71,7 +71,6 @@ import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode.Normal
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode.Private
 import org.mozilla.fenix.browser.browsingmode.BrowsingModeManager
-import org.mozilla.fenix.browser.browsingmode.RufoxPendingSearch
 import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.components.appstate.AppAction.SearchAction.SearchStarted
@@ -343,9 +342,10 @@ class BrowserToolbarMiddleware(
         browsingMode: BrowsingMode,
     ) {
         if (!settings.enableHomepageAsNewTab && browsingMode != browsingModeManager.mode) {
-            // The mode switch recreates the activity; let the menu close first and let the new
-            // home screen start the search.
-            RufoxPendingSearch.request()
+            // The mode switch recreates the activity. Starting a search right before that left the
+            // app store "searching" with no toolbar in edit mode, and the address bar stopped
+            // reacting. Switch the way the private mode button on the homepage does: after the
+            // menu has closed and without starting a search.
             scope.launch(Dispatchers.Main) {
                 delay(MENU_CLOSE_DELAY_MS)
                 browsingModeManager.mode = browsingMode
