@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
@@ -383,11 +384,11 @@ class BrowserToolbarMiddleware(
                 next(action)
             }
             is AddNewTab -> {
-                openNewTab(Normal)
+                openNewTabAfterMenuCloses(Normal)
                 next(action)
             }
             is AddNewPrivateTab -> {
-                openNewTab(Private)
+                openNewTabAfterMenuCloses(Private)
                 next(action)
             }
             is CloseCurrentTab -> {
@@ -946,6 +947,18 @@ class BrowserToolbarMiddleware(
         }
 
     private fun buildProgressBar(progress: Int = 0) = ProgressBarConfig(progress)
+
+    /**
+     * These items live in the tab counter's long-press popup. Switching between normal and private mode
+     * recreates the activity right away, and doing that inside the popup's click left the popup on
+     * screen over a toolbar that no longer reacted. Waiting a moment lets the popup close first.
+     */
+    private fun openNewTabAfterMenuCloses(browsingMode: BrowsingMode) {
+        scope.launch(Dispatchers.Main) {
+            delay(MENU_CLOSE_DELAY_MS)
+            runCatching { openNewTab(browsingMode) }
+        }
+    }
 
     private fun openNewTab(browsingMode: BrowsingMode) {
         if (settings.enableHomepageAsNewTab) {
@@ -1607,3 +1620,5 @@ class BrowserToolbarMiddleware(
             translationsFeatureSettings.isEnabled.first()
     }
 }
+
+private const val MENU_CLOSE_DELAY_MS = 150L

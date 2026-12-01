@@ -2301,10 +2301,12 @@ class Settings(
                     (isTabStripEligible(appContext) || FxNimbus.features.tabStrip.value().allowOnAllDevices),
         )
 
+    // Rufox: off by default. A dynamic bottom toolbar covers the end of the page whenever it is shown,
+    // and Gecko does not always give that space back, so the last part of a site can stay hidden.
     var isDynamicToolbarEnabled by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_dynamic_toolbar),
-            default = true,
+            default = false,
         )
 
     var useNewDynamicToolbarBehaviour by

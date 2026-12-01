@@ -185,8 +185,15 @@ class BrowserToolbarComposable(
                                     TopDividerColumn(
                                         showDivider = hasBottomStrip,
                                         modifier =
-                                            Modifier.fillMaxWidth()
-                                                .rufoxFadeAbove(MaterialTheme.colorScheme.surface),
+                                            Modifier.fillMaxWidth().then(
+                                                // Only while the page runs under the toolbar: with a fixed
+                                                // toolbar the band would cover the end of the page.
+                                                if (settings.isDynamicToolbarEnabled) {
+                                                    Modifier.rufoxFadeAbove(MaterialTheme.colorScheme.surface)
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
                                     ) {
                                         if (shouldShowTabStripAtBottom) {
                                             Box(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {

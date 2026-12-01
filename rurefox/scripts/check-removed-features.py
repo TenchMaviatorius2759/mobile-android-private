@@ -122,6 +122,12 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/tabstray/ui/tabpage/TabLayout.kt", r"swipingEnabled = !isInMultiSelectMode", False,
      "свайп по карточке не закрывает вкладку, а листает страницы"),
 
+    # Исправления багов Firefox
+    (f"{SRC}/utils/Settings.kt", r"pref_key_dynamic_toolbar\),\s*\n\s*default = false,", True,
+     "нижняя панель по умолчанию не перекрывает конец страницы"),
+    (f"{SRC}/components/toolbar/BrowserToolbarMiddleware.kt", r"openNewTabAfterMenuCloses\(Private\)", True,
+     "меню счётчика вкладок закрывается до перехода в инкогнито"),
+
     # Размытие
     (f"{SRC}/tabstray/ui/tabstray/TabsTray.kt", r"RufoxProgressiveBlurBox\(", True,
      "под нижней панелью раздела вкладок progressive blur"),
