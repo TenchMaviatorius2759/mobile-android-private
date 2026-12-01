@@ -200,6 +200,11 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/settings/rufox/RufoxContainersFragment.kt", r'url\.startsWith\("https://", ignoreCase = true\)', True,
      "новая вкладка контейнера открывает как адрес только http(s), остальное ищется"),
 
+    # Секретные настройки
+    ("mobile/android/fenix/app/src/main/res/xml/secret_settings_preferences.xml",
+     r"pref_key_(custom_glean_server_url|nimbus_use_preview|enable_address_sync|microsurvey_feature_enabled|enable_uninstall_survey|enable_fxsuggest|enable_sync_decoupling|terms_accepted)", False,
+     "в секретных настройках нет пунктов слежки, синхронизации и аналитики"),
+
     # Cookie
     (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxCookiesFragment\(\)", True,
      "в «Приватность и защита» есть менеджер cookie"),

@@ -120,7 +120,7 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             scrollToPreferenceWithHighlight(it)
         }
 
-        requirePreference<Preference>(R.string.pref_key_remote_settings_server).summary =
+        findPreference<Preference>(getString(R.string.pref_key_remote_settings_server))?.summary =
             requireComponents.settings.getRemoteSettingsServerString()
     }
 
@@ -147,13 +147,13 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
                 }
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_nimbus_use_preview).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_nimbus_use_preview))?.apply {
             isVisible = true
             isChecked = settings.nimbusUsePreview
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<Preference>(R.string.pref_key_search_optimization).apply {
+        findPreference<Preference>(getString(R.string.pref_key_search_optimization))?.apply {
             isVisible = Config.channel.isNightlyOrDebug || Config.channel.isBeta
         }
 
@@ -171,7 +171,7 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_address_sync).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_address_sync))?.apply {
             isVisible = Config.channel.isNightlyOrDebug
             isChecked = settings.isAddressSyncEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
@@ -183,7 +183,7 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_hide_collections).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_hide_collections))?.apply {
             isChecked = settings.hideCollectionsUi
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
@@ -194,28 +194,28 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_homepage_as_new_tab).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_homepage_as_new_tab))?.apply {
             isVisible = Config.channel.isNightlyOrDebug
             isChecked = settings.enableHomepageAsNewTab
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_show_more_shortcuts).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_show_more_shortcuts))?.apply {
             isChecked = settings.showMoreShortcuts
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_homepage_weather_widget).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_homepage_weather_widget))?.apply {
             isChecked = settings.enableHomepageWeatherWidget
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_homepage_wrexham_widget).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_homepage_wrexham_widget))?.apply {
             isChecked = settings.enableHomepageWrexhamWidget
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_ads_client_for_stories).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_ads_client_for_stories))?.apply {
             isChecked = settings.enableAdsClientForStories
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
@@ -256,7 +256,7 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
                 }
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_fxsuggest).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_fxsuggest))?.apply {
             isVisible = FeatureFlags.FX_SUGGEST
             isChecked = settings.enableFxSuggest
             onPreferenceChangeListener =
@@ -295,11 +295,11 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
         }
 
         // for performance reasons, this is only available in Nightly or Debug builds
-        requirePreference<EditTextPreference>(R.string.pref_key_custom_glean_server_url).apply {
+        findPreference<EditTextPreference>(getString(R.string.pref_key_custom_glean_server_url))?.apply {
             isVisible = Config.channel.isNightlyOrDebug && BuildConfig.GLEAN_CUSTOM_URL.isNullOrEmpty()
         }
 
-        requirePreference<Preference>(R.string.pref_key_remote_settings_server).apply {
+        findPreference<Preference>(getString(R.string.pref_key_remote_settings_server))?.apply {
             isVisible = true
             summary = settings.getRemoteSettingsServerString()
         }
@@ -320,19 +320,19 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
                 }
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_microsurvey_feature_enabled).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_microsurvey_feature_enabled))?.apply {
             isVisible = true
             isChecked = settings.microsurveyFeatureEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_shake_to_summarize).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_shake_to_summarize))?.apply {
             isVisible = Config.channel.isNightlyOrDebug
             isChecked = settings.shakeToSummarizeFeatureFlagEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_listen_to_page).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_listen_to_page))?.apply {
             isVisible = Config.channel.isNightlyOrDebug || Config.channel.isBeta
             isChecked = settings.listenToPageFeatureFlagEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
@@ -368,13 +368,13 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_ip_protection).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_ip_protection))?.apply {
             isVisible = Config.channel.isNightlyOrDebug
             isChecked = settings.isIPProtectionEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_ip_protection_use_gpi).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_ip_protection_use_gpi))?.apply {
             isVisible = Config.channel.isNightlyOrDebug
             isChecked = settings.ipProtectionUseGpi
             onPreferenceChangeListener = SharedPreferenceUpdater()
@@ -392,7 +392,7 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_uninstall_survey).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_uninstall_survey))?.apply {
             isVisible = true
             isChecked = context.components.settings.uninstallSurveyFeatureFlagEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
@@ -408,12 +408,12 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_account_settings_new_ui).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_account_settings_new_ui))?.apply {
             isChecked = settings.accountSettingsNewUi
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_sync_decoupling).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_sync_decoupling))?.apply {
             isChecked = settings.syncDecouplingEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
@@ -424,7 +424,7 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_homepage_customization).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_homepage_customization))?.apply {
             isChecked = settings.enableHomepageCustomization
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
@@ -435,7 +435,7 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_crash_pull_never_show_again).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_crash_pull_never_show_again))?.apply {
             isVisible = true
             isChecked = settings.crashPullNeverShowAgain
             onPreferenceChangeListener = SharedPreferenceUpdater()
@@ -477,19 +477,19 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_terms_accepted).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_terms_accepted))?.apply {
             isVisible = Config.channel.isNightlyOrDebug || Config.channel.isBeta
             isChecked = settings.hasAcceptedTermsOfService
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_terms_latest_date).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_terms_latest_date))?.apply {
             isVisible = Config.channel.isNightlyOrDebug || Config.channel.isBeta
             isChecked = settings.isTermsOfUsePublishedDebugDateEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_debug_terms_trigger_time).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_debug_terms_trigger_time))?.apply {
             isVisible = Config.channel.isNightlyOrDebug || Config.channel.isBeta
             isChecked = settings.isDebugTermsOfServiceTriggerTimeEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
@@ -575,7 +575,7 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_migrate_collections_to_tab_groups).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_migrate_collections_to_tab_groups))?.apply {
             isChecked = settings.migrateCollectionsToTabGroupsEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
@@ -591,7 +591,7 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_google_lens_integration).apply {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_google_lens_integration))?.apply {
             isVisible = Config.channel.isNightlyOrDebug || Config.channel.isBeta
             isChecked = settings.googleLensIntegrationEnabled
             onPreferenceChangeListener =
