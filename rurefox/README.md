@@ -1,9 +1,9 @@
 # rurefox
 
 Rufox — личная сборка Firefox для Android: сертификаты Минцифры для
-российских сайтов, своя домашняя страница с избранным и фото дня Bing,
+российских сайтов, своя домашняя страница с ярлыками и обоями,
 экспорт закладок в HTML, вкладки в стиле Chrome со свайпом между обычными
-и инкогнито, контейнеры, подмена User-Agent, тёмная тема сайтов,
+и инкогнито, контейнеры, менеджер cookie, подмена User-Agent, тёмная тема сайтов,
 многопоточные загрузки, выбор переводчика, просмотр исходного кода и экран
 about:config с описаниями. Без телеметрии, рекламы, отчётов о сбоях и
 аккаунта Mozilla.
@@ -76,7 +76,9 @@ git rebase --continue
 | Без отчётов о сбоях и фонового запуска, меньше памяти, быстрее страницы | манифест, `Analytics.kt`, `perf/RufoxBackgroundPolicy.kt`, `geckoview-prefs.js` |
 | Контейнеры в настройках и значок на вкладке | `fenix/settings/rufox/RufoxContainersFragment.kt`, `containers/RufoxContainerStripe.kt` |
 | Подмена User-Agent | `fenix/settings/rufox/RufoxUserAgent*.kt`, `mobile/shared/modules/geckoview/GeckoViewSettings.sys.mjs` |
-| Своя домашняя страница | `fenix/home/rufox/` |
+| Своя домашняя страница: ярлыки, избранное, свои обои, свои настройки | `fenix/home/rufox/` |
+| Менеджер cookie | `fenix/settings/rufox/RufoxCookies*.kt`, `assets/extensions/cookies/` |
+| Панель после «Новая инкогнито» снова откликается | `browser/browsingmode/RufoxPendingSearch.kt` |
 
 Имена пакетов по типам сборки:
 
