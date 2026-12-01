@@ -5,25 +5,28 @@
 package org.mozilla.fenix.home.rufox
 
 import android.graphics.BitmapFactory
+import android.os.Build
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
@@ -31,18 +34,20 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -53,22 +58,22 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.navigation.Navigation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mozilla.appservices.places.BookmarkRoot
-import mozilla.components.browser.state.search.SearchEngine
-import mozilla.components.browser.state.state.searchEngines
-import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.concept.storage.BookmarkNodeType
-import mozilla.components.lib.state.ext.observeAsComposableState
+import mozilla.components.feature.top.sites.TopSite
+import org.mozilla.fenix.NavGraphDirections
 import org.mozilla.fenix.R
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.compose.Favicon
@@ -78,47 +83,46 @@ import org.mozilla.fenix.home.interactor.HomepageInteractor
 import mozilla.components.ui.icons.R as iconsR
 
 private const val MAX_FAVORITES = 24
+private const val MAX_SHORTCUTS = 16
 private val TileWidth = 76.dp
+private val KeyboardBlur = 24.dp
 
 /**
- * The Rufox home page: a search field with the engine picker, favourites from the top level of
- * mobile bookmarks and, optionally, Bing's photo of the day. Shown only in normal browsing.
+ * The Rufox home page: shortcuts the user adds, favourites from the top level of mobile
+ * bookmarks and an optional wallpaper. Search is the address bar at the bottom. Shown only in
+ * normal browsing.
  *
- * @param interactor Handles search, opening bookmarks and the private mode switch.
+ * @param interactor Handles opening sites, bookmarks and the private mode switch.
  * @param onShown Called once after the first frame, for startup timing.
  * @param modifier The [Modifier] applied to the page.
  */
 @Composable
 internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val inPreview = LocalInspectionMode.current
-    val prefs = remember { context.components.settings.preferences }
-    remember { RufoxBingWallpaper.load(context, prefs) }
-
-    val photo = RufoxBingWallpaper.photo.takeIf { RufoxBingWallpaper.enabled }
-    val onPhoto = photo != null
-    val contentColor = if (onPhoto) Color.White else MaterialTheme.colorScheme.onSurface
+    remember { RufoxHomePrefs.load(context, context.components.settings.preferences) }
+    val onWallpaper = RufoxHomePrefs.wallpaperVersion != 0L
+    val contentColor = if (onWallpaper) Color.White else MaterialTheme.colorScheme.onSurface
 
     LaunchedEffect(Unit) { onShown() }
 
-    LaunchedEffect(RufoxBingWallpaper.enabled) {
-        if (!inPreview) RufoxBingWallpaper.refreshIfStale(context, prefs, context.components.core.client)
-    }
-
-    val favorites by produceState<List<Bookmark>?>(initialValue = null) {
+    val favorites by produceState<List<Bookmark>>(initialValue = emptyList(), RufoxHomePrefs.showFavorites) {
+        if (!RufoxHomePrefs.showFavorites) {
+            value = emptyList()
+            return@produceState
+        }
         value = withContext(Dispatchers.IO) {
             context.components.core.bookmarksStorage.getTree(BookmarkRoot.Mobile.id).getOrNull()
                 ?.children.orEmpty()
                 .filter { it.type == BookmarkNodeType.ITEM }
                 .mapNotNull { node ->
-                    val url = node.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                    val url = node.url?.takeIf { RufoxShortcuts.isWebUrl(it) }
                     url?.let { Bookmark(title = node.title?.takeIf { title -> title.isNotBlank() }, url = it) }
                 }
                 .take(MAX_FAVORITES)
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().keyboardBlur()) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -127,125 +131,143 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
 
             Spacer(Modifier.height(if (LocalConfiguration.current.screenHeightDp > 640) 72.dp else 24.dp))
 
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium.withShadow(onPhoto),
-                color = contentColor,
-            )
+            if (RufoxHomePrefs.showTitle) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium.withShadow(onWallpaper),
+                    color = contentColor,
+                )
+                Spacer(Modifier.height(40.dp))
+            }
+
+            if (RufoxHomePrefs.showShortcuts) {
+                Shortcuts(
+                    onWallpaper = onWallpaper,
+                    contentColor = contentColor,
+                    onOpen = { url -> interactor.onBookmarkClicked(Bookmark(url = url)) },
+                )
+                Spacer(Modifier.height(24.dp))
+            }
+
+            if (favorites.isNotEmpty()) {
+                SectionHeader(
+                    title = stringResource(R.string.rufox_home_favorites),
+                    onWallpaper = onWallpaper,
+                    contentColor = contentColor,
+                ) {
+                    TextButton(onClick = interactor::onShowAllBookmarksClicked) {
+                        Text(
+                            text = stringResource(R.string.rufox_home_all_bookmarks),
+                            color = if (onWallpaper) Color.White else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                TileGrid(items = favorites) { bookmark ->
+                    val url = bookmark.url ?: return@TileGrid
+                    Tile(
+                        url = url,
+                        title = bookmark.title ?: RufoxShortcuts.displayHost(url),
+                        onWallpaper = onWallpaper,
+                        contentColor = contentColor,
+                        onClick = { interactor.onBookmarkClicked(bookmark) },
+                    )
+                }
+            }
 
             Spacer(Modifier.height(24.dp))
-
-            SearchField(onPhoto = onPhoto, onSearch = interactor::onNavigateSearch)
-
-            Spacer(Modifier.height(32.dp))
-
-            Favorites(
-                favorites = favorites,
-                onPhoto = onPhoto,
-                contentColor = contentColor,
-                onOpen = interactor::onBookmarkClicked,
-                onShowAll = interactor::onShowAllBookmarksClicked,
-            )
-
-            Spacer(Modifier.weight(1f))
-
-            if (photo != null && photo.caption.isNotEmpty()) {
-                Text(
-                    text = photo.caption,
-                    modifier =
-                        Modifier
-                            .padding(16.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = photo.link != null) {
-                                photo.link?.let { interactor.onBookmarkClicked(Bookmark(url = it)) }
-                            }
-                            .padding(4.dp),
-                    style = MaterialTheme.typography.labelSmall.withShadow(true),
-                    color = Color.White.copy(alpha = 0.85f),
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }
 
 /**
- * Bing's photo with a dark gradient so text on top stays readable. While the photo is turned off
- * or not downloaded yet, [fallback] is drawn instead.
+ * The user's wallpaper, darkened so text on top stays readable, and blurred while the keyboard
+ * is open. Without a wallpaper [fallback] is drawn instead.
  *
- * @param fallback The regular wallpaper.
+ * @param fallback The regular background.
  */
 @Composable
 internal fun RufoxHomeBackground(fallback: @Composable () -> Unit) {
     val context = LocalContext.current
-    remember { RufoxBingWallpaper.load(context, context.components.settings.preferences) }
-    val photo = RufoxBingWallpaper.photo.takeIf { RufoxBingWallpaper.enabled }
-    val screenWidth = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
+    remember { RufoxHomePrefs.load(context, context.components.settings.preferences) }
+    val version = RufoxHomePrefs.wallpaperVersion
+    val screen = LocalConfiguration.current
+    val targetWidth = with(LocalDensity.current) { maxOf(screen.screenWidthDp, screen.screenHeightDp).dp.roundToPx() }
 
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, photo?.version) {
-        value = photo?.let { withContext(Dispatchers.IO) { decode(it, screenWidth) } }
-    }
-    val image = bitmap
-    if (photo == null || image == null) {
-        fallback()
-        return
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, version) {
+        value =
+            if (version == 0L) {
+                null
+            } else {
+                withContext(Dispatchers.IO) { decode(RufoxHomePrefs.wallpaperFile(context).path, targetWidth) }
+            }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().keyboardBlur()) {
+        val image = bitmap
+        if (version == 0L || image == null) {
+            fallback()
+            return@Box
+        }
         Image(
             bitmap = image,
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
+        val dim = RufoxHomePrefs.wallpaperDim
         Box(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.45f),
-                            0.4f to Color.Black.copy(alpha = 0.15f),
-                            1f to Color.Black.copy(alpha = 0.55f),
+                            0f to Color.Black.copy(alpha = (dim + 0.15f).coerceAtMost(1f)),
+                            0.5f to Color.Black.copy(alpha = dim),
+                            1f to Color.Black.copy(alpha = (dim + 0.2f).coerceAtMost(1f)),
                         ),
                     ),
         )
     }
 }
 
-private fun decode(photo: RufoxBingWallpaper.Photo, targetWidth: Int): ImageBitmap? {
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Modifier.keyboardBlur(): Modifier {
+    val imeVisible = WindowInsets.isImeVisible
+    val radius by animateDpAsState(targetValue = if (imeVisible) KeyboardBlur else 0.dp, label = "keyboardBlur")
+    return when {
+        radius == 0.dp -> this
+        // RenderEffect blur exists only on Android 12+; older versions just fade the page.
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> this.blur(radius)
+        else -> this.then(Modifier.background(Color.Black.copy(alpha = 0.35f * (radius / KeyboardBlur))))
+    }
+}
+
+private fun decode(path: String, targetSide: Int): ImageBitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(photo.file.path, bounds)
+    BitmapFactory.decodeFile(path, bounds)
     if (bounds.outWidth <= 0) return null
     var sample = 1
-    while (bounds.outWidth / (sample * 2) >= targetWidth) sample *= 2
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    return BitmapFactory.decodeFile(photo.file.path, options)?.asImageBitmap()
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= targetSide) sample *= 2
+    return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
 }
 
 @Composable
 private fun TopActions(interactor: HomepageInteractor, contentColor: Color) {
-    val prefs = LocalContext.current.components.settings.preferences
-    var menuOpen by remember { mutableStateOf(false) }
-
+    val view = LocalView.current
     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.End) {
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(
-                    painter = painterResource(iconsR.drawable.mozac_ic_image_24),
-                    contentDescription = stringResource(R.string.rufox_home_background),
-                    tint = contentColor,
-                )
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.rufox_home_bing)) },
-                    onClick = { RufoxBingWallpaper.setEnabled(prefs, !RufoxBingWallpaper.enabled) },
-                    trailingIcon = { Switch(checked = RufoxBingWallpaper.enabled, onCheckedChange = null) },
-                )
-            }
+        IconButton(
+            onClick = {
+                runCatching {
+                    Navigation.findNavController(view).navigate(NavGraphDirections.actionGlobalHomeSettingsFragment())
+                }
+            },
+        ) {
+            Icon(
+                painter = painterResource(iconsR.drawable.mozac_ic_image_24),
+                contentDescription = stringResource(R.string.rufox_home_settings),
+                tint = contentColor,
+            )
         }
         IconButton(onClick = { interactor.onPrivateModeButtonClicked(BrowsingMode.Private) }) {
             Icon(
@@ -258,160 +280,119 @@ private fun TopActions(interactor: HomepageInteractor, contentColor: Color) {
 }
 
 @Composable
-private fun SearchField(onPhoto: Boolean, onSearch: () -> Unit) {
-    val store = LocalContext.current.components.core.store
-    val search by store.observeAsComposableState { it.search }
-    val selected = search.selectedOrDefaultSearchEngine
-    var pickerOpen by remember { mutableStateOf(false) }
-    val searchUseCases = LocalContext.current.components.useCases.searchUseCases
-    val background =
-        if (onPhoto) {
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        }
+private fun Shortcuts(onWallpaper: Boolean, contentColor: Color, onOpen: (String) -> Unit) {
+    val context = LocalContext.current
+    val storage = remember { context.components.core.pinnedSiteStorage }
+    val scope = rememberCoroutineScope()
+    var reload by remember { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf<ShortcutEdit?>(null) }
 
-    Row(
-        modifier =
-            Modifier
-                .padding(horizontal = 24.dp)
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(background),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box {
-            Row(
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(28.dp))
-                        .clickable(role = Role.Button) { pickerOpen = true }
-                        .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                EngineIcon(selected)
-                Icon(
-                    painter = painterResource(iconsR.drawable.mozac_ic_chevron_down_16),
-                    contentDescription = stringResource(R.string.rufox_home_choose_engine),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 2.dp),
+    val shortcuts by produceState<List<TopSite>?>(initialValue = null, reload) {
+        value = withContext(Dispatchers.IO) { runCatching { storage.getPinnedSites() }.getOrDefault(emptyList()) }
+    }
+    val list = shortcuts ?: return
+
+    SectionHeader(
+        title = stringResource(R.string.rufox_home_shortcuts),
+        onWallpaper = onWallpaper,
+        contentColor = contentColor,
+    )
+
+    val tiles: List<TopSite?> = if (list.size < MAX_SHORTCUTS) list + null else list
+    TileGrid(items = tiles) { site ->
+        if (site == null) {
+            AddTile(onWallpaper = onWallpaper, contentColor = contentColor, onClick = { editing = ShortcutEdit(null) })
+        } else {
+            var menuOpen by remember(site.id, site.url) { mutableStateOf(false) }
+            Box {
+                Tile(
+                    url = site.url,
+                    title = site.title?.takeIf { it.isNotBlank() } ?: RufoxShortcuts.displayHost(site.url),
+                    onWallpaper = onWallpaper,
+                    contentColor = contentColor,
+                    onClick = { onOpen(site.url) },
+                    onLongClick = { menuOpen = true },
                 )
-            }
-            DropdownMenu(expanded = pickerOpen, onDismissRequest = { pickerOpen = false }) {
-                search.searchEngines.forEach { engine ->
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text(text = engine.name) },
-                        leadingIcon = { EngineIcon(engine) },
-                        trailingIcon =
-                            if (engine.id == selected?.id) {
-                                {
-                                    Icon(
-                                        painter = painterResource(iconsR.drawable.mozac_ic_checkmark_24),
-                                        contentDescription = null,
-                                    )
-                                }
-                            } else {
-                                null
-                            },
+                        text = { Text(text = stringResource(R.string.rufox_home_shortcut_edit)) },
                         onClick = {
-                            pickerOpen = false
-                            searchUseCases.selectSearchEngine(engine)
+                            menuOpen = false
+                            editing = ShortcutEdit(site)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.rufox_home_shortcut_remove)) },
+                        onClick = {
+                            menuOpen = false
+                            scope.launch {
+                                withContext(Dispatchers.IO) { runCatching { storage.removePinnedSite(site) } }
+                                reload++
+                            }
                         },
                     )
                 }
             }
         }
-        Box(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clickable(onClick = onSearch)
-                    .padding(start = 8.dp, end = 16.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(
-                text = stringResource(R.string.rufox_home_search_hint),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
-}
 
-@Composable
-private fun EngineIcon(engine: SearchEngine?) {
-    val icon = engine?.icon
-    if (icon != null) {
-        Image(
-            bitmap = remember(icon) { icon.asImageBitmap() },
-            contentDescription = engine.name,
-            modifier = Modifier.size(24.dp).clip(CircleShape),
-        )
-    } else {
-        Icon(
-            painter = painterResource(iconsR.drawable.mozac_ic_search_24),
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
+    editing?.let { edit ->
+        RufoxShortcutDialog(
+            initialTitle = edit.site?.title.orEmpty(),
+            initialUrl = edit.site?.url.orEmpty(),
+            isNew = edit.site == null,
+            onSave = { title, url ->
+                editing = null
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val site = edit.site
+                            if (site == null) {
+                                storage.addPinnedSite(title, url)
+                            } else {
+                                storage.updatePinnedSite(site, title, url)
+                            }
+                        }
+                    }
+                    reload++
+                }
+            },
+            onDismiss = { editing = null },
         )
     }
 }
 
-@Composable
-private fun Favorites(
-    favorites: List<Bookmark>?,
-    onPhoto: Boolean,
-    contentColor: Color,
-    onOpen: (Bookmark) -> Unit,
-    onShowAll: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.rufox_home_favorites),
-                modifier = Modifier.weight(1f).padding(start = 8.dp),
-                style = MaterialTheme.typography.titleSmall.withShadow(onPhoto),
-                color = contentColor,
-            )
-            TextButton(onClick = onShowAll) {
-                Text(
-                    text = stringResource(R.string.rufox_home_all_bookmarks),
-                    color = if (onPhoto) Color.White else MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
+private data class ShortcutEdit(val site: TopSite?)
 
-        when {
-            favorites == null -> Unit
-            favorites.isEmpty() ->
-                Text(
-                    text = stringResource(R.string.rufox_home_favorites_empty),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp),
-                    style = MaterialTheme.typography.bodyMedium.withShadow(onPhoto),
-                    color = if (onPhoto) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            else -> FavoritesGrid(favorites, onPhoto, contentColor, onOpen)
-        }
+@Composable
+private fun SectionHeader(
+    title: String,
+    onWallpaper: Boolean,
+    contentColor: Color,
+    action: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f).padding(start = 8.dp),
+            style = MaterialTheme.typography.titleSmall.withShadow(onWallpaper),
+            color = contentColor,
+        )
+        action()
     }
 }
 
 @Composable
-private fun FavoritesGrid(
-    favorites: List<Bookmark>,
-    onPhoto: Boolean,
-    contentColor: Color,
-    onOpen: (Bookmark) -> Unit,
-) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+private fun <T> TileGrid(items: List<T>, tile: @Composable (T) -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         val columns = (maxWidth / TileWidth).toInt().coerceIn(3, 8)
         Column {
-            favorites.chunked(columns).forEach { row ->
+            items.chunked(columns).forEach { row ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    row.forEach { bookmark -> FavoriteTile(bookmark, onPhoto, contentColor, onOpen) }
+                    row.forEach { tile(it) }
                     repeat(columns - row.size) { Spacer(Modifier.width(TileWidth)) }
                 }
             }
@@ -420,38 +401,76 @@ private fun FavoritesGrid(
 }
 
 @Composable
-private fun FavoriteTile(bookmark: Bookmark, onPhoto: Boolean, contentColor: Color, onOpen: (Bookmark) -> Unit) {
-    val url = bookmark.url ?: return
-    val title = bookmark.title ?: url.removePrefix("https://").removePrefix("http://").removePrefix("www.")
+private fun Tile(
+    url: String,
+    title: String,
+    onWallpaper: Boolean,
+    contentColor: Color,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
+    TileFrame(
+        title = title,
+        onWallpaper = onWallpaper,
+        contentColor = contentColor,
+        onClick = onClick,
+        onLongClick = onLongClick,
+    ) {
+        Favicon(url = url, size = 28.dp)
+    }
+}
+
+@Composable
+private fun AddTile(onWallpaper: Boolean, contentColor: Color, onClick: () -> Unit) {
+    TileFrame(
+        title = stringResource(R.string.rufox_home_shortcut_add),
+        onWallpaper = onWallpaper,
+        contentColor = contentColor,
+        onClick = onClick,
+    ) {
+        Icon(
+            painter = painterResource(iconsR.drawable.mozac_ic_plus_24),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun TileFrame(
+    title: String,
+    onWallpaper: Boolean,
+    contentColor: Color,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    iconSize: Dp = 52.dp,
+    icon: @Composable () -> Unit,
+) {
     Column(
         modifier =
             Modifier
                 .width(TileWidth)
                 .clip(RoundedCornerShape(12.dp))
-                .clickable { onOpen(bookmark) }
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier =
                 Modifier
-                    .size(52.dp)
+                    .size(iconSize)
                     .background(
-                        if (onPhoto) {
-                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (onWallpaper) 0.92f else 1f),
                         RoundedCornerShape(16.dp),
                     ),
             contentAlignment = Alignment.Center,
         ) {
-            Favicon(url = url, size = 28.dp)
+            icon()
         }
         Text(
             text = title,
             modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
-            style = MaterialTheme.typography.labelSmall.withShadow(onPhoto),
+            style = MaterialTheme.typography.labelSmall.withShadow(onWallpaper),
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

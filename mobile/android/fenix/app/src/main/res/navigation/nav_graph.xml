@@ -921,7 +921,7 @@
     </fragment>
     <fragment
         android:id="@+id/homeSettingsFragment"
-        android:name="org.mozilla.fenix.settings.HomeSettingsFragment"
+        android:name="org.mozilla.fenix.home.rufox.RufoxHomeSettingsFragment"
         android:label="@string/preferences_home_2">
         <argument
             android:name="preference_to_scroll_to"
