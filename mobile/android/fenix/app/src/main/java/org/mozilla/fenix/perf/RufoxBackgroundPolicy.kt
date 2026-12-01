@@ -47,6 +47,8 @@ class RufoxBackgroundPolicy(
         trimJob = null
     }
 
+    // TrimMemoryMiddleware only acts on the critical levels, which Android deprecated in API 34.
+    @Suppress("DEPRECATION")
     override fun onStop(owner: LifecycleOwner) {
         cancelPeriodicWork()
         trimJob?.cancel()
