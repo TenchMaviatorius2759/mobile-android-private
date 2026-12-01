@@ -411,6 +411,10 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
                     SettingsFragmentDirections.actionSettingsFragmentToRufoxContainersFragment()
                 }
 
+                resources.getString(R.string.pref_key_rufox_cookies) -> {
+                    SettingsFragmentDirections.actionSettingsFragmentToRufoxCookiesFragment()
+                }
+
                 resources.getString(R.string.pref_key_rufox_user_agent) -> {
                     SettingsFragmentDirections.actionSettingsFragmentToRufoxUserAgentFragment()
                 }

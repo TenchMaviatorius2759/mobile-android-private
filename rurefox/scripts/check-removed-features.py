@@ -200,6 +200,16 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/settings/rufox/RufoxContainersFragment.kt", r'url\.startsWith\("https://", ignoreCase = true\)', True,
      "новая вкладка контейнера открывает как адрес только http(s), остальное ищется"),
 
+    # Cookie
+    (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxCookiesFragment\(\)", True,
+     "в «Приватность и защита» есть менеджер cookie"),
+    ("mobile/android/fenix/app/src/main/assets/extensions/cookies/manifest.json", r'"content_scripts"', False,
+     "расширение менеджера cookie не встраивается в страницы"),
+    ("mobile/android/fenix/app/src/main/assets/extensions/cookies/background.js", r"!/\^\\\.\?\[a-z0-9\.-\]\+\$/i\.test", True,
+     "расширение проверяет домен cookie перед удалением"),
+    (f"{SRC}/settings/rufox/RufoxCookiesFragment.kt", r"manager\.stop\(\)", True,
+     "расширение менеджера cookie удаляется при выходе с экрана"),
+
     # User-Agent
     (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxUserAgentFragment\(\)", True,
      "в «Приватность и защита» есть пункт «User-Agent»"),
@@ -299,7 +309,8 @@ KNOWN_SETTINGS = {
 # Пункты, которые Rufox добавляет сам.
 RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs", "pref_key_rufox_dark_mode", "pref_key_rufox_ministry_certs",
                          "pref_key_rufox_containers",
-                         "pref_key_rufox_user_agent"}
+                         "pref_key_rufox_user_agent",
+                         "pref_key_rufox_cookies"}
 
 
 def main() -> int:

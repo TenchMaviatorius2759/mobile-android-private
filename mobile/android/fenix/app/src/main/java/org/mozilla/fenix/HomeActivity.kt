@@ -194,6 +194,7 @@ import org.mozilla.fenix.perf.StartupTypeTelemetry
 import org.mozilla.fenix.privacyreport.PrivacyReportNotificationScheduler
 import org.mozilla.fenix.session.PrivateNotificationService
 import org.mozilla.fenix.settings.SupportUtils
+import org.mozilla.fenix.settings.rufox.RufoxCookieManager
 import org.mozilla.fenix.settings.rufox.RufoxUserAgent
 import org.mozilla.fenix.shortcut.NewTabShortcutIntentProcessor.Companion.ACTION_OPEN_PRIVATE_TAB
 import org.mozilla.fenix.splashscreen.ApplyExperimentsOperation
@@ -526,6 +527,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
 
         if (savedInstanceState == null) {
             RufoxUserAgent.apply(components.core.engine, RufoxUserAgent.load(components.settings.preferences))
+            RufoxCookieManager.uninstall(components.core.engine)
         }
 
         // Changing a language on the Language screen restarts the activity, but the activity keeps

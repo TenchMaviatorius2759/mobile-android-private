@@ -50,6 +50,34 @@
     <string name="rufox_user_agent_invalid">Enter up to %1$d printable ASCII characters, no line breaks</string>
     <string name="rufox_user_agent_save">Save</string>
     <string name="rufox_user_agent_applies">Applies to new page loads right away, no restart needed. A tab in desktop mode picks it up after desktop mode is switched off and on again.</string>
+    <string name="pref_key_rufox_cookies" translatable="false">pref_key_rufox_cookies</string>
+    <string name="rufox_cookies_title">Cookies</string>
+    <string name="rufox_cookies_summary_pref">See and delete cookies by site</string>
+    <string name="rufox_cookies_search">Search by site or name</string>
+    <string name="rufox_cookies_summary">Cookies: %1$d · sites: %2$d</string>
+    <string name="rufox_cookies_empty">No cookies stored in normal browsing</string>
+    <string name="rufox_cookies_failed">Couldn’t read cookies</string>
+    <string name="rufox_cookies_retry">Try again</string>
+    <string name="rufox_cookies_remove">Delete</string>
+    <string name="rufox_cookies_remove_all">Delete all</string>
+    <string name="rufox_cookies_remove_all_title">Delete all cookies?</string>
+    <string name="rufox_cookies_remove_all_message">You’ll be signed out of sites, and sites will forget their settings. Container and private cookies are not affected.</string>
+    <string name="rufox_cookies_remove_site_title">Delete cookies of %1$s?</string>
+    <string name="rufox_cookies_remove_site_message">Cookies of the site and its subdomains are deleted, including those it set inside other sites. You may be signed out.</string>
+    <string name="rufox_cookies_remove_cookie">Delete cookie %1$s</string>
+    <string name="rufox_cookies_close">Close</string>
+    <string name="rufox_cookies_value">Value</string>
+    <string name="rufox_cookies_domain">Domain</string>
+    <string name="rufox_cookies_path">Path</string>
+    <string name="rufox_cookies_expires">Expires</string>
+    <string name="rufox_cookies_partition">Stored for site</string>
+    <string name="rufox_cookies_flags">Flags</string>
+    <string name="rufox_cookies_session">until the browser is closed</string>
+    <string name="rufox_cookies_until">until %1$s</string>
+    <plurals name="rufox_cookies_count">
+        <item quantity="one">%d cookie</item>
+        <item quantity="other">%d cookies</item>
+    </plurals>
     <string name="rufox_home_favorites">Favorites</string>
     <string name="rufox_home_all_bookmarks">All bookmarks</string>
     <string name="rufox_home_settings">Homepage settings</string>
