@@ -3,10 +3,10 @@
 Rufox — личная сборка Firefox для Android: сертификаты Минцифры для
 российских сайтов, своя домашняя страница с ярлыками и обоями,
 экспорт закладок в HTML, вкладки в стиле Chrome со свайпом между обычными
-и инкогнито, контейнеры, менеджер cookie, подмена User-Agent, тёмная тема сайтов,
-многопоточные загрузки, выбор переводчика, просмотр исходного кода и экран
-about:config с описаниями. Без телеметрии, рекламы, отчётов о сбоях и
-аккаунта Mozilla.
+и инкогнито, контейнеры, менеджер cookie, тёмная тема сайтов,
+многопоточные загрузки, перевод Google и Яндекса на странице, просмотр исходного кода и экран
+about:config с описаниями. Без телеметрии, рекламы, отчётов о сбоях,
+аккаунта Mozilla и библиотек Google.
 
 Это приватный репозиторий с кодом
 [mozilla-firefox/firefox](https://github.com/mozilla-firefox/firefox),
@@ -75,10 +75,15 @@ git rebase --continue
 | Красный splash с гербом, у всех ярлыков иконка Rufox | `res/values/colors.xml`, `styles.xml`, `AndroidManifest.xml` |
 | Без отчётов о сбоях и фонового запуска, меньше памяти, быстрее страницы | манифест, `Analytics.kt`, `perf/RufoxBackgroundPolicy.kt`, `geckoview-prefs.js` |
 | Контейнеры в настройках и значок на вкладке | `fenix/settings/rufox/RufoxContainersFragment.kt`, `containers/RufoxContainerStripe.kt` |
-| Подмена User-Agent | `fenix/settings/rufox/RufoxUserAgent*.kt`, `mobile/shared/modules/geckoview/GeckoViewSettings.sys.mjs` |
 | Своя домашняя страница: ярлыки, избранное, свои обои, свои настройки | `fenix/home/rufox/` |
 | Менеджер cookie | `fenix/settings/rufox/RufoxCookies*.kt`, `assets/extensions/cookies/` |
-| Панель после «Новая инкогнито» снова откликается | `browser/browsingmode/RufoxPendingSearch.kt` |
+| Панель после «Новая инкогнито» снова откликается | `home/HomeFragment.kt`, `home/toolbar/BrowserToolbarMiddleware.kt` |
+| Подмена User-Agent убрана | `HomeActivity.kt` (стирает старые значения) |
+| Поиск на главной размывает обои; тёмная тема сайтов в «Персонализации» | `home/rufox/`, `customization_preferences.xml` |
+| Секретные настройки без слежки, по-русски | `secret_settings_preferences.xml`, `SecretSettingsFragment.kt` |
+| Новый экран «О Rufox» | `settings/about/RufoxAbout.kt` |
+| Без библиотек Google | `fenix/app/build.gradle`, `RufoxNoPushService.kt`, `RufoxNoIntegrityClient.kt` |
+| Перевод на странице | `translations/RufoxTranslationProviders.kt`, `assets/extensions/translate/` |
 
 Имена пакетов по типам сборки:
 
