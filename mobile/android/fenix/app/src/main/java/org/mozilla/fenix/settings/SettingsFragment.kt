@@ -72,6 +72,7 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.components.Components
 import org.mozilla.fenix.components.accounts.FenixFxAEntryPoint
 import org.mozilla.fenix.databinding.AmoCollectionOverrideDialogBinding
+import org.mozilla.fenix.debuglog.RufoxDebugLog
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.application
 import org.mozilla.fenix.ext.components
@@ -255,6 +256,10 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
     override fun onResume() {
         super.onResume()
 
+        findPreference<Preference>(getPreferenceKey(R.string.pref_key_rufox_debug_log))?.setSummary(
+            if (RufoxDebugLog.enabled) R.string.rufox_debug_log_summary_on else R.string.rufox_debug_log_summary_off,
+        )
+
         // Use nimbus to set the title, and a trivial addition
         val nimbusValidation = FxNimbus.features.nimbusValidation.value()
 
@@ -413,6 +418,10 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
 
                 resources.getString(R.string.pref_key_rufox_cookies) -> {
                     SettingsFragmentDirections.actionSettingsFragmentToRufoxCookiesFragment()
+                }
+
+                resources.getString(R.string.pref_key_rufox_debug_log) -> {
+                    SettingsFragmentDirections.actionSettingsFragmentToRufoxDebugLogFragment()
                 }
 
 

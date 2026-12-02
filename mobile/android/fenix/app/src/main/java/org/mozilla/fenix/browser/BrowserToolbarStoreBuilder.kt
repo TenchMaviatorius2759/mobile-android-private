@@ -15,6 +15,7 @@ import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.browser.thumbnails.BrowserThumbnails
 import mozilla.components.compose.browser.toolbar.concept.PageOrigin
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction.BrowserToolbarEvent
+import mozilla.components.compose.browser.toolbar.store.BrowserToolbarAction
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarState
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarStore
 import mozilla.components.compose.browser.toolbar.store.DisplayState
@@ -25,6 +26,7 @@ import org.mozilla.fenix.browser.readermode.ReaderModeController
 import org.mozilla.fenix.browser.store.BrowserScreenStore
 import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.Components
+import org.mozilla.fenix.components.LogMiddleware
 import org.mozilla.fenix.components.toolbar.BrowserToolbarMiddleware
 import org.mozilla.fenix.components.toolbar.BrowserToolbarTelemetryMiddleware
 import org.mozilla.fenix.components.toolbar.CustomTabBrowserToolbarMiddleware
@@ -89,7 +91,13 @@ object BrowserToolbarStoreBuilder {
             BrowserToolbarStore(
                 initialState = it,
                 middleware =
-                    when (customTabSession) {
+                    listOf(
+                        LogMiddleware<BrowserToolbarState, BrowserToolbarAction>(
+                            tag = "BrowserToolbarStore",
+                            shouldIncludeDetailedData = { false },
+                        ),
+                    ) +
+                        when (customTabSession) {
                         null ->
                             listOf(
                                 BrowserToolbarMiddleware(

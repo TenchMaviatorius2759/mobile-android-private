@@ -179,6 +179,18 @@
     <string name="rufox_translate_again">Перевести</string>
     <string name="rufox_translate_failed">Не удалось перевести</string>
     <string name="rufox_translate_close">Закрыть</string>
+    <string name="rufox_debug_log_title">Журнал отладки</string>
+    <string name="rufox_debug_log_summary_off">Выключен. Записывает, что происходит в браузере, чтобы найти ошибку</string>
+    <string name="rufox_debug_log_summary_on">Включён: идёт запись</string>
+    <string name="rufox_debug_log_enable">Записывать журнал</string>
+    <string name="rufox_debug_log_logcat">Добавлять системный журнал Android при отправке</string>
+    <string name="rufox_debug_log_note">Размер: %1$s. Пишутся события приложения, действия хранилищ, переходы между экранами и падения. Адреса обрезаются до сайта, журнал остаётся на устройстве, пока вы его не отправите. Чтобы движок писал подробнее, включите в настройках «Включить журналы Gecko» — пункт сразу под журналом отладки.</string>
+    <string name="rufox_debug_log_share">Отправить</string>
+    <string name="rufox_debug_log_share_failed">Не удалось подготовить журнал</string>
+    <string name="rufox_debug_log_mark">Отметка</string>
+    <string name="rufox_debug_log_clear">Очистить</string>
+    <string name="rufox_debug_log_filter">Фильтр</string>
+    <string name="rufox_debug_log_empty">Пусто. Включите запись и повторите шаги, после которых появляется ошибка.</string>
     <!-- Secret settings -->
     <string name="preferences_debug_settings">Секретные настройки</string>
     <string name="rufox_secret_settings_category_toolbar_title">Панель</string>

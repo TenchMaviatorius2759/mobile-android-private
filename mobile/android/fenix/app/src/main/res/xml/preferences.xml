@@ -254,6 +254,12 @@
             app:iconSpaceReserved="false"
             android:defaultValue="false" />
 
+        <androidx.preference.Preference
+            android:key="@string/pref_key_rufox_debug_log"
+            app:iconSpaceReserved="false"
+            android:summary="@string/rufox_debug_log_summary_off"
+            android:title="@string/rufox_debug_log_title" />
+
         <androidx.preference.SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="@string/pref_key_enable_gecko_logs"

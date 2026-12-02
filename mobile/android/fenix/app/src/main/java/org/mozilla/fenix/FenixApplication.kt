@@ -116,6 +116,7 @@ import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.components.initializeGlean
 import org.mozilla.fenix.components.metrics.MozillaProductDetector
 import org.mozilla.fenix.components.startMetricsIfEnabled
+import org.mozilla.fenix.debuglog.RufoxDebugLog
 import org.mozilla.fenix.experiments.maybeFetchExperiments
 import org.mozilla.fenix.ext.application
 import org.mozilla.fenix.ext.components
@@ -227,6 +228,8 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
         // Capture A-C logs to Android logcat. Note that gecko maybe directly post to logcat
         // regardless of what we do here.
         Log.addSink(FenixLogSink(logsDebug = Config.channel.isDebug, AndroidLogSink()))
+        // Rufox debug log: off unless turned on in Settings, writes only while on.
+        RufoxDebugLog.init(this, getSharedPreferences(Settings.FENIX_PREFERENCES, MODE_PRIVATE))
 
         // Register a deferred initializer for crash reporting that will be called lazily when
         // CrashReporter.requireInstance is first accessed. This allows all processes to register

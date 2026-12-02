@@ -177,6 +177,19 @@
     <string name="rufox_translate_again">Translate</string>
     <string name="rufox_translate_failed">Couldn’t translate</string>
     <string name="rufox_translate_close">Close</string>
+    <string name="pref_key_rufox_debug_log" translatable="false">pref_key_rufox_debug_log_screen</string>
+    <string name="rufox_debug_log_title">Debug log</string>
+    <string name="rufox_debug_log_summary_off">Off. Records what happens in the browser to track down bugs</string>
+    <string name="rufox_debug_log_summary_on">On: recording</string>
+    <string name="rufox_debug_log_enable">Record debug log</string>
+    <string name="rufox_debug_log_logcat">Add the Android system log when sharing</string>
+    <string name="rufox_debug_log_note">Size: %1$s. Records app events, store actions, screen changes and crashes. Addresses are cut to the site, the log stays on this device until you share it. For more detail from the engine turn on “Enable Gecko logs”, right below the debug log in Settings.</string>
+    <string name="rufox_debug_log_share">Share</string>
+    <string name="rufox_debug_log_share_failed">Couldn’t prepare the log</string>
+    <string name="rufox_debug_log_mark">Mark</string>
+    <string name="rufox_debug_log_clear">Clear</string>
+    <string name="rufox_debug_log_filter">Filter</string>
+    <string name="rufox_debug_log_empty">Empty. Turn the log on and repeat the steps that lead to the bug.</string>
     <!-- Secret settings -->
     <string name="rufox_secret_settings_category_toolbar_title">Toolbar</string>
     <string name="rufox_secret_settings_category_search_title">Search</string>

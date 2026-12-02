@@ -139,6 +139,7 @@ import org.mozilla.fenix.crashes.CrashReporterBinding
 import org.mozilla.fenix.crashes.UnsubmittedCrashDialog
 import org.mozilla.fenix.customtabs.ExternalAppBrowserActivity
 import org.mozilla.fenix.databinding.ActivityHomeBinding
+import org.mozilla.fenix.debuglog.RufoxDebugLog
 import org.mozilla.fenix.debugsettings.data.DefaultDebugSettingsRepository
 import org.mozilla.fenix.debugsettings.gleandebugtools.DefaultGleanDebugToolsStorage
 import org.mozilla.fenix.debugsettings.ui.FenixOverlay
@@ -715,6 +716,9 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
                 }
 
         components.core.requestInterceptor.setNavigationController(navHost.navController)
+        navHost.navController.addOnDestinationChangedListener { _, destination, _ ->
+            RufoxDebugLog.event("Nav", runCatching { resources.getResourceEntryName(destination.id) }.getOrDefault("?"))
+        }
 
         supportFragmentManager.registerFragmentLifecycleCallbacks(
             StatusBarColorManager(
@@ -1702,6 +1706,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
             settings = components.settings,
             isColdStartWithoutPrivateTabs = isColdStart && components.core.store.state.privateTabs.isEmpty(),
             onModeChange = { newMode ->
+                RufoxDebugLog.event("Mode", "Browsing mode -> $newMode")
                 updateSecureWindowFlags(newMode)
 
                 if (::themeManager.isInitialized) {

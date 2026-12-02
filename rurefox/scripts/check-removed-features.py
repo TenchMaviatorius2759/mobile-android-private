@@ -200,6 +200,16 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/settings/rufox/RufoxContainersFragment.kt", r'url\.startsWith\("https://", ignoreCase = true\)', True,
      "новая вкладка контейнера открывает как адрес только http(s), остальное ищется"),
 
+    # Журнал отладки
+    (f"{SRC}/debuglog/RufoxDebugLog.kt", r'prefs\.getBoolean\(PREFS_KEY_ENABLED, false\)', True,
+     "журнал отладки по умолчанию выключен"),
+    (f"{SRC}/debuglog/RufoxDebugLog.kt", r"fun redact\(", True,
+     "адреса в журнале отладки обрезаются до сайта"),
+    (f"{SRC}/FenixApplication.kt", r"RufoxDebugLog\.init\(", True,
+     "журнал отладки подключён при старте"),
+    (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxDebugLogFragment\(\)", True,
+     "в «Дополнительно» есть «Журнал отладки»"),
+
     # Перевод на странице
     (f"{SRC}/translations/RufoxTranslationProviders.kt", r"translate\.googleapis\.com/translate_a/t", True,
      "Google переводит текст на самой странице"),
@@ -335,7 +345,8 @@ KNOWN_SETTINGS = {
 # Пункты, которые Rufox добавляет сам.
 RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs", "pref_key_rufox_dark_mode", "pref_key_rufox_ministry_certs",
                          "pref_key_rufox_containers",
-                         "pref_key_rufox_cookies"}
+                         "pref_key_rufox_cookies",
+                         "pref_key_rufox_debug_log"}
 
 
 def main() -> int:

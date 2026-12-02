@@ -15,6 +15,7 @@ import mozilla.components.compose.browser.toolbar.store.BrowserToolbarStore
 import mozilla.components.lib.state.helpers.StoreProvider.Companion.fragmentStore
 import org.mozilla.fenix.browser.browsingmode.BrowsingModeManager
 import org.mozilla.fenix.components.AppStore
+import org.mozilla.fenix.components.LogMiddleware
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.isTallWindow
 import org.mozilla.fenix.ext.isWideWindow
@@ -52,6 +53,7 @@ object HomeToolbarStoreBuilder {
                 initialState = it,
                 middleware =
                     listOf(
+                        LogMiddleware(tag = "HomeToolbarStore", shouldIncludeDetailedData = { false }),
                         BrowserToolbarSearchStatusSyncMiddleware(
                             appStore = appStore,
                             browsingModeManager = browsingModeManager,
