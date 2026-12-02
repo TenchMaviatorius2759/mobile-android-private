@@ -152,8 +152,8 @@ private fun RufoxDebugLogScreen(sharing: Boolean, onShare: () -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        SwitchRow(R.string.rufox_debug_log_enable, RufoxDebugLog.enabled, RufoxDebugLog::setEnabled)
-        SwitchRow(R.string.rufox_debug_log_logcat, RufoxDebugLog.includeLogcat, RufoxDebugLog::setIncludeLogcat)
+        SwitchRow(R.string.rufox_debug_log_enable, RufoxDebugLog.enabled, RufoxDebugLog::updateEnabled)
+        SwitchRow(R.string.rufox_debug_log_logcat, RufoxDebugLog.includeLogcat, RufoxDebugLog::updateIncludeLogcat)
         Text(
             text = stringResource(R.string.rufox_debug_log_note, Formatter.formatShortFileSize(context, size)),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

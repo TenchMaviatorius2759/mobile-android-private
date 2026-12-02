@@ -96,7 +96,7 @@ object RufoxDebugLog {
         if (enabled) event("Log", "Process ${Process.myPid()} started")
     }
 
-    fun setEnabled(value: Boolean) {
+    fun updateEnabled(value: Boolean) {
         if (value) {
             enabled = true
             event("Log", "Debug log turned on, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
@@ -107,7 +107,7 @@ object RufoxDebugLog {
         prefs.edit { putBoolean(PREFS_KEY_ENABLED, value) }
     }
 
-    fun setIncludeLogcat(value: Boolean) {
+    fun updateIncludeLogcat(value: Boolean) {
         includeLogcat = value
         prefs.edit { putBoolean(PREFS_KEY_LOGCAT, value) }
     }
