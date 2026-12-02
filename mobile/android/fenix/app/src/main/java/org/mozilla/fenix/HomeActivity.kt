@@ -211,6 +211,7 @@ import org.mozilla.fenix.theme.ThemeManager
 import org.mozilla.fenix.translations.TranslationsAIControllableFeatureRegistrar
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
 import org.mozilla.fenix.utils.AccessibilityUtils.announcePrivateModeForAccessibility
+import org.mozilla.fenix.utils.RufoxWindowFocus
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.utils.changeAppLauncherIcon
 
@@ -233,6 +234,8 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
     private var privateNotificationObserver: PrivateNotificationFeature<PrivateNotificationService>? = null
 
     private var isToolbarInflated = false
+
+    private var checkFocusAfterResume = false
 
     private val webExtensionPopupObserver by lazy {
         WebExtensionPopupObserver(components.core.store, ::openPopup)
@@ -486,6 +489,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
     final override fun onCreate(savedInstanceState: Bundle?) {
         // DO NOT MOVE ANYTHING ABOVE THIS getProfilerTime CALL.
         val startTimeProfiler = components.core.engine.profiler?.getProfilerTime()
+        checkFocusAfterResume = savedInstanceState != null
 
         components.strictMode.attachListenerToDisablePenaltyDeath(supportFragmentManager)
         MarkersFragmentLifecycleCallbacks.register(supportFragmentManager, components.core.engine)
@@ -900,6 +904,14 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         }
 
         onBackPressedCallback.isEnabled = true
+
+        if (checkFocusAfterResume) {
+            checkFocusAfterResume = false
+            window.decorView.postDelayed(
+                { RufoxWindowFocus.nudgeIfUnfocused(this, "после пересоздания") },
+                FOCUS_CHECK_DELAY_MS,
+            )
+        }
 
         // This was done in order to refresh search engines when app is running in background
         // and the user changes the system language
@@ -1358,8 +1370,16 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         return false
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        RufoxDebugLog.event("Focus", if (hasFocus) "Окно получило фокус" else "Окно потеряло фокус")
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
         ProfilerMarkers.addForDispatchTouchEvent(components.core.engine.profiler, ev)
+        if (ev?.actionMasked == MotionEvent.ACTION_DOWN) {
+            RufoxWindowFocus.nudgeIfUnfocused(this, "нажатие")
+        }
         return super.dispatchTouchEvent(ev)
     }
 
@@ -1895,6 +1915,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         const val LENS_RESULT_URL = "lens_result_url"
         const val OPEN_TO_SEARCH = "open_to_search"
         const val PRIVATE_BROWSING_MODE = "private_browsing_mode"
+        private const val FOCUS_CHECK_DELAY_MS = 500L
         const val START_IN_RECENTS_SCREEN = "start_in_recents_screen"
         const val OPEN_PASSWORD_MANAGER = "open_password_manager"
         const val UNINSTALL_SURVEY = "uninstall_survey"

@@ -159,6 +159,7 @@ import org.mozilla.fenix.summarization.onboarding.SummarizationFeatureDiscoveryC
 import org.mozilla.fenix.tabstray.ext.isActiveDownload
 import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
+import org.mozilla.fenix.utils.RufoxWindowFocus
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.utils.Stories.hasUrlOfAHomeScreenStory
 import org.mozilla.fenix.utils.Stories.hasUrlOfAStoriesScreenStory
@@ -956,6 +957,9 @@ class BrowserToolbarMiddleware(
     private fun openNewTabAfterMenuCloses(browsingMode: BrowsingMode) {
         scope.launch(Dispatchers.Main) {
             delay(MENU_CLOSE_DELAY_MS)
+            if (browsingMode != browsingModeManager.mode) {
+                RufoxWindowFocus.awaitFocus(uiContext, MENU_FOCUS_TIMEOUT_MS)
+            }
             runCatching { openNewTab(browsingMode) }
         }
     }
@@ -1622,3 +1626,4 @@ class BrowserToolbarMiddleware(
 }
 
 private const val MENU_CLOSE_DELAY_MS = 150L
+private const val MENU_FOCUS_TIMEOUT_MS = 800L

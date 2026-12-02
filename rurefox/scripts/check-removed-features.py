@@ -254,8 +254,16 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
 
     (f"{SRC}/home/HomeFragment.kt", r"savedInstanceState != null && requireComponents\.appStore\.state\.searchState\.isSearchActive", True,
      "после пересоздания экрана зависший поиск сбрасывается, панель откликается"),
-    (f"{SRC}/home/toolbar/BrowserToolbarMiddleware.kt", r"delay\(MENU_CLOSE_DELAY_MS\)\s*browsingModeManager\.mode = browsingMode\s*\}\s*return", True,
-     "«Новая инкогнито» из меню счётчика на главной только переключает режим"),
+    (f"{SRC}/home/toolbar/BrowserToolbarMiddleware.kt", r"delay\(MENU_CLOSE_DELAY_MS\)\s*RufoxWindowFocus\.awaitFocus\(uiContext, MENU_FOCUS_TIMEOUT_MS\)\s*browsingModeManager\.mode = browsingMode\s*\}\s*return", True,
+     "«Новая инкогнито» из меню счётчика на главной переключает режим, когда меню отдало фокус"),
+    (f"{SRC}/components/toolbar/BrowserToolbarMiddleware.kt", r"RufoxWindowFocus\.awaitFocus\(uiContext, MENU_FOCUS_TIMEOUT_MS\)", True,
+     "«Новая инкогнито» на странице сайта ждёт, пока меню отдаст фокус"),
+    (f"{SRC}/HomeActivity.kt", r"RufoxWindowFocus\.nudgeIfUnfocused\(this, \"нажатие\"\)", True,
+     "окно без фокуса после пересоздания возвращает фокус при нажатии"),
+    (f"{SRC}/HomeActivity.kt", r"RufoxWindowFocus\.nudgeIfUnfocused\(this, \"после пересоздания\"\)", True,
+     "после пересоздания окно проверяет, что получило фокус"),
+    (f"{SRC}/FenixApplication.kt", r"if \(isMainProcess\(\)\) \{\s*RufoxDebugLog\.init\(", True,
+     "журнал отладки пишется только из основного процесса"),
 
     # Домашняя страница
     (f"{SRC}/home/HomeFragment.kt", r"RufoxHome\(\s*interactor = sessionControlInteractor", True,

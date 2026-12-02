@@ -103,6 +103,7 @@ import org.mozilla.fenix.search.ext.searchEngineShortcuts
 import org.mozilla.fenix.settings.ShortcutType
 import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
+import org.mozilla.fenix.utils.RufoxWindowFocus
 import org.mozilla.fenix.utils.Settings
 
 // Speculative delay for putting the toolbar in edit mode after an initial voice search request.
@@ -348,6 +349,7 @@ class BrowserToolbarMiddleware(
             // menu has closed and without starting a search.
             scope.launch(Dispatchers.Main) {
                 delay(MENU_CLOSE_DELAY_MS)
+                RufoxWindowFocus.awaitFocus(uiContext, MENU_FOCUS_TIMEOUT_MS)
                 browsingModeManager.mode = browsingMode
             }
             return
@@ -869,3 +871,4 @@ class BrowserToolbarMiddleware(
 }
 
 private const val MENU_CLOSE_DELAY_MS = 150L
+private const val MENU_FOCUS_TIMEOUT_MS = 800L

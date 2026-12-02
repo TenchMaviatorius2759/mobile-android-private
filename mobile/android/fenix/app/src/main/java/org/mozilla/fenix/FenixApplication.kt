@@ -229,7 +229,9 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
         // regardless of what we do here.
         Log.addSink(FenixLogSink(logsDebug = Config.channel.isDebug, AndroidLogSink()))
         // Rufox debug log: off unless turned on in Settings, writes only while on.
-        RufoxDebugLog.init(this, getSharedPreferences(Settings.FENIX_PREFERENCES, MODE_PRIVATE))
+        if (isMainProcess()) {
+            RufoxDebugLog.init(this, getSharedPreferences(Settings.FENIX_PREFERENCES, MODE_PRIVATE))
+        }
 
         // Register a deferred initializer for crash reporting that will be called lazily when
         // CrashReporter.requireInstance is first accessed. This allows all processes to register
