@@ -197,6 +197,7 @@ import org.mozilla.fenix.privacyreport.PrivacyReportNotificationScheduler
 import org.mozilla.fenix.session.PrivateNotificationService
 import org.mozilla.fenix.settings.SupportUtils
 import org.mozilla.fenix.settings.rufox.RufoxCookieManager
+import org.mozilla.fenix.settings.rufox.RufoxPreferenceStyle
 import org.mozilla.fenix.shortcut.NewTabShortcutIntentProcessor.Companion.ACTION_OPEN_PRIVATE_TAB
 import org.mozilla.fenix.splashscreen.ApplyExperimentsOperation
 import org.mozilla.fenix.splashscreen.DefaultExperimentsOperationStorage
@@ -490,6 +491,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         // DO NOT MOVE ANYTHING ABOVE THIS getProfilerTime CALL.
         val startTimeProfiler = components.core.engine.profiler?.getProfilerTime()
         checkFocusAfterResume = savedInstanceState != null
+        migrateRufoxTabStrip()
 
         components.strictMode.attachListenerToDisablePenaltyDeath(supportFragmentManager)
         MarkersFragmentLifecycleCallbacks.register(supportFragmentManager, components.core.engine)
@@ -609,6 +611,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         }
 
         setContentView(binding.root)
+        supportFragmentManager.registerFragmentLifecycleCallbacks(RufoxPreferenceStyle, true)
         ProfilerMarkers.addListenerForOnGlobalLayout(components.core.engine, this, binding.root)
 
         privateNotificationObserver =
@@ -1712,6 +1715,18 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         return super.getSystemService(name)
     }
 
+    /**
+     * Tabs in a group now show up as icons in the group strip, the way Chrome does it. The strip
+     * with every tab's title hides it, so it is turned off once; it can be turned back on in settings.
+     */
+    private fun migrateRufoxTabStrip() {
+        val settings = components.settings
+        if (settings.preferences.getBoolean(RUFOX_TAB_STRIP_MIGRATED, false)) return
+        settings.isTabStripEnabled = false
+        settings.tabGroupsStripEnabled = true
+        settings.preferences.edit().putBoolean(RUFOX_TAB_STRIP_MIGRATED, true).apply()
+    }
+
     /** User-Agent spoofing (batch 3) is gone; drop what it may have written to Gecko. */
     @OptIn(ExperimentalAndroidComponentsApi::class)
     private fun clearRufoxUserAgentPrefs() {
@@ -1916,6 +1931,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         const val OPEN_TO_SEARCH = "open_to_search"
         const val PRIVATE_BROWSING_MODE = "private_browsing_mode"
         private const val FOCUS_CHECK_DELAY_MS = 500L
+        private const val RUFOX_TAB_STRIP_MIGRATED = "rufox_tab_groups_strip_migrated"
         const val START_IN_RECENTS_SCREEN = "start_in_recents_screen"
         const val OPEN_PASSWORD_MANAGER = "open_password_manager"
         const val UNINSTALL_SURVEY = "uninstall_survey"

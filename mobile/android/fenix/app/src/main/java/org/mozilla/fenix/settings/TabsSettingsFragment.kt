@@ -85,6 +85,11 @@ class TabsSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragm
                 it.onPreferenceChangeListener = SharedPreferenceUpdater()
             }
 
+        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_tab_groups_strip).also {
+            it.isChecked = requireComponents.settings.tabGroupsStripEnabled
+            it.onPreferenceChangeListener = SharedPreferenceUpdater()
+        }
+
         listRadioButton.onClickListener(::sendTabViewTelemetry)
         gridRadioButton.onClickListener(::sendTabViewTelemetry)
 

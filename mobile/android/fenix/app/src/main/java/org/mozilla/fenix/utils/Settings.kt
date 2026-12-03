@@ -2865,11 +2865,9 @@ class Settings(
         )
 
     /** Nimbus controlled feature flag that Indicates if the Shake to Summarize feature should be enabled */
-    var shakeToSummarizeFeatureFlagEnabled by
-        booleanPreference(
-            key = appContext.getPreferenceKey(R.string.pref_key_enable_shake_to_summarize),
-            default = false,
-        )
+    // Rufox: AI features are off for good: page summaries go to Mozilla's LLM service.
+    val shakeToSummarizeFeatureFlagEnabled: Boolean
+        get() = false
 
     /**
      * Secret-settings override for the tab reload cover base feature. Defaults to the Nimbus `tab-reload-cover.enabled`
@@ -2894,11 +2892,9 @@ class Settings(
         )
 
     /** Nimbus controlled feature flag that indicates if the Listen to Page feature should be enabled */
-    var listenToPageFeatureFlagEnabled by
-        booleanPreference(
-            key = appContext.getPreferenceKey(R.string.pref_key_enable_listen_to_page),
-            default = false,
-        )
+    // Rufox: listening to pages is one of the AI features, off for good.
+    val listenToPageFeatureFlagEnabled: Boolean
+        get() = false
 
     /** Nimbus controlled feature flag that indicates if the weekly privacy notification feature should be enabled. */
     var weeklyPrivacyNotificationFeatureFlagEnabled by
@@ -2917,11 +2913,9 @@ class Settings(
             default = false,
         )
 
-    var aiControlsFeatureFlagEnabled by
-        booleanPreference(
-            key = appContext.getPreferenceKey(R.string.pref_key_enable_ai_controls),
-            default = true,
-        )
+    // Rufox: there are no AI features to control, so the "AI controls" screen never shows.
+    val aiControlsFeatureFlagEnabled: Boolean
+        get() = false
 
     /** Feature flag that indicates if the Import Bookmarks feature is enabled. */
     var importBookmarksFeatureFlagEnabled by
@@ -3356,7 +3350,7 @@ class Settings(
     var tabGroupsStripEnabled by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_tab_groups_strip),
-            default = { DefaultTabManagementFeatureHelper.tabGroupsStripEnabled },
+            default = { true },
         )
 
     /** Whether the Tab Groups strip should be shown: its feature is enabled and the tab strip is not shown. */
@@ -3441,7 +3435,8 @@ class Settings(
     var isMenuCustomizationScreenEnabled by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_enable_menu_customization_screen),
-            default = { false },
+            // Rufox: on, so a long press in the menu opens its editor.
+            default = { true },
         )
 
     /** Whether Longfox is enabled. */

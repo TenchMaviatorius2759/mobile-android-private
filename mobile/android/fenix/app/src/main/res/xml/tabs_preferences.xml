@@ -61,6 +61,11 @@
             android:key="@string/pref_key_tab_groups"
             android:summary="@string/preferences_tab_groups_description"
             android:title="@string/preferences_tab_groups_title" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_tab_groups_strip"
+            android:summary="@string/rufox_tab_groups_strip_summary"
+            android:title="@string/rufox_tab_groups_strip_title" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
