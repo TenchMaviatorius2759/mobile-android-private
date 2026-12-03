@@ -114,6 +114,7 @@ import org.mozilla.fenix.components.Components
 import org.mozilla.fenix.components.Core
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.components.initializeGlean
+import org.mozilla.fenix.components.menu.configuration.RufoxMenuTiles
 import org.mozilla.fenix.components.metrics.MozillaProductDetector
 import org.mozilla.fenix.components.startMetricsIfEnabled
 import org.mozilla.fenix.debuglog.RufoxDebugLog
@@ -231,6 +232,7 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
         // Rufox debug log: off unless turned on in Settings, writes only while on.
         if (isMainProcess()) {
             RufoxDebugLog.init(this, getSharedPreferences(Settings.FENIX_PREFERENCES, MODE_PRIVATE))
+            RufoxMenuTiles.init(getSharedPreferences(Settings.FENIX_PREFERENCES, MODE_PRIVATE))
         }
 
         // Register a deferred initializer for crash reporting that will be called lazily when

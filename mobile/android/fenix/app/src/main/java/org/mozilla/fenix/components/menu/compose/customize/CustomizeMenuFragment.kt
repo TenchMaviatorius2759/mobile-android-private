@@ -8,9 +8,19 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
 import androidx.lifecycle.coroutineScope
+import androidx.navigation.NavOptions
+import androidx.navigation.fragment.findNavController
 import mozilla.components.compose.menu.store.CustomizableMenuState
 import mozilla.components.compose.menu.store.CustomizableMenuStore
 import mozilla.components.compose.menu.ui.customize.CustomizeMenuContent
@@ -23,6 +33,7 @@ import org.mozilla.fenix.components.menu.MenuItemProvidersFactory
 import org.mozilla.fenix.components.menu.MenuItemsRegistry
 import org.mozilla.fenix.components.menu.MenuTarget
 import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration
+import org.mozilla.fenix.components.menu.configuration.RufoxMenuTiles
 import org.mozilla.fenix.components.menu.middleware.CustomizeMenuMiddleware
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.isToolbarAtBottom
@@ -64,8 +75,38 @@ class CustomizeMenuFragment : Fragment(), SystemInsetsPaddedFragment {
         savedInstanceState: Bundle?,
     ): View = content {
         FirefoxTheme {
-            CustomizeMenuContent(store = menuStore)
+            val tileIds by RufoxMenuTiles.ids.collectAsState()
+            val previews = remember { buildTilePreviews() }
+            Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
+                RufoxMenuTilesEditor(
+                    tileIds = tileIds,
+                    previews = previews,
+                    onTilesChange = ::onTilesChange,
+                )
+                CustomizeMenuContent(store = menuStore, modifier = Modifier.weight(1f))
+            }
         }
+    }
+
+    /** The title and icon of every tile that can be picked, taken from the provider of its menu item. */
+    private fun buildTilePreviews(): List<RufoxTilePreview> {
+        val factory = buildMenuItemProvidersFactory()
+        return RufoxMenuTiles.candidates.map { (id, item) ->
+            RufoxTilePreview(
+                id = id,
+                item = runCatching { factory.buildProviderFor(item).itemsFlow.value.firstOrNull() }.getOrNull(),
+            )
+        }
+    }
+
+    /** Stores the new tiles and reopens this screen, so the sections below are rebuilt with them. */
+    private fun onTilesChange(ids: List<String>) {
+        RufoxMenuTiles.save(ids)
+        findNavController().navigate(
+            R.id.customizeMenuFragment,
+            null,
+            NavOptions.Builder().setPopUpTo(R.id.customizeMenuFragment, true).build(),
+        )
     }
 
     override fun onResume() {

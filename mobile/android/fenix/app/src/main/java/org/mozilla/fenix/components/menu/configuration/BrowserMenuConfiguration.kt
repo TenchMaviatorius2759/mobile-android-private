@@ -9,19 +9,15 @@ import org.mozilla.fenix.components.menu.CustomizedMenuInfo
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.AddToHomeScreen
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Back
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Bookmark
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Bookmarks
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.CustomizeReaderView
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.DesktopSite
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Downloads
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Extensions
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.FindInPage
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Forward
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.History
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.IPProtection
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.More
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.MoveToNormalTabs
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.OpenInApp
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Passwords
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Print
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Quit
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Refresh
@@ -108,6 +104,7 @@ object BrowserMenuConfiguration {
 
     /** All the sections of the browser menu, including the ones hidden by default, in their default order. */
     private fun allSections(shouldShowNavigationItemsAtTheTop: Boolean): List<MenuSectionConfiguration> {
+        val tiles = RufoxMenuTiles.items
         val navSection =
             MenuSectionConfiguration(
                 id = NAVIGATION_ID,
@@ -150,14 +147,15 @@ object BrowserMenuConfiguration {
                                     SaveAsPdf,
                                     Print,
                                     ViewSource,
-                                )
+                                ) - tiles.toSet()
                             ),
-                        ),
+                        ) - tiles.toSet(),
                 ),
                 MenuSectionConfiguration(
                     id = GROUP_4_ID,
                     presentationMode = Grid,
-                    items = listOf(History, Bookmarks, Downloads, Passwords),
+                    // Rufox: the tiles are chosen by the user, see RufoxMenuTiles.
+                    items = tiles,
                 ),
                 MenuSectionConfiguration(
                     id = GROUP_5_ID,
