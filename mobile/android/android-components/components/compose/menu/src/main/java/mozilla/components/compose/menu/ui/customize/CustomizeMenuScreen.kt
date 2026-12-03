@@ -22,11 +22,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.button.OutlinedButton
 import mozilla.components.compose.base.button.TextButton
@@ -36,6 +38,7 @@ import mozilla.components.compose.menu.R
 import mozilla.components.compose.menu.data.MenuItemTitle
 import mozilla.components.compose.menu.data.MenuItemsGroup
 import mozilla.components.compose.menu.data.StandardMenuItem
+import mozilla.components.compose.menu.store.CustomizableMenuAction.MenuStructureChanged
 import mozilla.components.compose.menu.store.CustomizableMenuState
 import mozilla.components.compose.menu.store.CustomizableMenuStore
 import mozilla.components.compose.menu.store.MenuEvent
@@ -74,23 +77,100 @@ fun CustomizeMenuContent(
                 remember(menuState.menuGroups, menuState.hiddenGroupIds) {
                     menuState.menuGroups.partition { it.id in menuState.hiddenGroupIds }
                 }
+            val dragState = remember { SectionDragState() }
+            val keys = shownGroups.map { it.id } + HIDDEN_HEADER_KEY + hiddenGroups.map { it.id }
+            val gap = AcornTheme.layout.space.static150
 
-            CustomizeMenu(
-                menuGroups = shownGroups,
+            val onDrop: () -> Unit = {
+                val moved = dragState.dragged
+                val order = dragState.reordered(keys)
+                val header = order.indexOf(HIDDEN_HEADER_KEY)
+                val newShown = order.subList(0, header)
+                val newHidden = order.subList(header + 1, order.size)
+                val hidesMandatory = moved != null && moved in menuState.mandatoryGroupIds && moved in newHidden
+                if (order != keys && !hidesMandatory) {
+                    val byId = menuState.menuGroups.associateBy { it.id }
+                    store.dispatch(
+                        MenuStructureChanged(
+                            items = (newShown + newHidden).mapNotNull { byId[it] },
+                            hiddenGroupIds = newHidden.toSet(),
+                        ),
+                    )
+                }
+            }
+
+            ReorderableSections(
+                groups = shownGroups,
+                keys = keys,
+                dragState = dragState,
+                gap = gap,
                 mandatoryGroupIds = menuState.mandatoryGroupIds,
+                isHidden = false,
+                onDrop = onDrop,
             )
 
-            CustomizeMenuHiddenSections(hasHiddenItems = hiddenGroups.isNotEmpty())
+            CustomizeMenuHiddenSections(
+                hasHiddenItems = hiddenGroups.isNotEmpty(),
+                modifier = Modifier.reorderable(HIDDEN_HEADER_KEY, keys, dragState, gap),
+            )
 
             if (hiddenGroups.isNotEmpty()) {
-                CustomizeMenu(
-                    menuGroups = hiddenGroups,
+                ReorderableSections(
+                    groups = hiddenGroups,
+                    keys = keys,
+                    dragState = dragState,
+                    gap = gap,
+                    mandatoryGroupIds = emptySet(),
                     isHidden = true,
+                    onDrop = onDrop,
                 )
             }
 
             if (menuState.isCustomized) {
                 CustomizeMenuResetButton(onClick = onResetToDefault)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReorderableSections(
+    groups: List<MenuItemsGroup>,
+    keys: List<String>,
+    dragState: SectionDragState,
+    gap: Dp,
+    mandatoryGroupIds: Set<String>,
+    isHidden: Boolean,
+    onDrop: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(
+                    top = AcornTheme.layout.space.static100,
+                    start = AcornTheme.layout.space.static200,
+                    end = AcornTheme.layout.space.static25,
+                    bottom = AcornTheme.layout.space.static300,
+                ),
+        verticalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        groups.forEach { group ->
+            key(group.id) {
+                CustomizeMenuGroupContent(
+                    group = group,
+                    state =
+                        when {
+                            isHidden -> CustomizeMenuGroupState.HIDDEN
+                            group.id in mandatoryGroupIds -> CustomizeMenuGroupState.MANDATORY
+                            else -> CustomizeMenuGroupState.SHOWN
+                        },
+                    modifier =
+                        Modifier
+                            .reorderable(group.id, keys, dragState, gap)
+                            .dragSection(group.id, dragState, afterLongPress = true, onDrop = onDrop),
+                    handleModifier = Modifier.dragSection(group.id, dragState, afterLongPress = false, onDrop = onDrop),
+                )
             }
         }
     }

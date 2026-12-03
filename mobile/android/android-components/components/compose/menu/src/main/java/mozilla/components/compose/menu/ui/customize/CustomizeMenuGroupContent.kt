@@ -33,6 +33,7 @@ internal fun CustomizeMenuGroupContent(
     group: MenuItemsGroup,
     modifier: Modifier = Modifier,
     state: CustomizeMenuGroupState = CustomizeMenuGroupState.SHOWN,
+    handleModifier: Modifier = Modifier,
 ) {
     val isHidden = state == CustomizeMenuGroupState.HIDDEN
     val contentAlpha = if (isHidden) DISABLED_ALPHA else 1f
@@ -61,7 +62,7 @@ internal fun CustomizeMenuGroupContent(
                     )
             }
 
-            CustomizeMenuDragIndicator()
+            CustomizeMenuDragIndicator(modifier = handleModifier)
         }
     }
 }

@@ -27,6 +27,8 @@ object HomeMenuConfiguration {
     @VisibleForTesting internal val GROUP_5_ID = "home_group_5"
     @VisibleForTesting internal val GROUP_6_ID = "home_group_6"
 
+    private val PAGELESS_TILES = setOf(History, Bookmarks, Downloads, Passwords)
+
     /** The menu shown on the home screen. */
     fun sections(): List<MenuSectionConfiguration> =
         listOf(
@@ -48,7 +50,8 @@ object HomeMenuConfiguration {
             MenuSectionConfiguration(
                 id = GROUP_4_ID,
                 presentationMode = Grid,
-                items = listOf(History, Bookmarks, Downloads, Passwords),
+                // Rufox: the tiles chosen in the menu editor that make sense without an open page.
+                items = RufoxMenuTiles.items.filter { it in PAGELESS_TILES }.ifEmpty { listOf(History, Bookmarks) },
             ),
             MenuSectionConfiguration(
                 id = GROUP_5_ID,

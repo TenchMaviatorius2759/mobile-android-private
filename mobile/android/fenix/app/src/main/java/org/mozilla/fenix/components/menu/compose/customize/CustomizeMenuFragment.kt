@@ -21,6 +21,7 @@ import androidx.fragment.compose.content
 import androidx.lifecycle.coroutineScope
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
+import mozilla.components.compose.menu.store.CustomizableMenuAction.MenuStructureChanged
 import mozilla.components.compose.menu.store.CustomizableMenuState
 import mozilla.components.compose.menu.store.CustomizableMenuStore
 import mozilla.components.compose.menu.ui.customize.CustomizeMenuContent
@@ -83,7 +84,11 @@ class CustomizeMenuFragment : Fragment(), SystemInsetsPaddedFragment {
                     previews = previews,
                     onTilesChange = ::onTilesChange,
                 )
-                CustomizeMenuContent(store = menuStore, modifier = Modifier.weight(1f))
+                CustomizeMenuContent(
+                    store = menuStore,
+                    modifier = Modifier.weight(1f),
+                    onResetToDefault = ::resetSections,
+                )
             }
         }
     }
@@ -97,6 +102,22 @@ class CustomizeMenuFragment : Fragment(), SystemInsetsPaddedFragment {
                 item = runCatching { factory.buildProviderFor(item).itemsFlow.value.firstOrNull() }.getOrNull(),
             )
         }
+    }
+
+    /** Puts the sections back in the order Firefox shows them, with none hidden. */
+    private fun resetSections() {
+        val default =
+            BrowserMenuConfiguration.defaultMenuInfo(
+                isToolbarAtBottom = requireContext().isToolbarAtBottom(),
+                isExpandedToolbarEnabled = requireComponents.settings.shouldUseExpandedToolbar,
+            )
+        val groups = menuStore.state.menuGroups.associateBy { it.id }
+        menuStore.dispatch(
+            MenuStructureChanged(
+                items = (default.visibleSectionIds + default.hiddenSectionIds).mapNotNull { groups[it] },
+                hiddenGroupIds = default.hiddenSectionIds.toSet(),
+            ),
+        )
     }
 
     /** Stores the new tiles and reopens this screen, so the sections below are rebuilt with them. */
