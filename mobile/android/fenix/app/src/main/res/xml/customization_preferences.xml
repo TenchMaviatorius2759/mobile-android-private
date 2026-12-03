@@ -7,6 +7,21 @@
     android:key="@string/pref_key_customization_preference_screen" >
     <androidx.preference.PreferenceCategory
         android:layout="@layout/preference_cat_style"
+        android:title="@string/rufox_customization_sections"
+        app:iconSpaceReserved="false">
+        <androidx.preference.Preference
+            android:key="@string/pref_key_tabs"
+            android:title="@string/preferences_tabs"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="@string/pref_key_home"
+            android:summary="@string/rufox_customization_home_summary"
+            android:title="@string/preferences_home_2"
+            app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:layout="@layout/preference_cat_style"
         android:title="@string/preferences_app_icon"
         android:key="@string/pref_key_customization_category_app_icon"
         app:isPreferenceVisible="false"

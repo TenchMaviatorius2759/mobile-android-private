@@ -608,6 +608,13 @@
             app:destination="@id/settingsSearchFragment"
             app:popUpTo="@id/settingsFragment" />
         <action
+            android:id="@+id/action_settingsFragment_to_rufoxGeneralSettingsFragment"
+            app:destination="@id/rufoxGeneralSettingsFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
             android:id="@+id/action_settingsFragment_to_rufoxDebugLogFragment"
             app:destination="@id/rufoxDebugLogFragment"
             app:enterAnim="@anim/slide_in_right"
@@ -937,6 +944,25 @@
             app:popExitAnim="@anim/slide_out_right" />
     </fragment>
     <fragment
+        android:id="@+id/rufoxGeneralSettingsFragment"
+        android:name="org.mozilla.fenix.settings.rufox.RufoxGeneralSettingsFragment"
+        android:label="@string/rufox_general_title">
+        <action
+            android:id="@+id/action_rufoxGeneralSettingsFragment_to_localeSettingsFragment"
+            app:destination="@id/localeSettingsFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
+            android:id="@+id/action_rufoxGeneralSettingsFragment_to_translationsSettingsFragment"
+            app:destination="@id/translations_settings_graph"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+    </fragment>
+    <fragment
         android:id="@+id/rufoxDebugLogFragment"
         android:name="org.mozilla.fenix.debuglog.RufoxDebugLogFragment"
         android:label="@string/rufox_debug_log_title" />
@@ -1201,6 +1227,20 @@
         <action
             android:id="@+id/action_customizationFragment_to_customizeMenuFragment"
             app:destination="@id/customizeMenuFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
+            android:id="@+id/action_customizationFragment_to_tabsSettingsFragment"
+            app:destination="@id/tabsSettingsFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
+            android:id="@+id/action_customizationFragment_to_homeSettingsFragment"
+            app:destination="@id/homeSettingsFragment"
             app:enterAnim="@anim/slide_in_right"
             app:exitAnim="@anim/slide_out_left"
             app:popEnterAnim="@anim/slide_in_left"

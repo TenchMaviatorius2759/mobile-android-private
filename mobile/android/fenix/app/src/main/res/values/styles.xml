@@ -659,7 +659,7 @@
     </style>
 
     <style name="PreferenceSectionHeader" parent="AcornHeadline8">
-        <item name="android:textColor">?colorOnSurface</item>
+        <item name="android:textColor">?colorPrimary</item>
     </style>
 
     <style name="EngineTextField" parent="TextAppearance.AppCompat">

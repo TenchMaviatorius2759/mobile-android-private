@@ -104,6 +104,8 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
     override fun onResume() {
         super.onResume()
         showToolbar(getString(R.string.preferences_customize))
+        findPreference<Preference>(getString(R.string.pref_key_tabs))?.summary =
+            requireComponents.settings.getTabTimeoutString()
         args.preferenceToScrollTo?.let {
             scrollToPreferenceWithHighlight(it)
         }
@@ -442,6 +444,18 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
                 nav(
                     id = R.id.customizationFragment,
                     directions = CustomizationFragmentDirections.actionCustomizationFragmentToRufoxDarkModeFragment(),
+                )
+            }
+            resources.getString(R.string.pref_key_tabs) -> {
+                nav(
+                    id = R.id.customizationFragment,
+                    directions = CustomizationFragmentDirections.actionCustomizationFragmentToTabsSettingsFragment(),
+                )
+            }
+            resources.getString(R.string.pref_key_home) -> {
+                nav(
+                    id = R.id.customizationFragment,
+                    directions = CustomizationFragmentDirections.actionCustomizationFragmentToHomeSettingsFragment(),
                 )
             }
             resources.getString(R.string.pref_key_customize_menu) -> {

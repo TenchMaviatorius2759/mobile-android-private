@@ -1,0 +1,138 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+package org.mozilla.fenix.settings.rufox
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.View
+import android.view.ViewOutlineProvider
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
+import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceGroupAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.R as materialR
+
+/**
+ * Material 3 Expressive look for every settings screen built from preferences: the items of a section
+ * sit on one rounded card, split by thin gaps, with large corners at the ends of the card and small
+ * ones between items. Registered once on the activity's fragment manager.
+ */
+object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
+
+    override fun onFragmentViewCreated(fm: FragmentManager, f: Fragment, v: View, savedInstanceState: Bundle?) {
+        val list = (f as? PreferenceFragmentCompat)?.listView ?: return
+        if ((0 until list.itemDecorationCount).any { list.getItemDecorationAt(it) is CardDecoration }) return
+        list.addItemDecoration(CardDecoration(list.context))
+    }
+
+    @SuppressLint("RestrictedApi")
+    private class CardDecoration(context: Context) : RecyclerView.ItemDecoration() {
+        private val density = context.resources.displayMetrics.density
+        private val outer = OUTER_RADIUS_DP * density
+        private val inner = INNER_RADIUS_DP * density
+        private val side = (SIDE_MARGIN_DP * density).toInt()
+        private val gap = (GAP_DP * density).toInt()
+        private val after = (AFTER_CARD_DP * density).toInt()
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cardColor(context) }
+        private val path = Path()
+        private val rect = RectF()
+
+        override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+            val position = parent.getChildAdapterPosition(view)
+            if (position == RecyclerView.NO_POSITION || !parent.isCard(position)) {
+                view.clipToOutline = false
+                view.outlineProvider = ViewOutlineProvider.BACKGROUND
+                return
+            }
+            val first = !parent.isCard(position - 1)
+            val last = !parent.isCard(position + 1)
+            outRect.left = side
+            outRect.right = side
+            outRect.bottom = if (last) after else gap
+            view.outlineProvider = CardOutline(first, last, outer, inner)
+            view.clipToOutline = true
+        }
+
+        override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+            for (i in 0 until parent.childCount) {
+                val child = parent.getChildAt(i)
+                val position = parent.getChildAdapterPosition(child)
+                if (position == RecyclerView.NO_POSITION || !parent.isCard(position)) continue
+                val first = !parent.isCard(position - 1)
+                val last = !parent.isCard(position + 1)
+                val top = if (first) outer else inner
+                val bottom = if (last) outer else inner
+                rect.set(
+                    child.left.toFloat(),
+                    child.top + child.translationY,
+                    child.right.toFloat(),
+                    child.bottom + child.translationY,
+                )
+                path.reset()
+                path.addRoundRect(
+                    rect,
+                    floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom),
+                    Path.Direction.CW,
+                )
+                paint.alpha = (child.alpha * FULL_ALPHA).toInt()
+                c.drawPath(path, paint)
+            }
+        }
+
+        private fun RecyclerView.isCard(position: Int): Boolean {
+            val adapter = adapter as? PreferenceGroupAdapter ?: return false
+            if (position < 0 || position >= adapter.itemCount) return false
+            val preference = adapter.getItem(position) ?: return false
+            return preference !is PreferenceCategory
+        }
+
+        private fun cardColor(context: Context): Int {
+            val value = TypedValue()
+            return if (context.theme.resolveAttribute(materialR.attr.colorSurfaceContainerHigh, value, true)) {
+                value.data
+            } else {
+                FALLBACK_COLOR
+            }
+        }
+    }
+
+    /** Clips the ripple of an item to its part of the card: large corners only at the card's ends. */
+    private class CardOutline(
+        private val first: Boolean,
+        private val last: Boolean,
+        private val outer: Float,
+        private val inner: Float,
+    ) : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            val w = view.width
+            val h = view.height
+            val extra = outer.toInt()
+            when {
+                first && last -> outline.setRoundRect(0, 0, w, h, outer)
+                first -> outline.setRoundRect(0, 0, w, h + extra, outer)
+                last -> outline.setRoundRect(0, -extra, w, h, outer)
+                else -> outline.setRoundRect(0, 0, w, h, inner)
+            }
+        }
+    }
+
+    private const val OUTER_RADIUS_DP = 24f
+    private const val INNER_RADIUS_DP = 4f
+    private const val SIDE_MARGIN_DP = 16f
+    private const val GAP_DP = 2f
+    private const val AFTER_CARD_DP = 12f
+    private const val FULL_ALPHA = 255
+    private const val FALLBACK_COLOR = 0x14808080
+}

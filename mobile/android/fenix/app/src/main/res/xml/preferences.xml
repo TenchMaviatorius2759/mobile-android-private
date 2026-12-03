@@ -39,6 +39,12 @@
         android:layout="@layout/preference_category_no_icon_style">
         <androidx.preference.Preference
             app:iconSpaceReserved="false"
+            android:key="@string/pref_key_rufox_general"
+            android:summary="@string/rufox_general_summary"
+            android:title="@string/rufox_general_title" />
+
+        <androidx.preference.Preference
+            app:iconSpaceReserved="false"
             android:key="@string/pref_key_search_settings"
             android:title="@string/preferences_search" />
 

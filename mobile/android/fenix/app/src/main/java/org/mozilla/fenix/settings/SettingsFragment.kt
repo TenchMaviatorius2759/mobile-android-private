@@ -204,9 +204,10 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
             }
         }
 
-        findPreference<Preference>(getPreferenceKey(R.string.pref_key_translation))?.isVisible =
-            FxNimbus.features.translations.value().globalSettingsEnabled &&
-                components.core.store.state.translationEngine.isEngineSupported == true
+        // Rufox: tabs, homepage, language and translations live in other screens now.
+        RUFOX_MOVED_PREFERENCES.forEach { key ->
+            findPreference<Preference>(getPreferenceKey(key))?.isVisible = false
+        }
 
         findPreference<Preference>(getPreferenceKey(R.string.pref_key_page_summaries))?.isVisible =
             components.settings.shakeToSummarizeFeatureFlagEnabled
@@ -418,6 +419,10 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
 
                 resources.getString(R.string.pref_key_rufox_cookies) -> {
                     SettingsFragmentDirections.actionSettingsFragmentToRufoxCookiesFragment()
+                }
+
+                resources.getString(R.string.pref_key_rufox_general) -> {
+                    SettingsFragmentDirections.actionSettingsFragmentToRufoxGeneralSettingsFragment()
                 }
 
                 resources.getString(R.string.pref_key_rufox_debug_log) -> {
@@ -708,7 +713,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
     }
 
     private fun hideRufoxRemovedPreferences() {
-        RUFOX_REMOVED_PREFERENCES.forEach { key ->
+        (RUFOX_REMOVED_PREFERENCES + RUFOX_MOVED_PREFERENCES).forEach { key ->
             findPreference<Preference>(getPreferenceKey(key))?.isVisible = false
         }
     }
@@ -970,3 +975,14 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
         private const val AMO_COLLECTION_OVERRIDE_EXIT_DELAY = 3000L
     }
 }
+
+/**
+ * Top-level settings that moved into other screens: tabs and homepage into "Customization",
+ * language and translations into "General".
+ */
+private val RUFOX_MOVED_PREFERENCES = listOf(
+    R.string.pref_key_tabs,
+    R.string.pref_key_home,
+    R.string.pref_key_language,
+    R.string.pref_key_translation,
+)
