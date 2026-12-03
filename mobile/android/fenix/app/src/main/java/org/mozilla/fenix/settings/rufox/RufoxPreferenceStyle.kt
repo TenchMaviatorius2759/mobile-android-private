@@ -12,10 +12,15 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.preference.PreferenceCategory
@@ -24,6 +29,9 @@ import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceGroupAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as materialR
+import java.util.Collections
+import java.util.WeakHashMap
+import org.mozilla.fenix.R
 
 /**
  * Material 3 Expressive look for every settings screen built from preferences: the items of a section
@@ -61,15 +69,18 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
         private val after = (AFTER_CARD_DP * density).toInt()
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cardColor(context) }
         private val path = Path()
+        private val adjusted: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
         private val rect = RectF()
 
         override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
             val position = parent.getChildAdapterPosition(view)
+            if (position != RecyclerView.NO_POSITION && parent.isHeader(position)) alignHeader(view)
             if (position == RecyclerView.NO_POSITION || !parent.isCard(position)) {
                 view.clipToOutline = false
                 view.outlineProvider = ViewOutlineProvider.BACKGROUND
                 return
             }
+            foldMargins(view)
             val first = !parent.isCard(position - 1)
             val last = !parent.isCard(position + 1)
             outRect.left = side
@@ -109,7 +120,54 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
             val adapter = adapter as? PreferenceGroupAdapter ?: return false
             if (position < 0 || position >= adapter.itemCount) return false
             val preference = adapter.getItem(position) ?: return false
-            return preference !is PreferenceCategory
+            return preference !is PreferenceCategory && preference.layoutResource !in DECOR_LAYOUTS
+        }
+
+        private fun RecyclerView.isHeader(position: Int): Boolean {
+            val adapter = adapter as? PreferenceGroupAdapter ?: return false
+            if (position < 0 || position >= adapter.itemCount) return false
+            return adapter.getItem(position) is PreferenceCategory
+        }
+
+        /** Headings drawn by Firefox's own layouts start where the cards start, like the standard ones. */
+        private fun alignHeader(view: View) {
+            if (view !is TextView || !adjusted.add(view)) return
+            val params = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+            params.marginStart = side
+            params.marginEnd = side
+        }
+
+        /**
+         * Some Firefox layouts indent or space their items with margins, which would leave holes in the card and
+         * make the gaps uneven. The margins become padding, so the item fills its part of the card and keeps its
+         * content where it was.
+         */
+        private fun foldMargins(view: View) {
+            if (!adjusted.add(view)) return
+            val params = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+            val start = params.marginStart
+            val end = params.marginEnd
+            val top = params.topMargin
+            val bottom = params.bottomMargin
+            if (start == 0 && end == 0 && top == 0 && bottom == 0) return
+
+            val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            when (val background = view.background) {
+                null, is RippleDrawable -> Unit
+                is ColorDrawable -> view.background = null
+                else ->
+                    view.background =
+                        InsetDrawable(background, if (rtl) end else start, top, if (rtl) start else end, bottom)
+            }
+            view.setPaddingRelative(
+                view.paddingStart + start,
+                view.paddingTop + top,
+                view.paddingEnd + end,
+                view.paddingBottom + bottom,
+            )
+            params.setMargins(0, 0, 0, 0)
+            params.marginStart = 0
+            params.marginEnd = 0
         }
 
         private fun cardColor(context: Context): Int {
@@ -142,6 +200,7 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
         }
     }
 
+    private val DECOR_LAYOUTS = setOf(R.layout.preference_spacer, R.layout.preference_divider)
     private const val OUTER_RADIUS_DP = 24f
     private const val INNER_RADIUS_DP = 4f
     private const val SIDE_MARGIN_DP = 16f

@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -66,10 +67,10 @@ fun FontSizePreference(
     onValueChangeFinished: () -> Unit,
 ) {
     val alpha = if (isEnabled) 1f else HALF_ALPHA
-    // The values used to align with the top bar
-    val paddingFontSizeSection = PaddingValues(start = 72.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
+    // Rufox: the slider sits on a settings card, so it keeps the card's inset and lets the card show through.
+    val paddingFontSizeSection = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
 
-    Surface {
+    Surface(color = Color.Transparent) {
         Column(modifier = Modifier.alpha(alpha).padding(paddingFontSizeSection)) {
             Text(
                 text = stringResource(id = R.string.preference_accessibility_font_size_title),
