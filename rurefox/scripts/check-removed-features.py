@@ -58,11 +58,6 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
     (f"{SRC}/utils/Settings.kt",
      r"pref_key_pocket_sponsored_stories\),\s*\n\s*defaultValue = \{ false \}", True,
      "спонсорские истории выключены"),
-    (f"{SRC}/utils/Settings.kt",
-     r"pref_key_enable_shake_to_summarize\),\s*\n\s*default = false", True,
-     "облачный пересказ страниц выключен"),
-    (f"{SRC}/utils/Settings.kt",
-     r"pref_key_enable_listen_to_page\),\s*\n\s*default = false", True, "озвучка страниц выключена"),
 
     # Аккаунт Mozilla и синхронизация
     (f"{SRC}/settings/SettingsFragment.kt", r"hideRufoxRemovedPreferences\(\)\n    \}", True,
@@ -217,6 +212,26 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "по умолчанию переводит Google"),
     (f"{SRC}/translations/RufoxTranslationProviders.kt", r"translate\.yandex\.net/api/v1/tr\.json/translate", True,
      "Яндекс тоже переводит на самой странице"),
+
+    # Настройки, меню и вкладки (пакет 7)
+    (f"{SRC}/utils/Settings.kt", r"val aiControlsFeatureFlagEnabled: Boolean\s*get\(\) = false", True,
+     "«Управление ИИ» не показывается никогда"),
+    (f"{SRC}/utils/Settings.kt", r"val shakeToSummarizeFeatureFlagEnabled: Boolean\s*get\(\) = false", True,
+     "пересказ страниц через сервер Mozilla выключен навсегда"),
+    (f"{SRC}/utils/Settings.kt", r"val listenToPageFeatureFlagEnabled: Boolean\s*get\(\) = false", True,
+     "прослушивание страниц (функция ИИ) выключено навсегда"),
+    (f"{SRC}/settings/SettingsFragment.kt", r"actionSettingsFragmentToRufoxGeneralSettingsFragment\(\)", True,
+     "в настройках есть «Общие» с языком и переводчиком"),
+    (f"{SRC}/settings/CustomizationFragment.kt", r"actionCustomizationFragmentToTabsSettingsFragment\(\)", True,
+     "«Вкладки» и «Домашняя страница» лежат в «Персонализации»"),
+    (f"{SRC}/HomeActivity.kt", r"registerFragmentLifecycleCallbacks\(RufoxPreferenceStyle, true\)", True,
+     "экраны настроек оформлены карточками M3E"),
+    (f"{SRC}/components/menu/configuration/BrowserMenuConfiguration.kt", r"items = tiles,", True,
+     "плитки меню выбирает пользователь"),
+    (f"{SRC}/components/menu/compose/customize/CustomizeMenuFragment.kt", r"RufoxMenuTilesEditor\(", True,
+     "в «Настройке меню» есть редактор плиток"),
+    (f"{SRC}/utils/Settings.kt", r'pref_key_tab_groups_strip\),\s*default = \{ true \}', True,
+     "вкладки группы видны иконками, как в Chrome"),
     (f"{SRC}/components/toolbar/BrowserToolbarMiddleware.kt", r"ToolbarActionConfig\(ToolbarAction\.RufoxTranslate\)", True,
      "в адресной строке кнопка «Перевод» вместо режима чтения"),
     (f"{SRC}/components/toolbar/BrowserToolbarMiddleware.kt", r"ToolbarActionConfig\(ToolbarAction\.ReaderMode\)", False,
@@ -344,7 +359,7 @@ REMOVED_KEYS = {
     "pref_key_sign_in", "pref_key_account_category", "pref_key_account", "pref_key_account_auth_error",
     "pref_key_sync_debug", "pref_key_ai_controls", "pref_key_data_choices", "pref_key_firefox_labs",
     "pref_key_remote_improvements", "pref_key_rate", "pref_key_email_masks",
-    "pref_key_ip_protection_settings",
+    "pref_key_ip_protection_settings", "pref_key_page_summaries",
 }
 
 # Убранные пункты с других экранов настроек (не preferences.xml).
@@ -354,7 +369,7 @@ OTHER_SCREEN_REMOVED_KEYS = {"pref_key_app_icon"}
 KNOWN_SETTINGS = {
     "pref_key_search_settings", "pref_key_tabs", "pref_key_home", "pref_key_customize",
     "pref_key_passwords", "pref_key_credit_cards", "pref_key_accessibility", "pref_key_language",
-    "pref_key_translation", "pref_key_page_summaries", "pref_key_import_bookmarks",
+    "pref_key_translation", "pref_key_import_bookmarks",
     "pref_key_make_default_browser", "pref_key_privacy_security_category", "pref_key_private_browsing",
     "pref_key_https_only_settings", "pref_key_doh_settings", "pref_key_tracking_protection_settings",
     "pref_key_site_permissions", "pref_key_delete_browsing_data",
@@ -368,7 +383,8 @@ KNOWN_SETTINGS = {
 RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs", "pref_key_rufox_dark_mode", "pref_key_rufox_ministry_certs",
                          "pref_key_rufox_containers",
                          "pref_key_rufox_cookies",
-                         "pref_key_rufox_debug_log"}
+                         "pref_key_rufox_debug_log",
+                         "pref_key_rufox_general"}
 
 
 def main() -> int:

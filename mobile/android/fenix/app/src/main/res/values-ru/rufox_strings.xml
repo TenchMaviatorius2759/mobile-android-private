@@ -280,4 +280,23 @@
     <string name="rufox_secret_enable_debug_drawer_summary">Плавающая кнопка с инструментами разработчика</string>
     <string name="rufox_secret_persistent_debug_menu">Не прятать это меню</string>
     <string name="rufox_secret_persistent_debug_menu_summary">Секретные настройки останутся в настройках после перезапуска</string>
+    <string name="rufox_general_title">Общие</string>
+    <string name="rufox_general_summary">Язык и переводчик</string>
+    <string name="rufox_translator_title">Переводчик</string>
+    <string name="rufox_translator_summary">Google, Яндекс или Firefox на устройстве</string>
+    <string name="rufox_customization_sections">Главная и вкладки</string>
+    <string name="rufox_customization_home_summary">Обои, ярлыки и что открывать при запуске</string>
+    <string name="rufox_tab_groups_strip_title">Вкладки группы иконками</string>
+    <string name="rufox_tab_groups_strip_summary">Если вкладка в группе, иконки всех вкладок этой группы видны отдельной строкой у адресной строки. Не показывается, пока включена панель вкладок с названиями.</string>
+    <string name="rufox_menu_tiles_title">Плитки</string>
+    <string name="rufox_menu_tiles_hint">Нажмите на плитку, чтобы заменить её, передвинуть или убрать из меню. В ряд помещается до 5 плиток.</string>
+    <string name="rufox_menu_tiles_add">Добавить</string>
+    <string name="rufox_menu_tiles_reset">Вернуть плитки</string>
+    <string name="rufox_menu_tiles_replace">Заменить</string>
+    <string name="rufox_menu_tiles_move_left">Левее</string>
+    <string name="rufox_menu_tiles_move_right">Правее</string>
+    <string name="rufox_menu_tiles_remove">Убрать из меню</string>
+    <string name="rufox_menu_tiles_close">Закрыть</string>
+    <string name="rufox_menu_tiles_pick">Выберите плитку</string>
+    <string name="rufox_menu_tiles_none_left">Все плитки уже в меню.</string>
 </resources>
