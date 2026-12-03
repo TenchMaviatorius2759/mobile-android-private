@@ -212,6 +212,10 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "по умолчанию переводит Google"),
     (f"{SRC}/translations/RufoxTranslationProviders.kt", r"translate\.yandex\.net/api/v1/tr\.json/translate", True,
      "Яндекс тоже переводит на самой странице"),
+    ("mobile/android/fenix/app/src/main/assets/extensions/translate/manifest.json", r'"geckoViewAddons"', True,
+     "переводчику разрешено говорить с приложением (без geckoViewAddons connectNative молчит)"),
+    ("mobile/android/fenix/app/src/main/assets/extensions/cookies/manifest.json", r'"geckoViewAddons"', True,
+     "менеджеру cookie разрешено говорить с приложением"),
 
     # Настройки, меню и вкладки (пакет 7)
     (f"{SRC}/utils/Settings.kt", r"val aiControlsFeatureFlagEnabled: Boolean\s*get\(\) = false", True,

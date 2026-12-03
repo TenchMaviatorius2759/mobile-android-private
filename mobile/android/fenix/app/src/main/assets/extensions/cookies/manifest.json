@@ -1,7 +1,7 @@
 {
     "manifest_version": 2,
     "name": "Rufox cookie manager",
-    "version": "1.0",
+    "version": "1.1",
     "description": "Lists and removes cookies for the Rufox cookie manager screen.",
     "background": {
         "scripts": ["background.js"]
@@ -9,6 +9,7 @@
     "permissions": [
         "cookies",
         "<all_urls>",
+        "geckoViewAddons",
         "nativeMessaging"
     ],
     "browser_specific_settings": {
