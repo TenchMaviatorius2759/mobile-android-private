@@ -74,6 +74,7 @@ import kotlinx.coroutines.withContext
 import mozilla.appservices.places.BookmarkRoot
 import mozilla.components.concept.storage.BookmarkNodeType
 import mozilla.components.feature.top.sites.TopSite
+import mozilla.components.lib.state.ext.observeAsComposableState
 import org.mozilla.fenix.NavGraphDirections
 import org.mozilla.fenix.R
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode
@@ -124,7 +125,9 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().keyboardBlur()) {
+    val searchActive by context.components.appStore.observeAsComposableState { it.searchState.isSearchActive }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize().keyboardBlur(force = searchActive)) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -291,7 +294,7 @@ private fun TopActions(interactor: HomepageInteractor, contentColor: Color) {
         }
         IconButton(onClick = { interactor.onPrivateModeButtonClicked(BrowsingMode.Private) }) {
             Icon(
-                painter = painterResource(iconsR.drawable.mozac_ic_private_mode_24),
+                painter = painterResource(R.drawable.rufox_ic_incognito_24),
                 contentDescription = stringResource(R.string.content_description_private_browsing),
                 tint = contentColor,
             )

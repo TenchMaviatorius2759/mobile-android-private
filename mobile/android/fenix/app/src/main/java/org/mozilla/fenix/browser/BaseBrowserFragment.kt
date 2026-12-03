@@ -28,8 +28,12 @@ import androidx.biometric.BiometricManager
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -233,6 +237,7 @@ import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.runIfFragmentIsAttached
 import org.mozilla.fenix.ext.secure
 import org.mozilla.fenix.ext.tabClosedUndoMessage
+import org.mozilla.fenix.home.rufox.LocalRufoxSearchOverWallpaper
 import org.mozilla.fenix.messaging.FenixMessageSurfaceId
 import org.mozilla.fenix.messaging.MessagingFeature
 import org.mozilla.fenix.microsurvey.ui.MicrosurveyRequestPrompt
@@ -284,6 +289,7 @@ abstract class BaseBrowserFragment :
 
     @VisibleForTesting @Suppress("VariableNaming") internal var _browserToolbar: BrowserToolbarComposable? = null
     private var awesomeBarComposable: AwesomeBarComposable? = null
+    private val rufoxBackdrop = mutableStateOf<ImageBitmap?>(null)
 
     @VisibleForTesting
     internal val browserToolbar: BrowserToolbarComposable
@@ -1599,7 +1605,16 @@ abstract class BaseBrowserFragment :
             tabStripContent = buildTabStrip(appStore, settings),
             tabGroupsStripContent = buildTabGroupsStrip(),
             searchSuggestionsContent = { modifier ->
-                (awesomeBarComposable ?: buildAwesomeBar(activity, toolbarStore, modifier)).SearchSuggestions()
+                val isSearchActive = appStore.observeAsComposableState { it.searchState.isSearchActive }.value
+                LaunchedEffect(isSearchActive) {
+                    rufoxBackdrop.value = if (isSearchActive) RufoxPageBackdrop.capture(getEngineView()) else null
+                }
+                CompositionLocalProvider(LocalRufoxSearchOverWallpaper provides (rufoxBackdrop.value != null)) {
+                    (
+                        awesomeBarComposable
+                            ?: buildAwesomeBar(activity, toolbarStore, modifier.rufoxPageBackdrop(rufoxBackdrop))
+                    ).SearchSuggestions()
+                }
             },
             navigationBarContent = browserNavigationBar?.asComposable(),
         )

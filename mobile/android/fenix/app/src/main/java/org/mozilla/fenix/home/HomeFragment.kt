@@ -155,7 +155,6 @@ import org.mozilla.fenix.home.recentvisits.controller.DefaultRecentVisitsControl
 import org.mozilla.fenix.home.rufox.RufoxHome
 import org.mozilla.fenix.home.rufox.LocalRufoxSearchOverWallpaper
 import org.mozilla.fenix.home.rufox.RufoxHomeBackground
-import org.mozilla.fenix.home.rufox.rememberRufoxWallpaperActive
 import org.mozilla.fenix.home.search.DefaultHomeSearchController
 import org.mozilla.fenix.home.sessioncontrol.DefaultSessionControlController
 import org.mozilla.fenix.home.sessioncontrol.SessionControlController
@@ -718,34 +717,25 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 var bottomBarHeight by remember { mutableIntStateOf(0) }
                 val fadeContentEdges = isOverUniversalEdgeToEdgeWallpaper(appState.value)
                 val isSearchActive = appState.value.searchState.isSearchActive
-                // rurefox: over the user's wallpaper search keeps the (blurred, darkened) picture
-                // instead of covering it with the plain search background.
-                val hasRufoxWallpaper = rememberRufoxWallpaperActive() && !isPrivateMode
-                val searchBackgroundColor = toolbarView.searchBackgroundColor().takeUnless { hasRufoxWallpaper }
-
-                LaunchedEffect(currentWallpaper.name, isPrivateMode, searchBackgroundColor) {
+                // rurefox: search never covers the home page with a plain background: the page and
+                // the wallpaper stay behind the suggestions, blurred and darkened.
+                LaunchedEffect(currentWallpaper.name, isPrivateMode) {
                     applyWallpaperSystemBarsTheme(
                         activity = activity as HomeActivity,
                         settings = settings,
                         isPrivateMode = isPrivateMode,
-                        searchBackgroundColor = searchBackgroundColor,
+                        searchBackgroundColor = null,
                     )
                 }
 
                 CompositionLocalProvider(
                     LocalWallpaperState provides appState.value.wallpaperState,
-                    LocalRufoxSearchOverWallpaper provides hasRufoxWallpaper,
+                    LocalRufoxSearchOverWallpaper provides true,
                 ) {
                     // The wallpaper stays edge-to-edge and only the Scaffold content is inset (below).
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (!isPrivateMode) {
                             RufoxHomeBackground(searchActive = isSearchActive) { WallpaperBackground(currentWallpaper) }
-                        }
-
-                        if (searchBackgroundColor != null && searchBackgroundColor.alpha > 0f) {
-                            // The search screen is laid out inside the system bars and display cutout, which can be
-                            // on any edge, so cover the whole wallpaper with its background.
-                            Box(modifier = Modifier.fillMaxSize().background(searchBackgroundColor))
                         }
 
                         if (showToolbarScrim) {
