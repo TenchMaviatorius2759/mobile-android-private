@@ -194,43 +194,141 @@
     showBanner(state.options.labels.original, false, true);
   }
 
+  // Material 3 Expressive card at the bottom, above the toolbar. Swipe it sideways or down to hide it.
   function showBanner(text, canShowOriginal, canTranslate = false) {
     if (!state.banner) {
       const host = document.createElement("div");
       host.id = "rufox-translate-banner";
       host.style.cssText =
-        "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647;" +
-        "max-width:calc(100% - 16px);";
+        "position:fixed;left:0;right:0;bottom:0;z-index:2147483647;display:flex;justify-content:center;" +
+        "padding:0 12px calc(12px + env(safe-area-inset-bottom));pointer-events:none;";
       const shadow = host.attachShadow({ mode: "closed" });
       const style = document.createElement("style");
-      style.textContent =
-        ".b{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:24px;" +
-        "background:#2b2a33;color:#fbfbfe;font:14px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35)}" +
-        ".t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
-        "button{border:0;border-radius:16px;padding:6px 12px;background:#52525e;color:#fbfbfe;font:inherit}" +
-        ".x{background:transparent;padding:6px 8px}";
+      style.textContent = `
+        :host { all: initial; }
+        .b { --bg:#f3edf7; --fg:#1d1b20; --sub:#49454f; --tonal:#e8def8; --on-tonal:#1d192b; --icon:#6750a4;
+          pointer-events:auto; touch-action:none; box-sizing:border-box; width:100%; max-width:560px;
+          display:flex; align-items:center; gap:12px; padding:12px 8px 12px 16px; border-radius:28px;
+          background:var(--bg); color:var(--fg); font:14px/20px Roboto,system-ui,sans-serif;
+          box-shadow:0 2px 6px rgba(0,0,0,.15),0 6px 16px rgba(0,0,0,.18);
+          transform:translateY(24px); opacity:0; transition:transform .35s cubic-bezier(.2,0,0,1),opacity .2s; }
+        .b.shown { transform:none; opacity:1; }
+        .b.drag { transition:none; }
+        @media (prefers-color-scheme: dark) {
+          .b { --bg:#2b2930; --fg:#e6e0e9; --sub:#cac4d0; --tonal:#4a4458; --on-tonal:#e8def8; --icon:#d0bcff; }
+        }
+        .i { flex:none; width:40px; height:40px; border-radius:50%; display:grid; place-items:center;
+          background:var(--tonal); color:var(--icon); }
+        .i svg { width:24px; height:24px; fill:currentColor; }
+        .txt { flex:1; min-width:0; }
+        .t { font-weight:500; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .s { color:var(--sub); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .s:empty { display:none; }
+        button { flex:none; border:0; border-radius:20px; min-height:40px; padding:0 16px; font:500 14px/20px inherit;
+          font-family:inherit; background:var(--tonal); color:var(--on-tonal); }
+        button[hidden] { display:none; }
+        .x { padding:0; width:40px; background:transparent; color:var(--sub); font-size:18px; }
+      `;
       const bar = document.createElement("div");
       bar.className = "b";
-      const label = document.createElement("span");
+      bar.setAttribute("role", "status");
+      const icon = document.createElement("div");
+      icon.className = "i";
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute(
+        "d",
+        "M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 " +
+          "9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 " +
+          "3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"
+      );
+      svg.append(path);
+      icon.append(svg);
+      const texts = document.createElement("div");
+      texts.className = "txt";
+      const label = document.createElement("div");
       label.className = "t";
+      const sub = document.createElement("div");
+      sub.className = "s";
+      texts.append(label, sub);
       const action = document.createElement("button");
       const close = document.createElement("button");
       close.className = "x";
       close.textContent = "✕";
       close.setAttribute("aria-label", state.options.labels.close);
-      close.addEventListener("click", () => {
-        host.remove();
-        state.banner = null;
-      });
-      bar.append(label, action, close);
+      close.addEventListener("click", () => hideBanner());
+      bar.append(icon, texts, action, close);
       shadow.append(style, bar);
       document.documentElement.append(host);
-      state.banner = { host, label, action };
+      enableSwipe(bar);
+      state.banner = { host, bar, label, sub, action };
+      requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add("shown")));
     }
-    const { label, action } = state.banner;
+    const { label, sub, action } = state.banner;
     label.textContent = text;
+    sub.textContent = state.options.labels.provider || "";
     action.hidden = !(canShowOriginal || canTranslate);
     action.textContent = canShowOriginal ? state.options.labels.showOriginal : state.options.labels.translate;
     action.onclick = () => (state.active ? restore() : translatePage());
+  }
+
+  function hideBanner(dx = 0, dy = 0) {
+    const banner = state.banner;
+    if (!banner) {
+      return;
+    }
+    state.banner = null;
+    banner.bar.classList.remove("drag");
+    banner.bar.style.transform = `translate(${dx}px, ${dy}px)`;
+    banner.bar.style.opacity = "0";
+    setTimeout(() => banner.host.remove(), 250);
+  }
+
+  function enableSwipe(bar) {
+    let startX = 0;
+    let startY = 0;
+    let dx = 0;
+    let dy = 0;
+    let dragging = false;
+    bar.addEventListener("pointerdown", event => {
+      if (event.target.closest && event.target.closest("button")) {
+        return;
+      }
+      dragging = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      dx = 0;
+      dy = 0;
+      bar.classList.add("drag");
+      bar.setPointerCapture(event.pointerId);
+    });
+    bar.addEventListener("pointermove", event => {
+      if (!dragging) {
+        return;
+      }
+      dx = event.clientX - startX;
+      dy = Math.max(0, event.clientY - startY);
+      bar.style.transform = `translate(${dx}px, ${dy}px)`;
+      bar.style.opacity = String(Math.max(0.2, 1 - Math.max(Math.abs(dx) / bar.offsetWidth, dy / 120)));
+    });
+    const end = () => {
+      if (!dragging) {
+        return;
+      }
+      dragging = false;
+      if (Math.abs(dx) > bar.offsetWidth * 0.3) {
+        hideBanner(Math.sign(dx) * bar.offsetWidth, 0);
+      } else if (dy > 48) {
+        hideBanner(0, bar.offsetHeight + 24);
+      } else {
+        bar.classList.remove("drag");
+        bar.style.transform = "";
+        bar.style.opacity = "";
+      }
+    };
+    bar.addEventListener("pointerup", end);
+    bar.addEventListener("pointercancel", end);
   }
 })();

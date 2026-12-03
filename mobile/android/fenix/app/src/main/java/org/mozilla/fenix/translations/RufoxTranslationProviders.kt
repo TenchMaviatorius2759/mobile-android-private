@@ -350,8 +350,9 @@ class RufoxPageTranslator(
         val name = context.getString(current.title)
         val labels =
             JSONObject()
-                .put("translating", context.getString(R.string.rufox_translate_in_progress, name))
-                .put("translated", context.getString(R.string.rufox_translate_done, name))
+                .put("translating", context.getString(R.string.rufox_translate_in_progress))
+                .put("translated", context.getString(R.string.rufox_translate_done))
+                .put("provider", name)
                 .put("original", context.getString(R.string.rufox_translate_original))
                 .put("showOriginal", context.getString(R.string.rufox_translate_show_original))
                 .put("translate", context.getString(R.string.rufox_translate_again))
