@@ -35,7 +35,7 @@ internal object RufoxPageBackdrop {
     /** Takes a snapshot of [engineView] and returns it blurred, or null if the page couldn't be captured. */
     suspend fun capture(engineView: EngineView): ImageBitmap? {
         val snapshot =
-            suspendCancellableCoroutine { continuation ->
+            suspendCancellableCoroutine<Bitmap?> { continuation ->
                 engineView.captureThumbnail { bitmap -> if (continuation.isActive) continuation.resume(bitmap) }
             } ?: return null
         return withContext(Dispatchers.Default) { runCatching { blur(snapshot).asImageBitmap() }.getOrNull() }
