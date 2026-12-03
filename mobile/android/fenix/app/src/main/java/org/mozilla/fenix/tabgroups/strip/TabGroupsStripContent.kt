@@ -56,12 +56,12 @@ import org.mozilla.fenix.theme.FirefoxTheme
 
 /**
  * A horizontal strip of the active group's tabs, each shown as a favicon circle, followed by an add tab button and an
- * expand button.
+ * button that closes the current tab.
  *
  * @param state The [TabGroupsStripState] to render.
  * @param onTabClick Invoked with a tab's ID when its favicon is tapped.
  * @param onAddTabClick Invoked when the add tab button is tapped.
- * @param onExpandGroupClick Invoked when the expand button is tapped.
+ * @param onCloseTabClick Invoked when the close tab button is tapped.
  * @param modifier The [Modifier] to be applied to the strip.
  */
 @Composable
@@ -69,7 +69,7 @@ internal fun TabGroupsStripContent(
     state: TabGroupsStripState.TabGroupStripVisible,
     onTabClick: (String) -> Unit,
     onAddTabClick: () -> Unit,
-    onExpandGroupClick: () -> Unit,
+    onCloseTabClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val edgePadding = FirefoxTheme.layout.space.static100
@@ -105,7 +105,7 @@ internal fun TabGroupsStripContent(
             OverflowingTabsStrip(
                 tabItems = tabItems,
                 onAddTabClick = onAddTabClick,
-                onExpandGroupClick = onExpandGroupClick,
+                onCloseTabClick = onCloseTabClick,
                 itemSpacing = itemSpacing,
                 itemSize = itemSize,
                 edgePadding = edgePadding,
@@ -127,8 +127,8 @@ internal fun TabGroupsStripContent(
                 AddTabButton(onClick = onAddTabClick)
             }
 
-            ExpandButton(
-                onClick = onExpandGroupClick,
+            CloseTabButton(
+                onClick = onCloseTabClick,
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = edgePadding),
             )
         }
@@ -169,7 +169,7 @@ internal fun areTabsOverflowing(
 private fun BoxScope.OverflowingTabsStrip(
     tabItems: LazyListScope.() -> Unit,
     onAddTabClick: () -> Unit,
-    onExpandGroupClick: () -> Unit,
+    onCloseTabClick: () -> Unit,
     itemSpacing: Dp,
     itemSize: Dp,
     edgePadding: Dp,
@@ -189,7 +189,7 @@ private fun BoxScope.OverflowingTabsStrip(
 
     OverflowTrailingButtons(
         onAddTabClick = onAddTabClick,
-        onExpandGroupClick = onExpandGroupClick,
+        onCloseTabClick = onCloseTabClick,
         endPadding = edgePadding,
         modifier = Modifier.align(Alignment.CenterEnd),
     )
@@ -198,7 +198,7 @@ private fun BoxScope.OverflowingTabsStrip(
 @Composable
 private fun OverflowTrailingButtons(
     onAddTabClick: () -> Unit,
-    onExpandGroupClick: () -> Unit,
+    onCloseTabClick: () -> Unit,
     endPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -209,7 +209,7 @@ private fun OverflowTrailingButtons(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AddTabButton(onClick = onAddTabClick)
-            ExpandButton(onClick = onExpandGroupClick)
+            CloseTabButton(onClick = onCloseTabClick)
         }
     }
 }
@@ -231,16 +231,16 @@ private fun GradientScrim() {
 }
 
 @Composable
-private fun ExpandButton(
+private fun CloseTabButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     IconButton(
         onClick = onClick,
-        contentDescription = stringResource(R.string.tab_groups_strip_expand_group_content_description),
+        contentDescription = stringResource(R.string.rufox_tab_groups_strip_close_tab),
         modifier = modifier.testTag(TabGroupsTestTag.TAB_GROUPS_STRIP_EXPAND_BUTTON),
     ) {
-        Icon(painter = painterResource(iconsR.drawable.mozac_ic_chevron_up_24), contentDescription = null)
+        Icon(painter = painterResource(iconsR.drawable.mozac_ic_cross_24), contentDescription = null)
     }
 }
 
@@ -311,7 +311,7 @@ private fun TabGroupsStripContentPreview(
                 state = state as TabGroupsStripState.TabGroupStripVisible,
                 onTabClick = { store.dispatch(TabGroupsStripAction.TabClicked(it)) },
                 onAddTabClick = { store.dispatch(TabGroupsStripAction.AddTabClicked) },
-                onExpandGroupClick = { store.dispatch(TabGroupsStripAction.ExpandGroupClicked) },
+                onCloseTabClick = { store.dispatch(TabGroupsStripAction.ExpandGroupClicked) },
                 modifier = Modifier.height(FirefoxTheme.layout.size.static600),
             )
         }

@@ -27,5 +27,6 @@ internal object TabGroupsStripReducer {
                 }
             TabGroupsStripAction.AddTabClicked -> state
             TabGroupsStripAction.ExpandGroupClicked -> state
+            is TabGroupsStripAction.CloseTabClicked -> state
         }
 }

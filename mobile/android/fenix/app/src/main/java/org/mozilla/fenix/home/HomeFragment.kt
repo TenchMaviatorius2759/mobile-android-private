@@ -269,6 +269,8 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                     TabGroupsStripMiddleware(
                         tabDataCoordinator = requireComponents.tabDataCoordinator,
                         scope = lifecycleScope,
+                        closeTab = { tabId -> requireComponents.useCases.tabsUseCases.removeTab(tabId) },
+                        addTab = { requireComponents.useCases.tabsUseCases.addTab(url = "about:blank", selectTab = true) },
                     )
                 )
         )

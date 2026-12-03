@@ -39,4 +39,11 @@ sealed interface TabGroupsStripAction : Action {
 
     /** The expand button in the strip was clicked. */
     data object ExpandGroupClicked : TabGroupsStripAction
+
+    /**
+     * The close button in the strip was clicked.
+     *
+     * @property tabId The ID of the tab to close: the one being viewed.
+     */
+    data class CloseTabClicked(val tabId: String) : TabGroupsStripAction
 }
