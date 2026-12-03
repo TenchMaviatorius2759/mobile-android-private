@@ -33,7 +33,7 @@ import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.translations.RufoxTranslationProvider
 
 /**
- * Lets the user pick who translates pages: Google in place (the default) or Firefox on the device.
+ * Lets the user pick who translates pages: Google (the default) or Yandex in place, or Firefox on the device.
  * The choice is read by the translate button in the address bar and the "Translate" menu item.
  */
 @Composable

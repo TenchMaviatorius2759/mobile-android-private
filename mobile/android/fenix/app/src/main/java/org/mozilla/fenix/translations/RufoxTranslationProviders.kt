@@ -28,12 +28,14 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.utils.Settings
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.net.URLEncoder
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
- * Who translates pages. Firefox translates on the device and sends nothing anywhere. Google
- * translates the page in place: its text, but not its address or cookies, goes to Google.
+ * Who translates pages. Firefox translates on the device and sends nothing anywhere. Google and
+ * Yandex translate the page in place: its text, but not its address or cookies, goes to them.
  *
  * @property id Value stored in settings.
  * @property title Name shown to the user.
@@ -55,6 +57,13 @@ enum class RufoxTranslationProvider(
         maxTexts = 25,
         maxChars = 3000,
     ),
+    YANDEX(
+        "yandex",
+        R.string.rufox_translation_provider_yandex,
+        R.string.rufox_translation_provider_yandex_desc,
+        maxTexts = 20,
+        maxChars = 4000,
+    ),
     FIREFOX(
         "firefox",
         R.string.rufox_translation_provider_firefox,
@@ -71,8 +80,9 @@ enum class RufoxTranslationProvider(
 }
 
 /**
- * Requests to Google Translate, done the way the TWP (Translate Web Pages) extension does them:
- * the page translator endpoint with the key the Google page widget uses. No cookies are sent.
+ * Requests to the translation services. Google is called the way the TWP (Translate Web Pages)
+ * extension does it: the page translator endpoint with the key the Google page widget uses. Yandex
+ * is called like its Android app, the way TranslateYou does it. No cookies are sent.
  */
 internal class RufoxTranslationService(private val client: Client) {
     private var apiKey: String? = null
@@ -81,6 +91,7 @@ internal class RufoxTranslationService(private val client: Client) {
     fun translate(provider: RufoxTranslationProvider, texts: List<String>, target: String): List<String> =
         when (provider) {
             RufoxTranslationProvider.GOOGLE -> google(texts, target)
+            RufoxTranslationProvider.YANDEX -> yandex(texts, target)
             RufoxTranslationProvider.FIREFOX -> error("Firefox translates on the device")
         }
 
@@ -98,6 +109,23 @@ internal class RufoxTranslationService(private val client: Client) {
                 ),
             )
         return parseGoogle(JSONArray(response), texts.size)
+    }
+
+    private fun yandex(texts: List<String>, target: String): List<String> {
+        val sid = UUID.randomUUID().toString().replace("-", "") + "-0-0"
+        val url =
+            "$YANDEX_TRANSLATE_URL?lang=${URLEncoder.encode(target, UTF_8)}&srv=android&sid=$sid&format=plain"
+        val body = texts.joinToString("&") { "text=" + URLEncoder.encode(it, UTF_8) }
+        val response =
+            post(
+                url,
+                body,
+                MutableHeaders(
+                    "Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8",
+                    "User-Agent" to YANDEX_USER_AGENT,
+                ),
+            )
+        return parseYandex(JSONObject(response), texts.size)
     }
 
     @Synchronized
@@ -174,6 +202,9 @@ internal class RufoxTranslationService(private val client: Client) {
         private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
         private const val KEY_TTL_MS = 20 * 60 * 1000L
         private const val GOOGLE_TRANSLATE_URL = "https://translate-pa.googleapis.com/v1/translateHtml"
+        private const val YANDEX_TRANSLATE_URL = "https://translate.yandex.net/api/v1/tr.json/translate"
+        private const val YANDEX_USER_AGENT = "ru.yandex.translate/24.10.1 (Android 14)"
+        private const val UTF_8 = "UTF-8"
         private const val GOOGLE_KEY_SCRIPT_URL =
             "https://translate.googleapis.com/_/translate_http/_/js/k=translate_http.tr.en_US.YusFYy3P_ro.O/" +
                 "am=AAg/d=1/exm=el_conf/ed=1/rs=AN8SPfq1Hb8iJRleQqQc8zhdzXmF9E56eQ/m=el_main"
@@ -238,6 +269,15 @@ internal class RufoxTranslationService(private val client: Client) {
             return unescapeHtml(LEFTOVER_TAG.replace(result, ""))
         }
 
+        /** Yandex answers `{"code": 200, "lang": "en-ru", "text": [...]}`, one translation per piece. */
+        internal fun parseYandex(json: JSONObject, expected: Int): List<String> {
+            val code = json.optInt("code", 0)
+            check(code == HTTP_OK) { "Yandex: ${json.optString("message").ifEmpty { "code $code" }}" }
+            val array = json.optJSONArray("text") ?: error("Yandex sent no translations")
+            check(array.length() == expected) { "Yandex returned ${array.length()} of $expected pieces" }
+            return List(expected) { array.optString(it) }
+        }
+
         /** Google answers `[[translations…], [detected languages…]]`, one translation per piece. */
         internal fun parseGoogle(array: JSONArray, expected: Int): List<String> {
             val translations = array.optJSONArray(0) ?: error("Google sent no translations")
@@ -248,7 +288,7 @@ internal class RufoxTranslationService(private val client: Client) {
 }
 
 /**
- * Translates the selected page in place with Google. A small built-in extension finds the
+ * Translates the selected page in place with Google or Yandex. A small built-in extension finds the
  * page text and swaps it for the translation; the requests themselves are made here, so the
  * extension needs no access to the translation services. Calling [toggle] on a translated page
  * brings the original back.
@@ -287,7 +327,7 @@ class RufoxPageTranslator(
     val provider: RufoxTranslationProvider
         get() = RufoxTranslationProvider.fromId(settings.rufoxTranslationProvider)
 
-    /** Installs the extension when Google is chosen and removes it for Firefox. */
+    /** Installs the extension when Google or Yandex is chosen and removes it for Firefox. */
     fun apply(engine: Engine) {
         this.engine = engine
         if (provider == RufoxTranslationProvider.FIREFOX) uninstall(engine) else install(engine)
@@ -370,7 +410,7 @@ class RufoxPageTranslator(
 }
 
 /**
- * The "Translate page" menu entry when Google is chosen.
+ * The "Translate page" menu entry when Google or Yandex is chosen.
  *
  * @param translator The in-page translator.
  */
@@ -383,7 +423,7 @@ class RufoxExternalTranslation(private val translator: RufoxPageTranslator) {
     fun open(session: SessionState) = translator.toggle()
 
     companion object {
-        /** Returns the in-page translator when Google is chosen, or null when Firefox translates. */
+        /** Returns the in-page translator when Google or Yandex is chosen, or null when Firefox translates. */
         fun from(translator: RufoxPageTranslator): RufoxExternalTranslation? =
             translator.takeIf { it.provider != RufoxTranslationProvider.FIREFOX }?.let { RufoxExternalTranslation(it) }
     }

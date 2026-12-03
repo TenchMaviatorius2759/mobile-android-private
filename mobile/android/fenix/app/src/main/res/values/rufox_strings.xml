@@ -114,6 +114,8 @@
     <string name="rufox_translation_provider_firefox_desc">Translated on the phone, nothing is sent anywhere. Languages have to be downloaded first.</string>
     <string name="rufox_translation_provider_google">Google Translate</string>
     <string name="rufox_translation_provider_google_desc">The text changes right on the page, no translator site opens. Google gets only the text, without the page address or cookies.</string>
+    <string name="rufox_translation_provider_yandex">Yandex Translate</string>
+    <string name="rufox_translation_provider_yandex_desc">The text changes right on the page, no translator site opens. Yandex gets only the text, without the page address or cookies.</string>
     <string name="pref_key_rufox_dark_mode" translatable="false">pref_key_rufox_dark_mode</string>
     <string name="pref_key_rufox_site_dark_mode" translatable="false">pref_key_rufox_site_dark_mode</string>
     <string name="pref_key_rufox_dark_mode_exceptions" translatable="false">pref_key_rufox_dark_mode_exceptions</string>

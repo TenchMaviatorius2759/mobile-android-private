@@ -579,7 +579,7 @@ class BrowserToolbarMiddleware(
 
             is PageEndActionsInteractions.RufoxTranslateClicked -> {
                 val translator = uiContext.components.core.rufoxPageTranslator
-                if (translator.provider == RufoxTranslationProvider.GOOGLE) {
+                if (translator.provider != RufoxTranslationProvider.FIREFOX) {
                     translator.toggle()
                 } else {
                     appStore.dispatch(SnackbarDismissed)
@@ -1128,7 +1128,9 @@ class BrowserToolbarMiddleware(
     private fun isRufoxTranslateAvailable(): Boolean {
         val translator = uiContext.components.core.rufoxPageTranslator
         return when (translator.provider) {
-            RufoxTranslationProvider.GOOGLE -> translator.canTranslate(browserStore.state.selectedTab?.content?.url)
+            RufoxTranslationProvider.GOOGLE,
+            RufoxTranslationProvider.YANDEX,
+            -> translator.canTranslate(browserStore.state.selectedTab?.content?.url)
             RufoxTranslationProvider.FIREFOX -> browserScreenStore.state.pageTranslationStatus.isTranslationPossible
         }
     }

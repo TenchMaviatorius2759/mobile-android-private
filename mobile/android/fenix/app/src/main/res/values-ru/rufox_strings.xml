@@ -118,6 +118,8 @@
     <string name="rufox_translation_provider_firefox_desc">Перевод идёт на телефоне, текст никуда не отправляется. Сначала нужно скачать языки.</string>
     <string name="rufox_translation_provider_google">Google Переводчик</string>
     <string name="rufox_translation_provider_google_desc">Текст меняется прямо на странице, сайт переводчика не открывается. Google получает только текст, без адреса страницы и cookie.</string>
+    <string name="rufox_translation_provider_yandex">Яндекс Переводчик</string>
+    <string name="rufox_translation_provider_yandex_desc">Текст меняется прямо на странице, сайт переводчика не открывается. Яндекс получает только текст, без адреса страницы и cookie.</string>
     <string name="rufox_dark_mode_title">Тёмная тема сайтов</string>
     <string name="rufox_dark_mode_summary">Просить у сайтов тёмную тему или затемнять их</string>
     <string name="rufox_dark_mode_app">Как у приложения</string>

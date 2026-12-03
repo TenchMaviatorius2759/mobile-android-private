@@ -215,6 +215,8 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "Google переводит текст на самой странице, как в TWP"),
     (f"{SRC}/utils/Settings.kt", r'pref_key_rufox_translation_provider\),\s*default = "google"', True,
      "по умолчанию переводит Google"),
+    (f"{SRC}/translations/RufoxTranslationProviders.kt", r"translate\.yandex\.net/api/v1/tr\.json/translate", True,
+     "Яндекс тоже переводит на самой странице"),
     (f"{SRC}/components/toolbar/BrowserToolbarMiddleware.kt", r"ToolbarActionConfig\(ToolbarAction\.RufoxTranslate\)", True,
      "в адресной строке кнопка «Перевод» вместо режима чтения"),
     (f"{SRC}/components/toolbar/BrowserToolbarMiddleware.kt", r"ToolbarActionConfig\(ToolbarAction\.ReaderMode\)", False,
