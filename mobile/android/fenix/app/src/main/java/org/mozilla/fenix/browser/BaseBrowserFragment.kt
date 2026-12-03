@@ -255,6 +255,7 @@ import org.mozilla.fenix.snackbar.SnackbarBinding
 import org.mozilla.fenix.tabgroups.TabGroupsStrip
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripAction
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripMiddleware
+import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripState
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripStore
 import org.mozilla.fenix.tabstray.ext.toDisplayTitle
 import org.mozilla.fenix.tabstray.redux.state.Page
@@ -505,6 +506,7 @@ abstract class BaseBrowserFragment :
 
         if (customTabSessionId == null) {
             tabGroupsStripStore.dispatch(TabGroupsStripAction.InitializeDataObservation)
+            observeTabGroupsStripVisibility()
         }
 
         observePrivateModeLock {
@@ -1722,11 +1724,32 @@ abstract class BaseBrowserFragment :
                     TabGroupsStripMiddleware(
                         tabDataCoordinator = requireComponents.tabDataCoordinator,
                         scope = lifecycleScope,
-                        closeTab = { tabId -> requireComponents.useCases.tabsUseCases.removeTab(tabId) },
+                        closeTab = ::closeTabFromStrip,
                         addTab = { requireComponents.useCases.tabsUseCases.addTab(url = "about:blank", selectTab = true) },
                     )
                 )
         )
+    }
+
+    /** Whether the strip of the current tab's group is shown above the toolbar. */
+    internal val isTabGroupsStripShown: Boolean
+        get() = tabGroupsStripStore.state is TabGroupsStripState.TabGroupStripVisible
+
+    private fun closeTabFromStrip(tabId: String) {
+        val components = requireComponents
+        components.useCases.tabsUseCases.removeTab(tabId)
+        if (components.core.store.state.selectedTabId == null && isAdded) {
+            findNavController().navigate(NavGraphDirections.actionGlobalHome())
+        }
+    }
+
+    private fun observeTabGroupsStripVisibility() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            tabGroupsStripStore.stateFlow
+                .map { it is TabGroupsStripState.TabGroupStripVisible }
+                .distinctUntilChanged()
+                .collect { if (view != null) reinitializeEngineView() }
+        }
     }
 
     private fun buildTabGroupsStrip(): @Composable () -> Unit = { TabGroupsStrip(store = tabGroupsStripStore) }
