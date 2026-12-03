@@ -33,8 +33,8 @@ import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.translations.RufoxTranslationProvider
 
 /**
- * Lets the user see who translates pages and pick a provider. The choice is read by the "Translate"
- * menu item: Firefox keeps the on-device flow, the others open the page through their website.
+ * Lets the user pick who translates pages: Google in place (the default) or Firefox on the device.
+ * The choice is read by the translate button in the address bar and the "Translate" menu item.
  */
 @Composable
 internal fun RufoxTranslationProviderSection() {

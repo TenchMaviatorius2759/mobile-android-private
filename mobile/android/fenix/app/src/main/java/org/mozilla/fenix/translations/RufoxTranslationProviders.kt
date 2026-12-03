@@ -5,7 +5,7 @@
 package org.mozilla.fenix.translations
 
 import android.content.Context
-import android.net.Uri
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CoroutineScope
@@ -29,12 +29,11 @@ import org.mozilla.fenix.utils.Settings
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.Locale
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
- * Who translates pages. Firefox translates on the device and sends nothing anywhere. Google and
- * Yandex translate the page in place: its text, but not its address, goes to their servers.
+ * Who translates pages. Firefox translates on the device and sends nothing anywhere. Google
+ * translates the page in place: its text, but not its address or cookies, goes to Google.
  *
  * @property id Value stored in settings.
  * @property title Name shown to the user.
@@ -49,6 +48,13 @@ enum class RufoxTranslationProvider(
     val maxTexts: Int,
     val maxChars: Int,
 ) {
+    GOOGLE(
+        "google",
+        R.string.rufox_translation_provider_google,
+        R.string.rufox_translation_provider_google_desc,
+        maxTexts = 25,
+        maxChars = 3000,
+    ),
     FIREFOX(
         "firefox",
         R.string.rufox_translation_provider_firefox,
@@ -56,81 +62,81 @@ enum class RufoxTranslationProvider(
         0,
         0,
     ),
-    GOOGLE(
-        "google",
-        R.string.rufox_translation_provider_google,
-        R.string.rufox_translation_provider_google_desc,
-        maxTexts = 20,
-        maxChars = 8000,
-    ),
-    YANDEX(
-        "yandex",
-        R.string.rufox_translation_provider_yandex,
-        R.string.rufox_translation_provider_yandex_desc,
-        maxTexts = 20,
-        maxChars = 5000,
-    ),
     ;
 
     companion object {
-        /** The provider stored under [id], falling back to on-device translation. */
-        fun fromId(id: String?): RufoxTranslationProvider = entries.firstOrNull { it.id == id } ?: FIREFOX
+        /** The provider stored under [id], falling back to Google. */
+        fun fromId(id: String?): RufoxTranslationProvider = entries.firstOrNull { it.id == id } ?: GOOGLE
     }
 }
 
 /**
- * Requests to the translation services, the same public endpoints the exteraGram client uses. Text
- * goes out as plain text and comes back as plain text; no cookies are sent.
+ * Requests to Google Translate, done the way the TWP (Translate Web Pages) extension does them:
+ * the page translator endpoint with the key the Google page widget uses. No cookies are sent.
  */
 internal class RufoxTranslationService(private val client: Client) {
+    private var apiKey: String? = null
+    private var apiKeyTime = 0L
 
     fun translate(provider: RufoxTranslationProvider, texts: List<String>, target: String): List<String> =
         when (provider) {
             RufoxTranslationProvider.GOOGLE -> google(texts, target)
-            RufoxTranslationProvider.YANDEX -> yandex(texts, target)
             RufoxTranslationProvider.FIREFOX -> error("Firefox translates on the device")
         }
 
     private fun google(texts: List<String>, target: String): List<String> {
-        val url =
-            Uri.parse("https://translate.googleapis.com/translate_a/t").buildUpon()
-                .appendQueryParameter("client", "gtx")
-                .appendQueryParameter("sl", "auto")
-                .appendQueryParameter("tl", target)
-                .appendQueryParameter("dt", "t")
-                .appendQueryParameter("format", "text")
-                .appendQueryParameter("ie", "UTF-8")
-                .appendQueryParameter("oe", "UTF-8")
-                .build()
-                .toString()
-        val body = texts.joinToString("&") { "q=" + Uri.encode(it) }
-        val array = JSONArray(post(url, body, GOOGLE_USER_AGENT))
-        return parseGoogle(array, texts.size)
+        val pieces = JSONArray(texts.map { "<pre>" + escapeHtml(it) + "</pre>" })
+        val body = JSONArray().put(JSONArray().put(pieces).put("auto").put(target)).put("te").toString()
+        val response =
+            post(
+                GOOGLE_TRANSLATE_URL,
+                body,
+                MutableHeaders(
+                    "Content-Type" to "application/json+protobuf",
+                    "X-goog-api-key" to googleKey(),
+                    "User-Agent" to USER_AGENT,
+                ),
+            )
+        return parseGoogle(JSONArray(response), texts.size)
     }
 
-    private fun yandex(texts: List<String>, target: String): List<String> {
-        val url = "https://translate.yandex.net/api/v1/tr.json/translate?srv=android&id=$yandexId-0-0"
-        val body =
-            listOf("lang=" + Uri.encode(target), "format=plain").plus(texts.map { "text=" + Uri.encode(it) })
-                .joinToString("&")
-        val json = JSONObject(post(url, body, YANDEX_USER_AGENT))
-        val code = json.optInt("code", 0)
-        check(code == HTTP_OK) { "Yandex: ${json.optString("message").ifEmpty { "code $code" }}" }
-        val array = json.getJSONArray("text")
-        check(array.length() == texts.size) { "Yandex returned ${array.length()} of ${texts.size} pieces" }
-        return List(array.length()) { array.optString(it) }
+    @Synchronized
+    private fun googleKey(): String {
+        val now = SystemClock.elapsedRealtime()
+        apiKey?.takeIf { now - apiKeyTime < KEY_TTL_MS }?.let { return it }
+        val found =
+            runCatching {
+                val script = get(GOOGLE_KEY_SCRIPT_URL)
+                KEY_PATTERN.find(script)?.groupValues?.get(1)
+            }.getOrNull()
+        val key = found ?: String(FALLBACK_KEY, Charsets.US_ASCII)
+        apiKey = key
+        apiKeyTime = now
+        return key
     }
 
-    private fun post(url: String, body: String, userAgent: String): String {
+    private fun get(url: String): String {
+        val request =
+            Request(
+                url = url,
+                headers = MutableHeaders("User-Agent" to USER_AGENT),
+                connectTimeout = TIMEOUT_S to TimeUnit.SECONDS,
+                readTimeout = TIMEOUT_S to TimeUnit.SECONDS,
+                cookiePolicy = Request.CookiePolicy.OMIT,
+                private = true,
+            )
+        client.fetch(request).use { response ->
+            check(response.status == HTTP_OK) { "HTTP ${response.status}" }
+            return response.body.useStream { readLimited(it) }
+        }
+    }
+
+    private fun post(url: String, body: String, headers: MutableHeaders): String {
         val request =
             Request(
                 url = url,
                 method = Request.Method.POST,
-                headers =
-                    MutableHeaders(
-                        "Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8",
-                        "User-Agent" to userAgent,
-                    ),
+                headers = headers,
                 body = Request.Body.fromString(body),
                 connectTimeout = TIMEOUT_S to TimeUnit.SECONDS,
                 readTimeout = TIMEOUT_S to TimeUnit.SECONDS,
@@ -140,8 +146,9 @@ internal class RufoxTranslationService(private val client: Client) {
             )
         client.fetch(request).use { response ->
             if (response.status == HTTP_TOO_MANY_REQUESTS) error("too many requests, try again later")
+            if (response.status == HTTP_FORBIDDEN) apiKey = null
             val text = response.body.useStream { readLimited(it) }
-            check(response.status == HTTP_OK || text.startsWith("{")) { "HTTP ${response.status}" }
+            check(response.status == HTTP_OK) { "HTTP ${response.status}" }
             return text
         }
     }
@@ -160,38 +167,88 @@ internal class RufoxTranslationService(private val client: Client) {
 
     companion object {
         private const val HTTP_OK = 200
+        private const val HTTP_FORBIDDEN = 403
         private const val HTTP_TOO_MANY_REQUESTS = 429
         private const val TIMEOUT_S = 20L
         private const val BUFFER_SIZE = 16 * 1024
-        private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
-        private const val GOOGLE_USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
-                "Chrome/131.0.0.0 Mobile Safari/537.36"
-        private const val YANDEX_USER_AGENT = "ru.yandex.translate/21.15.4.21402814 (Xiaomi Redmi K20 Pro; Android 11)"
-        private val yandexId = UUID.randomUUID().toString().replace("-", "")
+        private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+        private const val KEY_TTL_MS = 20 * 60 * 1000L
+        private const val GOOGLE_TRANSLATE_URL = "https://translate-pa.googleapis.com/v1/translateHtml"
+        private const val GOOGLE_KEY_SCRIPT_URL =
+            "https://translate.googleapis.com/_/translate_http/_/js/k=translate_http.tr.en_US.YusFYy3P_ro.O/" +
+                "am=AAg/d=1/exm=el_conf/ed=1/rs=AN8SPfq1Hb8iJRleQqQc8zhdzXmF9E56eQ/m=el_main"
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0"
+        private val KEY_PATTERN = Regex("""['"]x-goog-api-key['"]\s*:\s*['"](\w{39})['"]""", RegexOption.IGNORE_CASE)
 
-        /**
-         * Google answers with one entry per text: either [translation, detected language] or a bare
-         * string. With a single text the outer array may be that entry itself.
-         */
-        internal fun parseGoogle(array: JSONArray, expected: Int): List<String> {
-            if (expected == 1 && array.length() > 0 && array.opt(0) is String) {
-                return listOf(array.optString(0))
-            }
-            val result = List(array.length()) { i ->
-                when (val item = array.opt(i)) {
-                    is JSONArray -> item.optString(0)
-                    else -> item?.toString().orEmpty()
+        /** The key TWP falls back to when the widget script can't be read. */
+        private val FALLBACK_KEY =
+            byteArrayOf(
+                65, 73, 122, 97, 83, 121, 65, 84, 66, 88, 97, 106, 118, 122, 81, 76, 84, 68, 72, 69, 81, 98, 99,
+                112, 113, 48, 73, 104, 101, 48, 118, 87, 68, 72, 109, 79, 53, 50, 48,
+            )
+        private val ENTITY = Regex("&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos|nbsp);")
+        private val LEFTOVER_TAG = Regex("</?(?:a|b|i|pre)(?:\\s[^>]*)?>")
+
+        internal fun escapeHtml(text: String): String =
+            text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&#39;")
+
+        internal fun unescapeHtml(text: String): String =
+            ENTITY.replace(text) { match ->
+                when (val name = match.groupValues[1]) {
+                    "amp" -> "&"
+                    "lt" -> "<"
+                    "gt" -> ">"
+                    "quot" -> "\""
+                    "apos" -> "'"
+                    "nbsp" -> "\u00a0"
+                    else -> {
+                        val code =
+                            if (name.startsWith("#x")) name.substring(2).toIntOrNull(16) else name.substring(1).toIntOrNull()
+                        code?.takeIf { Character.isValidCodePoint(it) }?.let { String(Character.toChars(it)) } ?: match.value
+                    }
                 }
             }
-            check(result.size == expected) { "Google returned ${result.size} of $expected pieces" }
-            return result
+
+        /**
+         * Turns one translated piece back into plain text. Google wraps long texts sentence by sentence
+         * as `<i>original</i> <b>translation</b>`; only the translations are kept.
+         */
+        internal fun cleanGooglePiece(piece: String): String {
+            var result = piece
+            if (result.contains("<pre")) {
+                result = result.replace("</pre>", "")
+                result = result.substring(result.indexOf('>') + 1)
+            }
+            val sentences = mutableListOf<String>()
+            var index = 0
+            while (true) {
+                val start = result.indexOf("<b>", index)
+                if (start == -1) break
+                val end = result.indexOf("<i>", start)
+                if (end == -1) {
+                    sentences.add(result.substring(start + 3))
+                    break
+                }
+                sentences.add(result.substring(start + 3, end))
+                index = end
+            }
+            if (sentences.isNotEmpty()) result = sentences.joinToString(" ")
+            return unescapeHtml(LEFTOVER_TAG.replace(result, ""))
+        }
+
+        /** Google answers `[[translations…], [detected languages…]]`, one translation per piece. */
+        internal fun parseGoogle(array: JSONArray, expected: Int): List<String> {
+            val translations = array.optJSONArray(0) ?: error("Google sent no translations")
+            check(translations.length() == expected) { "Google returned ${translations.length()} of $expected pieces" }
+            return List(expected) { cleanGooglePiece(translations.optString(it)) }
         }
     }
 }
 
 /**
- * Translates the selected page in place with Google or Yandex. A small built-in extension finds the
+ * Translates the selected page in place with Google. A small built-in extension finds the
  * page text and swaps it for the translation; the requests themselves are made here, so the
  * extension needs no access to the translation services. Calling [toggle] on a translated page
  * brings the original back.
@@ -230,7 +287,7 @@ class RufoxPageTranslator(
     val provider: RufoxTranslationProvider
         get() = RufoxTranslationProvider.fromId(settings.rufoxTranslationProvider)
 
-    /** Installs the extension when Google or Yandex is chosen and removes it for Firefox. */
+    /** Installs the extension when Google is chosen and removes it for Firefox. */
     fun apply(engine: Engine) {
         this.engine = engine
         if (provider == RufoxTranslationProvider.FIREFOX) uninstall(engine) else install(engine)
@@ -313,7 +370,7 @@ class RufoxPageTranslator(
 }
 
 /**
- * The "Translate page" menu entry when Google or Yandex is chosen.
+ * The "Translate page" menu entry when Google is chosen.
  *
  * @param translator The in-page translator.
  */
@@ -326,7 +383,7 @@ class RufoxExternalTranslation(private val translator: RufoxPageTranslator) {
     fun open(session: SessionState) = translator.toggle()
 
     companion object {
-        /** Returns the in-page translator when Google or Yandex is chosen, or null when Firefox translates. */
+        /** Returns the in-page translator when Google is chosen, or null when Firefox translates. */
         fun from(translator: RufoxPageTranslator): RufoxExternalTranslation? =
             translator.takeIf { it.provider != RufoxTranslationProvider.FIREFOX }?.let { RufoxExternalTranslation(it) }
     }

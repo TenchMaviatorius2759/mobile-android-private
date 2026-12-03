@@ -3167,7 +3167,7 @@ class Settings(
     var rufoxTranslationProvider by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_rufox_translation_provider),
-            default = "firefox",
+            default = "google",
         )
 
     var lastSavedInFolderGuid by
