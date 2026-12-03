@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,6 +28,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -195,6 +199,17 @@ fun TabsTray(
             }
     }
 
+    // The blur covers only the floating toolbar: from its top edge down to the bottom of the screen.
+    var toolbarTop by remember { mutableFloatStateOf(Float.NaN) }
+    var contentBottom by remember { mutableFloatStateOf(Float.NaN) }
+    val density = LocalDensity.current
+    val blurHeight =
+        if (toolbarTop.isNaN() || contentBottom.isNaN() || contentBottom <= toolbarTop) {
+            0.dp
+        } else {
+            with(density) { (contentBottom - toolbarTop).toDp() }
+        }
+
     Scaffold(
         modifier = modifier.testTag(TabsTrayTestTag.TABS_TRAY),
         snackbarHost = {
@@ -225,6 +240,11 @@ fun TabsTray(
         floatingActionButton = {
             TabManagerFloatingToolbar(
                 state = state,
+                modifier =
+                    Modifier.onGloballyPositioned { coordinates ->
+                        toolbarTop =
+                            if (coordinates.size.height == 0) Float.NaN else coordinates.positionInWindow().y
+                    },
                 onAction = onAction,
                 onOpenNewNormalTabClicked = onOpenNewNormalTabClicked,
                 onOpenNewPrivateTabClicked = onOpenNewPrivateTabClicked,
@@ -244,8 +264,11 @@ fun TabsTray(
             exit = fadeOut(animationSpec = tween()),
         ) {
             RufoxProgressiveBlurBox(
-                blurHeight = 112.dp,
-                modifier = Modifier.padding(paddingValues).fillMaxSize(),
+                blurHeight = blurHeight,
+                modifier =
+                    Modifier.padding(paddingValues).fillMaxSize().onGloballyPositioned { coordinates ->
+                        contentBottom = coordinates.positionInWindow().y + coordinates.size.height
+                    },
             ) {
                 HorizontalPager(
                     modifier = Modifier.fillMaxSize(),

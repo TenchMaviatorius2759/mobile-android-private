@@ -31,10 +31,11 @@ import androidx.compose.ui.unit.dp
 
 private val BlurRadius = 20.dp
 private const val SCRIM_ALPHA = 0.55f
+private const val FULL_BLUR_AT = 0.45f
 
 /**
  * Draws [content] and, over its bottom [blurHeight], a blurred copy of it that fades in towards the
- * bottom edge: a progressive blur behind the floating toolbar. The copy is a recording of the same
+ * bottom edge: a progressive blur inside the floating toolbar's area, starting at its top edge. The copy is a recording of the same
  * frame, so nothing is drawn twice by the content itself. Without RenderEffect (Android 11 and
  * older) the blur is skipped and only the fading scrim remains.
  *
@@ -77,7 +78,7 @@ private fun ProgressiveBlurBand(layer: GraphicsLayer, modifier: Modifier) {
                 .drawWithContent {
                     drawContent()
                     drawRect(
-                        brush = Brush.verticalGradient(0f to Color.Transparent, 0.7f to Color.Black, 1f to Color.Black),
+                        brush = Brush.verticalGradient(0f to Color.Transparent, FULL_BLUR_AT to Color.Black, 1f to Color.Black),
                         blendMode = BlendMode.DstIn,
                     )
                 },
