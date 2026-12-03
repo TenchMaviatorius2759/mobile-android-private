@@ -571,7 +571,7 @@ class BrowserToolbarMiddleware(
                 else ->
                     listOf(
                         BrowserToolbarMenuButton(
-                            icon = DrawableResIcon(iconsR.drawable.mozac_ic_private_mode_fill_24),
+                            icon = DrawableResIcon(R.drawable.rufox_ic_incognito_24),
                             text = StringResText(tabcounterR.string.mozac_browser_menu_new_private_tab),
                             contentDescription =
                                 StringResContentDescription(tabcounterR.string.mozac_browser_menu_new_private_tab),
@@ -784,7 +784,7 @@ class BrowserToolbarMiddleware(
 
             HomeToolbarAction.PrivateMode ->
                 ActionButtonRes(
-                    drawableResId = iconsR.drawable.mozac_ic_private_mode_24,
+                    drawableResId = R.drawable.rufox_ic_incognito_24,
                     contentDescription = R.string.content_description_private_browsing,
                     state =
                         if (browsingModeManager.mode.isPrivate) {

@@ -47,7 +47,7 @@ sealed interface TabCounterMenuItem {
         data class NewPrivateTab(override val onClick: () -> Unit) :
             IconItem(
                 textResource = R.string.add_private_tab,
-                drawableRes = iconsR.drawable.mozac_ic_private_mode_fill_24,
+                drawableRes = R.drawable.rufox_ic_incognito_24,
                 onClick = onClick,
             )
 

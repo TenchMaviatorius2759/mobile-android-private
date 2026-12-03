@@ -15,7 +15,6 @@ import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.base.crash.CrashReporting
 import mozilla.components.feature.privatemode.notification.AbstractPrivateNotificationService
 import mozilla.components.support.base.android.NotificationsDelegate
-import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.HomeActivity
 import org.mozilla.fenix.IntentReceiverActivity
 import org.mozilla.fenix.R
@@ -40,7 +39,7 @@ class PrivateNotificationService : AbstractPrivateNotificationService() {
     override val notificationsDelegate: NotificationsDelegate by lazy { components.notificationsDelegate }
 
     override fun NotificationCompat.Builder.buildNotification() {
-        setSmallIcon(iconsR.drawable.mozac_ic_private_mode_fill_24)
+        setSmallIcon(R.drawable.rufox_ic_incognito_24)
 
         val contentTitle =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import mozilla.components.ui.icons.R as iconsR
 import mozilla.components.ui.tabcounter.TabCounter
 import org.mozilla.fenix.R
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
@@ -139,7 +138,7 @@ internal fun RufoxTabPageSwitcher(
                     stringResource(R.string.tabs_header_private_tabs_counter_title, privateTabCount.toString()),
                 onClick = { onPageClick(Page.PrivateTabs) },
             ) {
-                Icon(painterResource(iconsR.drawable.mozac_ic_private_mode_24), null)
+                Icon(painterResource(R.drawable.rufox_ic_incognito_24), null)
             }
 
             SwitcherItem(

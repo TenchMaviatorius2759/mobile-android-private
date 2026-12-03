@@ -7,6 +7,7 @@ package org.mozilla.fenix.tabstray.ui.tabpage
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -22,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.annotation.FlexibleWindowPreview
 import mozilla.components.compose.base.theme.Theme
 import mozilla.components.compose.draggable.ItemInteractionHandler
-import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.pbmlock.UnlockPrivateTabsTrayScreen
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
@@ -104,8 +104,9 @@ private fun EmptyPrivateTabsPage(modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
-                painter = painterResource(id = iconsR.drawable.mozac_ic_private_mode_fill_72),
+                painter = painterResource(id = R.drawable.rufox_ic_incognito_24),
                 contentDescription = null,
+                modifier = Modifier.size(72.dp),
             )
 
             Text(

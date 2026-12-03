@@ -314,7 +314,7 @@ private fun TabPageBannerTabs(
         contentDescription = privateTabDescription,
         onClick = { onTabPageIndicatorClicked(Page.PrivateTabs) },
     ) {
-        Icon(painterResource(iconsR.drawable.mozac_ic_private_mode_24), null)
+        Icon(painterResource(R.drawable.rufox_ic_incognito_24), null)
     }
 
     BannerTab(
