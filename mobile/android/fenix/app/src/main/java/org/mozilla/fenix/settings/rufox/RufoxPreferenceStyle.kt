@@ -20,6 +20,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceGroupAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as materialR
@@ -32,9 +33,22 @@ import com.google.android.material.R as materialR
 object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
 
     override fun onFragmentViewCreated(fm: FragmentManager, f: Fragment, v: View, savedInstanceState: Bundle?) {
-        val list = (f as? PreferenceFragmentCompat)?.listView ?: return
+        val fragment = f as? PreferenceFragmentCompat ?: return
+        val list = fragment.listView ?: return
+        // The cards already split the sections, so the lines between them only add noise.
+        fragment.setDivider(null)
+        fragment.preferenceScreen?.let(::alignToCard)
         if ((0 until list.itemDecorationCount).any { list.getItemDecorationAt(it) is CardDecoration }) return
         list.addItemDecoration(CardDecoration(list.context))
+    }
+
+    /** Items without an icon start their text at the card's edge instead of leaving room for one. */
+    private fun alignToCard(group: PreferenceGroup) {
+        for (i in 0 until group.preferenceCount) {
+            val preference = group.getPreference(i)
+            if (preference.icon == null) preference.isIconSpaceReserved = false
+            if (preference is PreferenceGroup) alignToCard(preference)
+        }
     }
 
     @SuppressLint("RestrictedApi")
@@ -131,7 +145,7 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
     private const val OUTER_RADIUS_DP = 24f
     private const val INNER_RADIUS_DP = 4f
     private const val SIDE_MARGIN_DP = 16f
-    private const val GAP_DP = 2f
+    private const val GAP_DP = 3f
     private const val AFTER_CARD_DP = 12f
     private const val FULL_ALPHA = 255
     private const val FALLBACK_COLOR = 0x14808080

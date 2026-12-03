@@ -766,7 +766,6 @@
   <!-- Preference category for privacy and security settings -->
   <string name="preferences_category_privacy_security">Приватность и защита</string>
   <!-- Preference for advanced site settings -->
-  <string name="preferences_site_settings">Настройки сайтов</string>
   <!-- Preference for private browsing options -->
   <string name="preferences_private_browsing_options">Приватный просмотр</string>
   <!-- Preference for opening links in a private tab -->
@@ -836,7 +835,6 @@
   <!-- Preference for gestures based actions -->
   <string name="preferences_gestures">Жесты</string>
   <!-- Preference for settings related to visual options -->
-  <string name="preferences_customize">Персонализация</string>
   <!-- Preference description shown in the banner prompting the user to sign in for sync features -->
   <string name="preferences_sign_in_description">Синхронизация вкладок, закладок, паролей и пр.</string>
   <!-- Preference shown instead of account display name while account profile information isn't available yet. -->

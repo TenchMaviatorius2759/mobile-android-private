@@ -170,8 +170,8 @@
     <string name="rufox_about_copied">Details copied</string>
     <string name="rufox_about_footer">Based on Mozilla Firefox and distributed under the Mozilla Public License 2.0. Firefox is a trademark of the Mozilla Foundation; Rufox is not affiliated with Mozilla.</string>
     <string name="rufox_translate_not_ready">The translator is starting, try again in a second</string>
-    <string name="rufox_translate_in_progress">Translating with %1$s…</string>
-    <string name="rufox_translate_done">Translated by %1$s</string>
+    <string name="rufox_translate_in_progress">Translating the page…</string>
+    <string name="rufox_translate_done">Page translated</string>
     <string name="rufox_translate_original">Original shown</string>
     <string name="rufox_translate_show_original">Show original</string>
     <string name="rufox_translate_again">Translate</string>
@@ -279,8 +279,8 @@
     <string name="rufox_secret_persistent_debug_menu">Keep this menu</string>
     <string name="rufox_secret_persistent_debug_menu_summary">Secret settings stay in Settings after a restart</string>
     <string name="pref_key_rufox_general" translatable="false">pref_key_rufox_general</string>
-    <string name="rufox_general_title">General</string>
-    <string name="rufox_general_summary">Language and translator</string>
+    <string name="rufox_general_title">Languages</string>
+    <string name="rufox_general_summary">App language and translator</string>
     <string name="rufox_translator_title">Translator</string>
     <string name="rufox_translator_summary">Google, Yandex or Firefox on the device</string>
     <string name="rufox_customization_sections">Home and tabs</string>
@@ -288,14 +288,10 @@
     <string name="rufox_tab_groups_strip_title">Group tabs as icons</string>
     <string name="rufox_tab_groups_strip_summary">When a tab is in a group, all tabs of that group show up as icons in a row next to the address bar. Hidden while the tab strip with titles is on.</string>
     <string name="rufox_menu_tiles_title">Tiles</string>
-    <string name="rufox_menu_tiles_hint">Tap a tile to replace it, move it or take it out of the menu. Up to 5 tiles fit in the row.</string>
+    <string name="rufox_menu_tiles_hint">Drag a tile onto another to swap them, or down to take it out. To replace a tile, drag an item from the list below onto it. Up to 5 tiles fit in the row.</string>
     <string name="rufox_menu_tiles_add">Add</string>
     <string name="rufox_menu_tiles_reset">Restore tiles</string>
-    <string name="rufox_menu_tiles_replace">Replace</string>
-    <string name="rufox_menu_tiles_move_left">Move left</string>
-    <string name="rufox_menu_tiles_move_right">Move right</string>
-    <string name="rufox_menu_tiles_remove">Remove from menu</string>
-    <string name="rufox_menu_tiles_close">Close</string>
-    <string name="rufox_menu_tiles_pick">Choose a tile</string>
-    <string name="rufox_menu_tiles_none_left">All tiles are already in the menu.</string>
+    <string name="rufox_tab_groups_strip_close_tab">Close tab</string>
+    <string name="rufox_menu_tiles_available">Can be added</string>
+    <string name="rufox_menu_tiles_release_to_remove">Release to take the tile out of the menu</string>
 </resources>

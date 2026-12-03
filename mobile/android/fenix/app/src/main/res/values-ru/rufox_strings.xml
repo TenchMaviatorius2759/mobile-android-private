@@ -172,8 +172,8 @@
     <string name="rufox_about_copied">Сведения скопированы</string>
     <string name="rufox_about_footer">Основан на Mozilla Firefox и распространяется по лицензии Mozilla Public License 2.0. Firefox — товарный знак Mozilla Foundation, Rufox с Mozilla не связан.</string>
     <string name="rufox_translate_not_ready">Переводчик запускается, попробуйте через секунду</string>
-    <string name="rufox_translate_in_progress">Перевод через %1$s…</string>
-    <string name="rufox_translate_done">Переведено: %1$s</string>
+    <string name="rufox_translate_in_progress">Перевожу страницу…</string>
+    <string name="rufox_translate_done">Страница переведена</string>
     <string name="rufox_translate_original">Показан оригинал</string>
     <string name="rufox_translate_show_original">Показать оригинал</string>
     <string name="rufox_translate_again">Перевести</string>
@@ -269,7 +269,7 @@
     <string name="rufox_secret_enable_wayback_machine">Архивная копия на страницах ошибок</string>
     <string name="rufox_secret_enable_wayback_machine_summary">Если сайт не открылся, на странице ошибки будет кнопка с копией из Internet Archive. Адрес страницы при этом уйдёт на archive.org</string>
     <string name="rufox_secret_enable_oled_theme">Чёрная тема (OLED)</string>
-    <string name="rufox_secret_enable_oled_theme_summary">Полностью чёрная тема в «Персонализации»</string>
+    <string name="rufox_secret_enable_oled_theme_summary">Полностью чёрная тема во «Внешнем виде»</string>
     <string name="rufox_secret_enable_pdf_tools">Новые инструменты PDF</string>
     <string name="rufox_secret_enable_pdf_tools_summary">Новый просмотрщик с пометками и заполнением форм</string>
     <string name="rufox_secret_open_links_in_youtube_feature_enabled">Ссылки YouTube в приложении</string>
@@ -280,8 +280,8 @@
     <string name="rufox_secret_enable_debug_drawer_summary">Плавающая кнопка с инструментами разработчика</string>
     <string name="rufox_secret_persistent_debug_menu">Не прятать это меню</string>
     <string name="rufox_secret_persistent_debug_menu_summary">Секретные настройки останутся в настройках после перезапуска</string>
-    <string name="rufox_general_title">Общие</string>
-    <string name="rufox_general_summary">Язык и переводчик</string>
+    <string name="rufox_general_title">Языки</string>
+    <string name="rufox_general_summary">Язык приложения и переводчик</string>
     <string name="rufox_translator_title">Переводчик</string>
     <string name="rufox_translator_summary">Google, Яндекс или Firefox на устройстве</string>
     <string name="rufox_customization_sections">Главная и вкладки</string>
@@ -289,14 +289,12 @@
     <string name="rufox_tab_groups_strip_title">Вкладки группы иконками</string>
     <string name="rufox_tab_groups_strip_summary">Если вкладка в группе, иконки всех вкладок этой группы видны отдельной строкой у адресной строки. Не показывается, пока включена панель вкладок с названиями.</string>
     <string name="rufox_menu_tiles_title">Плитки</string>
-    <string name="rufox_menu_tiles_hint">Нажмите на плитку, чтобы заменить её, передвинуть или убрать из меню. В ряд помещается до 5 плиток.</string>
+    <string name="rufox_menu_tiles_hint">Перетащите плитку на другую, чтобы поменять их местами, или вниз, чтобы убрать. Чтобы заменить плитку, перетащите на неё пункт из списка ниже. В ряд помещается до 5 плиток.</string>
     <string name="rufox_menu_tiles_add">Добавить</string>
     <string name="rufox_menu_tiles_reset">Вернуть плитки</string>
-    <string name="rufox_menu_tiles_replace">Заменить</string>
-    <string name="rufox_menu_tiles_move_left">Левее</string>
-    <string name="rufox_menu_tiles_move_right">Правее</string>
-    <string name="rufox_menu_tiles_remove">Убрать из меню</string>
-    <string name="rufox_menu_tiles_close">Закрыть</string>
-    <string name="rufox_menu_tiles_pick">Выберите плитку</string>
-    <string name="rufox_menu_tiles_none_left">Все плитки уже в меню.</string>
+    <string name="preferences_site_settings">Разрешения сайтов</string>
+    <string name="preferences_customize">Внешний вид</string>
+    <string name="rufox_tab_groups_strip_close_tab">Закрыть вкладку</string>
+    <string name="rufox_menu_tiles_available">Можно поставить</string>
+    <string name="rufox_menu_tiles_release_to_remove">Отпустите, чтобы убрать плитку из меню</string>
 </resources>
