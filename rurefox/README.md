@@ -33,6 +33,15 @@ rurefox/scripts/update-firefox.sh FIREFOX-ANDROID_162_0_RELEASE
 его нужно разрешить и выполнить `git rebase --continue`. Потом
 `git push --force-with-lease origin main upstream-snapshots`.
 
+То же самое раз в неделю делает workflow «Обновление Firefox»
+(`.github/workflows/rurefox-upstream.yml`), его можно запустить и вручную
+из вкладки Actions. Он не трогает `main`: результат ложится в ветки
+`upstream/<версия>` и `upstream/<версия>-snapshot`, по ним собирается APK,
+а в issue приходит отчёт `rurefox/scripts/scan-upstream.py` — что Mozilla
+добавила из телеметрии, трекеров, библиотек сбора данных и разрешений — и
+команда, которой новая версия принимается в `main`. При конфликте ветки не
+будет, а в issue перечислены файлы, которые нужно свести вручную.
+
 Известный конфликт: манифесты `src/beta` и `src/release` в
 `mobile/android/fenix/app/`. Mozilla правит в них атрибуты `sharedUserId`,
 а мы их убрали. Оставляйте нашу версию (во время rebase это `--theirs`):

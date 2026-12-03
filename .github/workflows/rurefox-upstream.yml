@@ -1,0 +1,186 @@
+# Переход на новую версию Firefox по расписанию.
+#
+# Раз в неделю ищет новый релизный тег Firefox для Android. Если он есть:
+#   1. переносит наши коммиты на новый снимок (rurefox/scripts/update-firefox.sh);
+#   2. ищет в изменениях Mozilla новые трекеры, библиотеки сбора данных,
+#      адреса телеметрии и разрешения (rurefox/scripts/scan-upstream.py);
+#   3. кладёт результат в ветки upstream/<версия> и upstream/<версия>-snapshot,
+#      main не трогает;
+#   4. запускает «Релиз» на ветке upstream/<версия>: APK будет во вложениях запуска;
+#   5. заводит issue с отчётом и командой, которой новая версия принимается в main.
+#
+# Если правки Mozilla и наши задели одни строки, ветка не создаётся, а в issue
+# перечислены файлы с конфликтом: их нужно свести вручную (rurefox/README.md).
+name: Обновление Firefox
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Тег Firefox, например FIREFOX-ANDROID_162_0_RELEASE. Пусто — самый новый"
+        required: false
+
+concurrency:
+  group: upstream
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: https://github.com/mozilla-firefox/firefox
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Найти новый тег Firefox
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          else
+            tag=$(git ls-remote --tags --refs "$UPSTREAM" 'refs/tags/FIREFOX-ANDROID_*_RELEASE' \
+              | sed 's#.*refs/tags/##' \
+              | grep -E '^FIREFOX-ANDROID_[0-9]+(_[0-9]+)*_RELEASE$' \
+              | sort -V | tail -1)
+          fi
+          if [ -z "$tag" ]; then
+            echo "::error::Не удалось найти тег Firefox"
+            exit 1
+          fi
+          version="${tag#FIREFOX-ANDROID_}"
+          version="${version%_RELEASE}"
+          version="${version//_/.}"
+          current=$(git log -1 --format=%s origin/upstream-snapshots | sed 's/^Firefox для Android //')
+          skip=false
+          if [ "$version" = "$current" ]; then
+            echo "Firefox $version уже в main"
+            skip=true
+          elif git ls-remote --exit-code --heads origin "upstream/$version" >/dev/null; then
+            echo "Ветка upstream/$version уже есть, её осталось принять"
+            skip=true
+          fi
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "current=$current"
+            echo "skip=$skip"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Подготовить git
+        if: steps.tag.outputs.skip == 'false'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git branch -f upstream-snapshots origin/upstream-snapshots
+          python3 -m pip install --quiet --break-system-packages cryptography
+
+      - name: Перенести наши коммиты на новый Firefox
+        id: rebase
+        if: steps.tag.outputs.skip == 'false'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          old=$(git rev-parse upstream-snapshots)
+          echo "old=$old" >> "$GITHUB_OUTPUT"
+          status=ok
+          if ! rurefox/scripts/update-firefox.sh "$TAG" > update.log 2>&1; then
+            if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
+              status=conflict
+              git diff --name-only --diff-filter=U > conflicts.txt
+              git rebase --abort
+            else
+              status=guard
+            fi
+          fi
+          cat update.log
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+
+      - name: Поискать новую слежку
+        id: scan
+        if: steps.tag.outputs.skip == 'false'
+        env:
+          OLD: ${{ steps.rebase.outputs.old }}
+        run: |
+          alarm=false
+          python3 rurefox/scripts/scan-upstream.py "$OLD" upstream-snapshots --report scan.md || alarm=true
+          cat scan.md >> "$GITHUB_STEP_SUMMARY"
+          echo "alarm=$alarm" >> "$GITHUB_OUTPUT"
+
+      - name: Отправить ветки и запустить сборку
+        if: steps.tag.outputs.skip == 'false' && steps.rebase.outputs.status != 'conflict'
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          git push --force origin "main:refs/heads/upstream/$VERSION" \
+            "upstream-snapshots:refs/heads/upstream/$VERSION-snapshot"
+          gh workflow run rurefox-release.yml --ref "upstream/$VERSION"
+
+      - name: Завести issue с отчётом
+        if: steps.tag.outputs.skip == 'false'
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+          CURRENT: ${{ steps.tag.outputs.current }}
+          STATUS: ${{ steps.rebase.outputs.status }}
+          ALARM: ${{ steps.scan.outputs.alarm }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "Вышел Firefox для Android $VERSION, в Rufox сейчас $CURRENT."
+            echo
+            case "$STATUS" in
+              ok)
+                echo "Наши коммиты перенеслись без конфликтов, проверка вырезанных функций прошла."
+                echo "Сборка APK запущена на ветке \`upstream/$VERSION\`: он появится во вложениях запуска «Релиз»."
+                ;;
+              guard)
+                echo "Коммиты перенеслись, но **проверка вырезанных функций не прошла**: Mozilla поменяла код,"
+                echo "который Rufox вырезает. Ветка \`upstream/$VERSION\` отправлена, поправьте её до приёма."
+                echo
+                echo '```'
+                tail -30 update.log
+                echo '```'
+                ;;
+              conflict)
+                echo "**Конфликт:** Mozilla поменяла те же строки, что и мы. Ветка не создана."
+                echo "Запустите \`rurefox/scripts/update-firefox.sh FIREFOX-ANDROID_${VERSION//./_}_RELEASE\` у себя"
+                echo "и сведите эти файлы:"
+                echo
+                sed 's/^/- /' conflicts.txt
+                ;;
+            esac
+            echo
+            if [ "$ALARM" = "true" ]; then
+              echo "> [!WARNING]"
+              echo "> Найдены новые библиотеки сбора данных или разрешения. Разберите их до релиза."
+              echo
+            fi
+            cat scan.md
+            if [ "$STATUS" != "conflict" ]; then
+              echo
+              echo "Принять новую версию в main, когда APK проверен:"
+              echo
+              echo '```sh'
+              echo "git fetch private upstream/$VERSION upstream/$VERSION-snapshot"
+              echo "git push --force-with-lease private private/upstream/$VERSION:main private/upstream/$VERSION-snapshot:upstream-snapshots"
+              echo '```'
+            fi
+            echo
+            echo "Журнал: $RUN_URL"
+          } > issue.md
+          cat issue.md >> "$GITHUB_STEP_SUMMARY"
+          gh issue create --title "Firefox $VERSION: обновление Rufox" --body-file issue.md \
+            || echo "::warning::Issues в репозитории выключены, отчёт есть в сводке запуска"

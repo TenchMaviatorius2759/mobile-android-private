@@ -75,6 +75,11 @@ fi
 echo "$upstream_commit" > rurefox/UPSTREAM_COMMIT
 git commit --quiet -m "Firefox $version: обновить UPSTREAM_COMMIT" rurefox/UPSTREAM_COMMIT
 
+echo "Что Mozilla добавила с точки зрения слежки:"
+if ! python3 rurefox/scripts/scan-upstream.py "$old" "$new"; then
+  echo "Внимание: новые библиотеки сбора данных или разрешения, разберите их до релиза." >&2
+fi
+
 python3 rurefox/scripts/ministry_ca.py check-tree
 if ! python3 rurefox/scripts/check-removed-features.py; then
   echo >&2
