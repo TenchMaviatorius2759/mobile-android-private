@@ -60,12 +60,20 @@ mkdir -p "$MOZBUILD_STATE_PATH" "$GRADLE_USER_HOME" "$work/sccache"
   echo "RUREFOX_OBJDIR=$work/obj"
 } >> "${GITHUB_ENV:-/dev/null}"
 
-# gradle.properties в дереве просит -Xmx7g при ~7,7 ГБ памяти у раннера.
-cat > "$GRADLE_USER_HOME/gradle.properties" <<'GRADLE'
-org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC -XX:ReservedCodeCacheSize=256m
-org.gradle.workers.max=2
-kotlin.daemon.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g
+# gradle.properties в дереве просит -Xmx7g. У приватных репозиториев раннер с ~7,7 ГБ памяти,
+# у публичных — с 16 ГБ, и на нём R8 уже не помещается в 4 ГБ кучи.
+mem_gb=$(awk '/MemTotal/ { printf "%d", $2 / 1024 / 1024 }' /proc/meminfo)
+if [ "$mem_gb" -ge 15 ]; then
+  gradle_heap=8g; kotlin_heap=4g; workers=4
+else
+  gradle_heap=4g; kotlin_heap=3g; workers=2
+fi
+cat > "$GRADLE_USER_HOME/gradle.properties" <<GRADLE
+org.gradle.jvmargs=-Xmx$gradle_heap -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC -XX:ReservedCodeCacheSize=256m
+org.gradle.workers.max=$workers
+kotlin.daemon.jvmargs=-Xmx$kotlin_heap -XX:MaxMetaspaceSize=1g
 GRADLE
+echo "Память раннера: $mem_gb ГБ, Gradle -Xmx$gradle_heap, Kotlin -Xmx$kotlin_heap"
 
 cat > "$MOZBUILD_STATE_PATH/machrc" <<'MACHRC'
 [build]
