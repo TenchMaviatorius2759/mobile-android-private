@@ -55,7 +55,8 @@ jobs:
             tag=$(git ls-remote --tags --refs "$UPSTREAM" 'refs/tags/FIREFOX-ANDROID_*_RELEASE' \
               | sed 's#.*refs/tags/##' \
               | grep -E '^FIREFOX-ANDROID_[0-9]+(_[0-9]+)*_RELEASE$' \
-              | sort -V | tail -1)
+              | awk '{ v = $0; sub(/^FIREFOX-ANDROID_/, "", v); sub(/_RELEASE$/, "", v); gsub(/_/, ".", v); print v, $0 }' \
+              | sort -V -k1,1 | tail -1 | cut -d' ' -f2)
           fi
           if [ -z "$tag" ]; then
             echo "::error::Не удалось найти тег Firefox"
