@@ -28,3 +28,10 @@
 
 # Keep code generated from Glean Metrics
 -keep class org.mozilla.fenix.GleanMetrics.** {  *; }
+
+# Rufox: protobuf-lite reads the fields of generated messages by reflection. Without this R8
+# dropped CustomizedMenuRecord.schemaVersion_, the menu customization could not be read and
+# every change in "Customize menu" was lost.
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite {
+    <fields>;
+}

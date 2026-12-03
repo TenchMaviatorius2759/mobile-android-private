@@ -4,7 +4,8 @@
 
 package org.mozilla.fenix.components.menu.compose.customize
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,29 +15,34 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import mozilla.components.compose.base.text.value
 import mozilla.components.compose.menu.data.MenuItem
 import mozilla.components.compose.menu.ui.MenuItemIconRes
@@ -52,15 +58,27 @@ import org.mozilla.fenix.components.menu.configuration.RufoxMenuTiles
  */
 internal data class RufoxTilePreview(val id: String, val item: MenuItem?)
 
+/** Where a dragged tile came from: a tile in the row, or an item from the list of tiles to add. */
+private sealed interface DragSource {
+    data class Tile(val index: Int) : DragSource
+    data class Candidate(val id: String) : DragSource
+}
+
+private const val CANDIDATES_PER_ROW = 4
+private const val DRAGGED_SCALE = 1.08f
+private const val DRAGGED_ALPHA = 0.92f
+
 /**
- * Lets the user pick the tiles of the browser menu: tap a tile to replace it, move it or take it
- * out, or add one while there is room.
+ * Lets the user pick the tiles of the browser menu with drags only: drag a tile onto another to
+ * swap them, drag a tile down to take it out, drag an item from the list below onto a tile to
+ * replace it or onto "+" to add it.
  *
  * @param tileIds Ids of the tiles shown now, in order.
  * @param previews Every tile that can be picked, in the order to offer them.
  * @param onTilesChange Called with the new ids of the tiles to show.
  * @param modifier The [Modifier] for the editor.
  */
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 internal fun RufoxMenuTilesEditor(
     tileIds: List<String>,
@@ -69,8 +87,102 @@ internal fun RufoxMenuTilesEditor(
     modifier: Modifier = Modifier,
 ) {
     val byId = remember(previews) { previews.associateBy { it.id } }
-    var editedIndex by remember { mutableStateOf<Int?>(null) }
-    var pickingFor by remember { mutableStateOf<Int?>(null) }
+    val candidates = previews.filter { it.id !in tileIds && it.item != null }
+    val canAdd = tileIds.size < RufoxMenuTiles.MAX_TILES
+
+    val tileBounds = remember { mutableStateMapOf<Int, Rect>() }
+    val candidateBounds = remember { mutableStateMapOf<String, Rect>() }
+    var addBounds by remember { mutableStateOf<Rect?>(null) }
+    var rowBounds by remember { mutableStateOf<Rect?>(null) }
+
+    var source by remember { mutableStateOf<DragSource?>(null) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+
+    val currentIds by rememberUpdatedState(tileIds)
+    val currentChange by rememberUpdatedState(onTilesChange)
+
+    fun dropPoint(): Offset? {
+        val start =
+            when (val s = source) {
+                is DragSource.Tile -> tileBounds[s.index]
+                is DragSource.Candidate -> candidateBounds[s.id]
+                null -> null
+            } ?: return null
+        return start.center + dragOffset
+    }
+
+    fun hoveredTile(): Int? {
+        val point = dropPoint() ?: return null
+        return tileBounds.entries.firstOrNull { (index, rect) ->
+            rect.contains(point) && source != DragSource.Tile(index)
+        }?.key
+    }
+
+    fun isOverAdd(): Boolean {
+        val point = dropPoint() ?: return false
+        return currentIds.size < RufoxMenuTiles.MAX_TILES && addBounds?.contains(point) == true
+    }
+
+    fun isRemoving(): Boolean {
+        val point = dropPoint() ?: return false
+        val row = rowBounds ?: return false
+        return source is DragSource.Tile && point.y > row.bottom + row.height * 0.25f
+    }
+
+    fun drop() {
+        val ids = currentIds
+        val target = hoveredTile()
+        when (val s = source) {
+            is DragSource.Tile ->
+                when {
+                    target != null -> currentChange(ids.swap(s.index, target))
+                    isRemoving() && ids.size > 1 -> currentChange(ids.filterIndexed { i, _ -> i != s.index })
+                }
+            is DragSource.Candidate ->
+                when {
+                    target != null -> currentChange(ids.toMutableList().also { it[target] = s.id })
+                    isOverAdd() -> currentChange(ids + s.id)
+                }
+            null -> Unit
+        }
+        source = null
+        dragOffset = Offset.Zero
+    }
+
+    fun Modifier.draggable(from: DragSource): Modifier =
+        pointerInput(from) {
+            detectDragGestures(
+                onDragStart = {
+                    source = from
+                    dragOffset = Offset.Zero
+                },
+                onDrag = { change, amount ->
+                    change.consume()
+                    dragOffset += amount
+                },
+                onDragEnd = { drop() },
+                onDragCancel = {
+                    source = null
+                    dragOffset = Offset.Zero
+                },
+            )
+        }
+
+    fun Modifier.followDrag(from: DragSource): Modifier =
+        if (source == from) {
+            zIndex(1f).graphicsLayer {
+                translationX = dragOffset.x
+                translationY = dragOffset.y
+                scaleX = DRAGGED_SCALE
+                scaleY = DRAGGED_SCALE
+                alpha = DRAGGED_ALPHA
+            }
+        } else {
+            this
+        }
+
+    val hovered = hoveredTile()
+    val removing = isRemoving()
 
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
@@ -79,76 +191,84 @@ internal fun RufoxMenuTilesEditor(
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = stringResource(R.string.rufox_menu_tiles_hint),
+            text = stringResource(if (removing) R.string.rufox_menu_tiles_release_to_remove else R.string.rufox_menu_tiles_hint),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (removing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+
+        val cells = tileIds.size + if (canAdd) 1 else 0
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .zIndex(if (source is DragSource.Tile) 1f else 0f)
+                    .onGloballyPositioned { rowBounds = it.boundsInRoot() },
+        ) {
             tileIds.forEachIndexed { index, id ->
+                val from = DragSource.Tile(index)
                 TileCell(
                     preview = byId[id],
                     position = index,
-                    count = tileIds.size + if (tileIds.size < RufoxMenuTiles.MAX_TILES) 1 else 0,
-                    onClick = { editedIndex = index },
-                    modifier = Modifier.weight(1f),
+                    count = cells,
+                    highlighted = hovered == index,
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .onGloballyPositioned { tileBounds[index] = it.boundsInRoot() }
+                            .draggable(from)
+                            .followDrag(from),
                 )
             }
-            if (tileIds.size < RufoxMenuTiles.MAX_TILES) {
+            if (canAdd) {
                 TileCell(
                     preview = null,
                     position = tileIds.size,
-                    count = tileIds.size + 1,
-                    onClick = { pickingFor = tileIds.size },
-                    modifier = Modifier.weight(1f),
+                    count = cells,
+                    highlighted = isOverAdd(),
+                    modifier = Modifier.weight(1f).onGloballyPositioned { addBounds = it.boundsInRoot() },
                 )
             }
         }
+        // Drop stale bounds of tiles that are gone, so a drop can't land on them.
+        SideEffect { tileBounds.keys.filter { it >= tileIds.size }.forEach { tileBounds.remove(it) } }
+
+        if (candidates.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.rufox_menu_tiles_available),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+            )
+            candidates.chunked(CANDIDATES_PER_ROW).forEach { row ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                ) {
+                    row.forEach { candidate ->
+                        val from = DragSource.Candidate(candidate.id)
+                        CandidateCell(
+                            preview = candidate,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .onGloballyPositioned { candidateBounds[candidate.id] = it.boundsInRoot() }
+                                    .draggable(from)
+                                    .followDrag(from),
+                        )
+                    }
+                    repeat(CANDIDATES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+
         TextButton(
             onClick = { onTilesChange(RufoxMenuTiles.defaultIds) },
             modifier = Modifier.align(Alignment.End),
         ) {
             Text(stringResource(R.string.rufox_menu_tiles_reset))
         }
-    }
-
-    editedIndex?.let { index ->
-        TileActionsDialog(
-            title = byId[tileIds[index]]?.item?.title?.text?.value.orEmpty(),
-            canMoveLeft = index > 0,
-            canMoveRight = index < tileIds.lastIndex,
-            canRemove = tileIds.size > 1,
-            onReplace = {
-                editedIndex = null
-                pickingFor = index
-            },
-            onMoveLeft = {
-                editedIndex = null
-                onTilesChange(tileIds.swap(index, index - 1))
-            },
-            onMoveRight = {
-                editedIndex = null
-                onTilesChange(tileIds.swap(index, index + 1))
-            },
-            onRemove = {
-                editedIndex = null
-                onTilesChange(tileIds.filterIndexed { i, _ -> i != index })
-            },
-            onDismiss = { editedIndex = null },
-        )
-    }
-
-    pickingFor?.let { index ->
-        TilePickerDialog(
-            choices = previews.filter { it.id !in tileIds && it.item != null },
-            onPick = { picked ->
-                pickingFor = null
-                val updated = tileIds.toMutableList()
-                if (index < updated.size) updated[index] = picked else updated.add(picked)
-                onTilesChange(updated)
-            },
-            onDismiss = { pickingFor = null },
-        )
     }
 }
 
@@ -157,7 +277,7 @@ private fun TileCell(
     preview: RufoxTilePreview?,
     position: Int,
     count: Int,
-    onClick: () -> Unit,
+    highlighted: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val outer = 20.dp
@@ -170,9 +290,10 @@ private fun TileCell(
             bottomEnd = if (position == count - 1) outer else inner,
         )
     Surface(
-        onClick = onClick,
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color =
+            if (highlighted) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+        border = if (highlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         modifier = modifier.heightIn(min = 76.dp),
     ) {
         Column(
@@ -189,6 +310,25 @@ private fun TileCell(
                 Spacer(Modifier.height(6.dp))
                 TileLabel(preview.item?.title?.text?.value ?: preview.id)
             }
+        }
+    }
+}
+
+@Composable
+private fun CandidateCell(preview: RufoxTilePreview, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.heightIn(min = 68.dp),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+        ) {
+            TileIcon(preview.item)
+            Spacer(Modifier.height(4.dp))
+            TileLabel(preview.item?.title?.text?.value ?: preview.id)
         }
     }
 }
@@ -211,94 +351,6 @@ private fun TileLabel(text: String) {
         textAlign = TextAlign.Center,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-    )
-}
-
-@Suppress("LongParameterList")
-@Composable
-private fun TileActionsDialog(
-    title: String,
-    canMoveLeft: Boolean,
-    canMoveRight: Boolean,
-    canRemove: Boolean,
-    onReplace: () -> Unit,
-    onMoveLeft: () -> Unit,
-    onMoveRight: () -> Unit,
-    onRemove: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                ActionRow(iconsR.drawable.mozac_ic_arrow_clockwise_24, R.string.rufox_menu_tiles_replace, true, onReplace)
-                ActionRow(iconsR.drawable.mozac_ic_back_24, R.string.rufox_menu_tiles_move_left, canMoveLeft, onMoveLeft)
-                ActionRow(iconsR.drawable.mozac_ic_forward_24, R.string.rufox_menu_tiles_move_right, canMoveRight, onMoveRight)
-                ActionRow(iconsR.drawable.mozac_ic_delete_24, R.string.rufox_menu_tiles_remove, canRemove, onRemove)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.rufox_menu_tiles_close)) }
-        },
-    )
-}
-
-@Composable
-private fun ActionRow(icon: Int, label: Int, enabled: Boolean, onClick: () -> Unit) {
-    val color =
-        if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(vertical = 12.dp),
-    ) {
-        Icon(painterResource(icon), contentDescription = null, tint = color)
-        Spacer(Modifier.width(16.dp))
-        Text(stringResource(label), color = color, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
-private fun TilePickerDialog(
-    choices: List<RufoxTilePreview>,
-    onPick: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.rufox_menu_tiles_pick)) },
-        text = {
-            if (choices.isEmpty()) {
-                Text(stringResource(R.string.rufox_menu_tiles_none_left))
-            } else {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    choices.forEach { choice ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(role = Role.Button) { onPick(choice.id) }
-                                    .padding(vertical = 12.dp),
-                        ) {
-                            TileIcon(choice.item)
-                            Spacer(Modifier.width(16.dp))
-                            Text(
-                                text = choice.item?.title?.text?.value ?: choice.id,
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.rufox_menu_tiles_close)) }
-        },
     )
 }
 
