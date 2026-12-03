@@ -25,7 +25,7 @@
     <string name="rufox_container_badge_description">Container: %1$s</string>
     <string name="pref_key_rufox_containers" translatable="false">pref_key_rufox_containers</string>
     <string name="rufox_containers_title">Containers</string>
-    <string name="rufox_containers_summary">Separate cookies and sign-ins for different tasks</string>
+    <string name="rufox_containers_summary">Separate logins to the same sites: for work, banking and shopping</string>
     <string name="rufox_containers_intro">Each container keeps its own cookies, sign-ins and site data. A site opened in “Banking” can’t see what you do in “Shopping”. To open a link in a container, long-press it.</string>
     <string name="rufox_containers_no_tabs">No open tabs</string>
     <string name="rufox_containers_new_tab">New tab</string>
@@ -41,7 +41,7 @@
     <string name="rufox_containers_cleared">Container data cleared</string>
     <string name="pref_key_rufox_cookies" translatable="false">pref_key_rufox_cookies</string>
     <string name="rufox_cookies_title">Cookies</string>
-    <string name="rufox_cookies_summary_pref">See and delete cookies by site</string>
+    <string name="rufox_cookies_summary_pref">See and delete each site’s cookies</string>
     <string name="rufox_cookies_search">Search by site or name</string>
     <string name="rufox_cookies_summary">Cookies: %1$d · sites: %2$d</string>
     <string name="rufox_cookies_empty">No cookies stored in normal browsing</string>
@@ -86,7 +86,7 @@
     <string name="rufox_home_wallpaper_files">From files</string>
     <string name="rufox_home_wallpaper_remove">Remove wallpaper</string>
     <string name="rufox_home_wallpaper_dim">Darken wallpaper</string>
-    <string name="rufox_home_wallpaper_note">The picture is copied into the browser without location and camera details. It blurs while the keyboard is open.</string>
+    <string name="rufox_home_wallpaper_note">The picture is copied into the browser without location and camera data. It blurs while the keyboard is open or you are searching.</string>
     <string name="rufox_home_wallpaper_failed">Couldn’t open this picture. Pick a JPEG, PNG or WebP image up to 40 MB.</string>
     <string name="rufox_home_sections">On the homepage</string>
     <string name="rufox_home_show_title">Rufox title</string>
@@ -108,14 +108,12 @@
     <string name="rufox_tracking_check_show">Show settings</string>
     <string name="rufox_tracking_check_hide">Hide</string>
     <string name="rufox_view_source">View page source</string>
-    <string name="pref_key_rufox_translation_provider" translatable="false">pref_key_rufox_translation_provider</string>
+    <string name="pref_key_rufox_translation_provider" translatable="false">pref_key_rufox_translator</string>
     <string name="rufox_translation_provider_header">Translation provider</string>
     <string name="rufox_translation_provider_firefox">Firefox, on this device</string>
-    <string name="rufox_translation_provider_firefox_desc">Pages are translated on the phone and nothing is sent anywhere. Needs downloaded language models.</string>
+    <string name="rufox_translation_provider_firefox_desc">Translated on the phone, nothing is sent anywhere. Languages have to be downloaded first.</string>
     <string name="rufox_translation_provider_google">Google Translate</string>
-    <string name="rufox_translation_provider_google_desc">Translates the page right here. The page text is sent to Google, cookies and the address are not.</string>
-    <string name="rufox_translation_provider_yandex">Yandex Translate</string>
-    <string name="rufox_translation_provider_yandex_desc">Translates the page right here. The page text is sent to Yandex, cookies and the address are not.</string>
+    <string name="rufox_translation_provider_google_desc">The text changes right on the page, no translator site opens. Google gets only the text, without the page address or cookies.</string>
     <string name="pref_key_rufox_dark_mode" translatable="false">pref_key_rufox_dark_mode</string>
     <string name="pref_key_rufox_site_dark_mode" translatable="false">pref_key_rufox_site_dark_mode</string>
     <string name="pref_key_rufox_dark_mode_exceptions" translatable="false">pref_key_rufox_dark_mode_exceptions</string>
@@ -135,7 +133,7 @@
     <string name="rufox_dark_mode_site_enable">Dark theme on this site</string>
     <string name="pref_key_rufox_ministry_certs" translatable="false">pref_key_rufox_ministry_certs</string>
     <string name="rufox_ministry_title">Ministry certificates</string>
-    <string name="rufox_ministry_summary">Trust in the Russian Ministry of Digital Development CA</string>
+    <string name="rufox_ministry_summary">So that sites with Russian certificates open, such as Sberbank Online</string>
     <string name="rufox_ministry_zone_ru">.ru zone</string>
     <string name="rufox_ministry_zone_rf">.рф zone</string>
     <string name="rufox_ministry_zone_su">.su zone</string>
@@ -179,8 +177,8 @@
     <string name="rufox_translate_close">Close</string>
     <string name="pref_key_rufox_debug_log" translatable="false">pref_key_rufox_debug_log_screen</string>
     <string name="rufox_debug_log_title">Debug log</string>
-    <string name="rufox_debug_log_summary_off">Off. Records what happens in the browser to track down bugs</string>
-    <string name="rufox_debug_log_summary_on">On: recording</string>
+    <string name="rufox_debug_log_summary_off">Off. Turn it on when you hit a bug: the log shows what led to it</string>
+    <string name="rufox_debug_log_summary_on">Recording</string>
     <string name="rufox_debug_log_enable">Record debug log</string>
     <string name="rufox_debug_log_logcat">Add the Android system log when sharing</string>
     <string name="rufox_debug_log_note">Size: %1$s. Records app events, store actions, screen changes and crashes. Addresses are cut to the site, the log stays on this device until you share it. For more detail from the engine turn on “Enable Gecko logs”, right below the debug log in Settings.</string>
@@ -189,7 +187,7 @@
     <string name="rufox_debug_log_mark">Mark</string>
     <string name="rufox_debug_log_clear">Clear</string>
     <string name="rufox_debug_log_filter">Filter</string>
-    <string name="rufox_debug_log_empty">Empty. Turn the log on and repeat the steps that lead to the bug.</string>
+    <string name="rufox_debug_log_empty">The log is empty. Turn recording on and repeat what led to the bug.</string>
     <!-- Secret settings -->
     <string name="rufox_secret_settings_category_toolbar_title">Toolbar</string>
     <string name="rufox_secret_settings_category_search_title">Search</string>

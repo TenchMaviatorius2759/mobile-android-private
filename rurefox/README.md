@@ -4,7 +4,7 @@ Rufox — личная сборка Firefox для Android: сертификат
 российских сайтов, своя домашняя страница с ярлыками и обоями,
 экспорт закладок в HTML, вкладки в стиле Chrome со свайпом между обычными
 и инкогнито, контейнеры, менеджер cookie, тёмная тема сайтов,
-многопоточные загрузки, перевод Google и Яндекса на странице, просмотр исходного кода и экран
+многопоточные загрузки, перевод Google на странице, просмотр исходного кода и экран
 about:config с описаниями. Без телеметрии, рекламы, отчётов о сбоях,
 аккаунта Mozilla и библиотек Google.
 
@@ -67,7 +67,7 @@ git rebase --continue
 | Исходный код страницы в меню | `fenix/browser/menu/ViewSourceMenuItemProvider.kt` |
 | Выбор провайдера перевода | `fenix/translations/` |
 | Тёмная тема для сайтов | `fenix/darkmode/`, `assets/extensions/darkreader/`, `rurefox/darkreader/` |
-| Progressive blur под нижней панелью вкладок | `tabstray/ui/tabstray/RufoxProgressiveBlur.kt`, `toolbar/RufoxToolbarFade.kt` |
+| Progressive blur в полосе плавающей панели вкладок | `tabstray/ui/tabstray/RufoxProgressiveBlur.kt`, `toolbar/RufoxToolbarFade.kt` |
 | Многопоточная загрузка больших файлов | `feature/downloads/SegmentedDownload.kt` в android-components |
 | Сертификаты Минцифры: выпускающие УЦ, закреплённая цепочка, настройки | `security/certverifier/RurefoxMinistryPolicy.cpp`, `fenix/settings/rufox/RufoxMinistryCerts*.kt` |
 | Низ страницы больше не прячется под панелью, меню счётчика вкладок не зависает | `utils/Settings.kt`, `BrowserToolbarMiddleware.kt` |
