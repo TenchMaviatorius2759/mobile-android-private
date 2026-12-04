@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -1130,14 +1132,16 @@ class BrowserToolbarMiddleware(
         return when (translator.provider) {
             RufoxTranslationProvider.GOOGLE,
             RufoxTranslationProvider.YANDEX,
-            -> translator.canTranslate(browserStore.state.selectedTab?.content?.url)
+            -> translator.shouldOffer(browserStore.state.selectedTab?.content?.url)
             RufoxTranslationProvider.FIREFOX -> browserScreenStore.state.pageTranslationStatus.isTranslationPossible
         }
     }
 
     private fun observeRufoxTranslateAvailability(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
+        val translator = uiContext.components.core.rufoxPageTranslator
         browserStore.observeWhileActive {
-            distinctUntilChangedBy { uiContext.components.core.rufoxPageTranslator.canTranslate(it.selectedTab?.content?.url) }
+            this.combine(translator.pageLanguages) { state, _ -> translator.shouldOffer(state.selectedTab?.content?.url) }
+                .distinctUntilChanged()
                 .collect { updateEndPageActions(store) }
         }
     }

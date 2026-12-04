@@ -62,7 +62,11 @@ async function toggle(message) {
   }
 }
 
-browser.runtime.onMessage.addListener(message => {
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (message && message.cmd === "lang") {
+    reportLanguage(message, sender);
+    return undefined;
+  }
   if (!message || message.cmd !== "tr" || !Array.isArray(message.texts)) {
     return undefined;
   }
@@ -84,5 +88,14 @@ browser.runtime.onMessage.addListener(message => {
     }, TIMEOUT_MS);
   });
 });
+
+function reportLanguage(message, sender) {
+  const url = sender.tab && sender.frameId === 0 ? sender.tab.url : null;
+  const lang = String(message.lang || "");
+  if (!port || !url || url.length > 4096 || !/^[a-z]{2,3}$/.test(lang)) {
+    return;
+  }
+  port.postMessage({ cmd: "lang", url, lang });
+}
 
 connect();

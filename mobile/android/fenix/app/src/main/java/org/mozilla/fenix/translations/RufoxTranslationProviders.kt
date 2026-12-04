@@ -11,6 +11,9 @@ import androidx.annotation.StringRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mozilla.components.browser.state.state.SessionState
@@ -303,6 +306,10 @@ class RufoxPageTranslator(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var engine: Engine? = null
     private var port: Port? = null
+    private val _pageLanguages = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** Languages of recently opened pages, by address, as guessed on the device by the extension. */
+    val pageLanguages: StateFlow<Map<String, String>> = _pageLanguages
 
     private val handler =
         object : MessageHandler {
@@ -318,6 +325,7 @@ class RufoxPageTranslator(
                 val json = message as? JSONObject ?: return
                 when (json.optString("cmd")) {
                     "tr" -> scope.launch { answer(json, port) }
+                    "lang" -> rememberLanguage(json.optString("url"), json.optString("lang"))
                     "error" -> logger.warn("Page translation failed: ${json.optString("error")}")
                 }
             }
@@ -337,6 +345,29 @@ class RufoxPageTranslator(
     fun canTranslate(url: String?): Boolean =
         provider != RufoxTranslationProvider.FIREFOX &&
             url != null && (url.startsWith("https://") || url.startsWith("http://"))
+
+    /**
+     * Whether to offer translating [url] on the toolbar: it can be translated, and it is not already in the
+     * language pages are translated into. Pages whose language is unknown are offered.
+     */
+    fun shouldOffer(url: String?): Boolean {
+        if (!canTranslate(url)) return false
+        val language = _pageLanguages.value[url] ?: return true
+        return language != targetLanguage()
+    }
+
+    private fun targetLanguage(): String = Locale.getDefault().language
+
+    private fun rememberLanguage(url: String, language: String) {
+        if (url.isEmpty() || url.length > MAX_URL_LENGTH || !LANGUAGE_CODE.matches(language)) return
+        _pageLanguages.update { languages ->
+            val updated = LinkedHashMap(languages)
+            updated.remove(url)
+            updated[url] = language
+            while (updated.size > MAX_REMEMBERED_PAGES) updated.remove(updated.keys.first())
+            updated
+        }
+    }
 
     /** Translates the page shown in the selected tab, or shows its original if it is translated. */
     fun toggle() {
@@ -371,7 +402,7 @@ class RufoxPageTranslator(
         val array = request.optJSONArray("texts") ?: JSONArray()
         val texts = List(array.length()) { array.optString(it) }
         val reply =
-            runCatching { service.translate(provider, texts, Locale.getDefault().language) }
+            runCatching { service.translate(provider, texts, targetLanguage()) }
                 .fold(
                     onSuccess = { JSONObject().put("id", id).put("ok", true).put("texts", JSONArray(it)) },
                     onFailure = {
@@ -407,6 +438,9 @@ class RufoxPageTranslator(
         private const val EXTENSION_ID = "translate@rufox"
         private const val EXTENSION_URL = "resource://android/assets/extensions/translate/"
         private const val NATIVE_APP = "rufox"
+        private const val MAX_URL_LENGTH = 4096
+        private const val MAX_REMEMBERED_PAGES = 64
+        private val LANGUAGE_CODE = Regex("[a-z]{2,3}")
     }
 }
 
