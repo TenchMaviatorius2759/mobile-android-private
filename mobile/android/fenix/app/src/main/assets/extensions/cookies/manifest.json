@@ -1,8 +1,8 @@
 {
     "manifest_version": 2,
     "name": "Rufox cookie manager",
-    "version": "1.1",
-    "description": "Lists and removes cookies for the Rufox cookie manager screen.",
+    "version": "1.2",
+    "description": "Lists, removes and imports cookies for the Rufox cookie manager screen.",
     "background": {
         "scripts": ["background.js"]
     },

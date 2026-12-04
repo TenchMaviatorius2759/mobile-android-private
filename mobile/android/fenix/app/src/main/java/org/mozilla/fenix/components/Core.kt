@@ -168,6 +168,15 @@ class Core(
 ) {
     /** Installs or removes the bundled Dark Reader for forced dark mode on websites. */
     val rufoxDarkMode by lazy { RufoxDarkModeController(context.components.settings) }
+    val rufoxSiteCleaner by lazy {
+        RufoxSiteCleaner(
+            engine = { engine },
+            runtime = { geckoRuntime },
+            settings = context.components.settings,
+            publicSuffixList = { context.components.publicSuffixList },
+        )
+    }
+
     val rufoxPageTranslator by lazy { RufoxPageTranslator(context, context.components.settings, client) }
 
     /** The browser engine component initialized based on the build configuration (see build variants). */

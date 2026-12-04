@@ -175,6 +175,7 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                 ),
             engine = requireComponents.core.engine,
             settings = requireComponents.settings,
+            siteCleaner = requireComponents.core.rufoxSiteCleaner,
         )
     }
 

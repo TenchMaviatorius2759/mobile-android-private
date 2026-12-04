@@ -5,11 +5,17 @@
 "use strict";
 
 // Talks only to the Rufox app over native messaging: no content scripts, no
-// network. The app asks for the cookie list or for single cookies to be removed;
-// whole sites and "remove all" go through GeckoView's StorageController instead.
+// network. The app asks for the cookie list, for single cookies to be removed and
+// for imported cookies to be written; whole sites and "remove all" go through
+// GeckoView's StorageController instead.
 
 const APP = "rufox";
 const MAX_REMOVE = 500;
+const MAX_SET = 500;
+const MAX_COOKIE_BYTES = 8192;
+const SAME_SITE = new Set(["no_restriction", "lax", "strict", "unspecified"]);
+const DOMAIN = /^\.?[a-z0-9.-]+$/i;
+const TOP_LEVEL_SITE = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i;
 let port = null;
 let retryMs = 1000;
 
@@ -85,6 +91,56 @@ async function removeCookie(c) {
   return removed !== null;
 }
 
+// Imported cookies always go to the normal cookie jar: never to private browsing
+// or a container, whatever the file says.
+async function setCookie(c, now) {
+  if (
+    !c ||
+    !isString(c.name, 4096) ||
+    !isString(c.value, MAX_COOKIE_BYTES) ||
+    c.name.length + c.value.length > MAX_COOKIE_BYTES ||
+    !isString(c.domain, 253) ||
+    !DOMAIN.test(c.domain) ||
+    !isString(c.path, 4096) ||
+    !c.path.startsWith("/")
+  ) {
+    return false;
+  }
+  const expires = typeof c.expirationDate === "number" && isFinite(c.expirationDate) ? c.expirationDate : 0;
+  if (!c.session && expires > 0 && expires <= now) {
+    return false;
+  }
+  const host = c.domain.replace(/^\./, "");
+  const details = {
+    url: `${c.secure ? "https" : "http"}://${host}${c.path}`,
+    name: c.name,
+    value: c.value,
+    path: c.path,
+    secure: c.secure === true,
+    httpOnly: c.httpOnly === true,
+  };
+  if (!c.hostOnly) {
+    details.domain = c.domain;
+  }
+  if (SAME_SITE.has(c.sameSite)) {
+    details.sameSite = c.sameSite;
+  }
+  if (!c.session && expires > 0) {
+    details.expirationDate = expires;
+  }
+  if (isString(c.firstPartyDomain, 253) && c.firstPartyDomain) {
+    details.firstPartyDomain = c.firstPartyDomain;
+  }
+  if (isString(c.partitionTopLevelSite, 300) && TOP_LEVEL_SITE.test(c.partitionTopLevelSite)) {
+    details.partitionKey = { topLevelSite: c.partitionTopLevelSite };
+  }
+  try {
+    return (await browser.cookies.set(details)) !== null;
+  } catch (e) {
+    return false;
+  }
+}
+
 async function onMessage(message) {
   if (!message || typeof message.id !== "number") {
     return;
@@ -100,6 +156,15 @@ async function onMessage(message) {
         }
       }
       reply(message.id, { ok: true, removed });
+    } else if (message.cmd === "set" && Array.isArray(message.cookies)) {
+      const now = Date.now() / 1000;
+      let written = 0;
+      for (const c of message.cookies.slice(0, MAX_SET)) {
+        if (await setCookie(c, now)) {
+          written++;
+        }
+      }
+      reply(message.id, { ok: true, written });
     } else {
       reply(message.id, { ok: false, error: "unknown command" });
     }

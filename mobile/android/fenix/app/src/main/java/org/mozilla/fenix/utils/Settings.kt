@@ -3157,6 +3157,12 @@ class Settings(
             default = setOf(),
         )
 
+    /** Base domains whose cookies and storage are never cleaned automatically. */
+    var rufoxCookieKeepSites by stringSetPreference("rufox_cookie_keep_sites", default = setOf())
+
+    /** Whether a site's data is cleaned once no normal tab shows it or can go back to it. */
+    var rufoxCookieAutoDelete by booleanPreference("rufox_cookie_autodelete", default = false)
+
     /**
      * Whether the full about:config page opens. GeckoView resets the pref on every start to what the app
      * passes in, so the choice is kept here rather than in Gecko.

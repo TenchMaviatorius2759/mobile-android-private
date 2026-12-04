@@ -55,6 +55,22 @@ data class RufoxCookie(
             .put("firstPartyDomain", firstPartyDomain)
             .put("partitionTopLevelSite", partitionTopLevelSite)
 
+    /** Everything the extension needs to write this cookie back. */
+    fun toSetJson(): JSONObject =
+        JSONObject()
+            .put("name", name)
+            .put("value", value)
+            .put("domain", domain)
+            .put("hostOnly", !domain.startsWith("."))
+            .put("path", path)
+            .put("secure", secure)
+            .put("httpOnly", httpOnly)
+            .put("sameSite", sameSite)
+            .put("session", session)
+            .put("expirationDate", expirationDate)
+            .put("firstPartyDomain", firstPartyDomain)
+            .put("partitionTopLevelSite", partitionTopLevelSite)
+
     companion object {
         fun fromJson(json: JSONObject) =
             RufoxCookie(
@@ -83,6 +99,7 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
     private val nextId = AtomicInteger(1)
     private val pending = ConcurrentHashMap<Int, CompletableDeferred<JSONObject>>()
     private var portReady = CompletableDeferred<Port>()
+    private var started = false
 
     private val handler =
         object : MessageHandler {
@@ -108,6 +125,10 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
                     url = EXTENSION_URL,
                     onSuccess = { extension ->
                         extension.registerBackgroundMessageHandler(NATIVE_APP, handler)
+                        if (!started) {
+                            started = true
+                            users.incrementAndGet()
+                        }
                         cont.resume(Unit)
                     },
                     onError = { cont.resumeWithException(it) },
@@ -116,7 +137,14 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
         }
     }
 
-    fun stop() = uninstall(engine)
+    /** Lets the extension go; it is removed once nobody else is using it. */
+    fun stop() {
+        if (started) {
+            started = false
+            users.decrementAndGet()
+        }
+        if (users.get() <= 0) uninstall(engine)
+    }
 
     suspend fun list(): List<RufoxCookie> {
         val reply = request(JSONObject().put("cmd", "list"))
@@ -130,16 +158,19 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
         return reply.optInt("removed")
     }
 
-    /** Removes the cookies of [baseDomain] and its subdomains, partitioned ones included. */
-    suspend fun clearSite(baseDomain: String) {
-        withContext(Dispatchers.Main) {
-            suspendCancellableCoroutine { cont ->
-                runtime.storageController
-                    .clearDataFromBaseDomain(baseDomain, StorageController.ClearFlags.COOKIES)
-                    .accept({ cont.resume(Unit) }, { cont.resumeWithException(it ?: IllegalStateException()) })
-            }
+    /** Writes imported cookies into the normal cookie jar and returns how many were accepted. */
+    suspend fun set(cookies: List<RufoxCookie>): Int =
+        cookies.chunked(SET_CHUNK).sumOf { chunk ->
+            val message = JSONObject().put("cmd", "set").put("cookies", JSONArray(chunk.map { it.toSetJson() }))
+            request(message).optInt("written")
         }
-    }
+
+    /**
+     * Removes the cookies of [baseDomain] and its subdomains, partitioned ones included, and with
+     * [everything] also its storage, caches and logins.
+     */
+    suspend fun clearSite(baseDomain: String, everything: Boolean = false) =
+        clearBaseDomain(runtime, baseDomain, if (everything) SITE_STORAGE else StorageController.ClearFlags.COOKIES)
 
     suspend fun clearAll() {
         withContext(Dispatchers.Main) {
@@ -170,6 +201,31 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
         }
 
     companion object {
+        private val users = AtomicInteger(0)
+
+        /** Whether the cookie manager screen or a cleanup is using the extension right now. */
+        val isInUse: Boolean
+            get() = users.get() > 0
+
+        /**
+         * Cookies, local storage, IndexedDB, caches and HTTP logins of a site. Permissions and site
+         * settings stay.
+         */
+        const val SITE_STORAGE =
+            StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.DOM_STORAGES or
+                StorageController.ClearFlags.ALL_CACHES or StorageController.ClearFlags.AUTH_SESSIONS
+
+        /** Clears [flags] for [baseDomain] through GeckoView, without the extension. */
+        suspend fun clearBaseDomain(runtime: GeckoRuntime, baseDomain: String, flags: Long) {
+            withContext(Dispatchers.Main) {
+                suspendCancellableCoroutine { cont ->
+                    runtime.storageController
+                        .clearDataFromBaseDomain(baseDomain, flags)
+                        .accept({ cont.resume(Unit) }, { cont.resumeWithException(it ?: IllegalStateException()) })
+                }
+            }
+        }
+
         /** Removes the extension left behind if the app was killed with the cookie manager open. */
         fun uninstall(engine: Engine) {
             engine.listInstalledWebExtensions(
@@ -183,5 +239,6 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
         private const val EXTENSION_URL = "resource://android/assets/extensions/cookies/"
         private const val NATIVE_APP = "rufox"
         private const val TIMEOUT_MS = 15_000L
+        private const val SET_CHUNK = 200
     }
 }

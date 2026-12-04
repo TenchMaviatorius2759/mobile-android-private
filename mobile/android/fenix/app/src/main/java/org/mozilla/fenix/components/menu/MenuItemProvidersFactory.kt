@@ -382,6 +382,7 @@ class MenuItemProvidersFactory(
                 stores = Stores(appStore = appStore, browserStore = browserStore),
                 engine = engine,
                 settings = settings,
+                siteCleaner = context.components.core.rufoxSiteCleaner,
             )
         }
 }

@@ -492,6 +492,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         val startTimeProfiler = components.core.engine.profiler?.getProfilerTime()
         checkFocusAfterResume = savedInstanceState != null
         migrateRufoxTabStrip()
+        components.core.rufoxSiteCleaner.start(components.core.store)
 
         components.strictMode.attachListenerToDisablePenaltyDeath(supportFragmentManager)
         MarkersFragmentLifecycleCallbacks.register(supportFragmentManager, components.core.engine)

@@ -23,6 +23,7 @@ import mozilla.components.feature.tabs.TabsUseCases
 import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.PermissionStorage
 import org.mozilla.fenix.components.appstate.AppAction
+import org.mozilla.fenix.settings.rufox.RufoxSiteCleaner
 import org.mozilla.fenix.utils.Settings
 
 /** A controller responsible for handling the deletion of different categories of browsing data. */
@@ -78,6 +79,7 @@ interface DeleteBrowsingDataController {
  * @param stores A container for the app and browser-level state stores.
  * @param engine The browser engine instance responsible for handling low-level data.
  * @param settings The application settings provider, used to determine which data to clear on quit.
+ * @param siteCleaner Rufox: clears cookies on quit site by site when some sites are kept.
  * @param coroutineContext The coroutine context on which deletion operations are performed.
  */
 class DefaultDeleteBrowsingDataController(
@@ -87,6 +89,7 @@ class DefaultDeleteBrowsingDataController(
     private val engine: Engine,
     private val settings: Settings,
     private val coroutineContext: CoroutineContext = Dispatchers.Main,
+    private val siteCleaner: RufoxSiteCleaner? = null,
 ) : DeleteBrowsingDataController {
 
     /**
@@ -185,7 +188,8 @@ class DefaultDeleteBrowsingDataController(
         when (type) {
             DeleteBrowsingDataOnQuitType.TABS -> deleteTabs()
             DeleteBrowsingDataOnQuitType.HISTORY -> deleteBrowsingHistory()
-            DeleteBrowsingDataOnQuitType.COOKIES -> deleteCookiesAndSiteData()
+            DeleteBrowsingDataOnQuitType.COOKIES ->
+                if (siteCleaner?.clearOnQuit() != true) deleteCookiesAndSiteData()
             DeleteBrowsingDataOnQuitType.CACHE -> deleteCachedFiles()
             DeleteBrowsingDataOnQuitType.PERMISSIONS ->
                 withContext(IO) {
