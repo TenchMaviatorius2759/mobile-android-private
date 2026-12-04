@@ -6,6 +6,7 @@
     <string name="rufox_gp_section_full">Полный доступ</string>
     <string name="rufox_gp_aboutconfig_title">Страница about:config</string>
     <string name="rufox_gp_aboutconfig_desc">Открывает полный список параметров движка по адресу about:config. Неосторожная правка там может сломать браузер.</string>
+    <string name="rufox_gp_open_full_config">Открыть полный список</string>
     <string name="rufox_gp_section_privacy">Приватность</string>
     <string name="rufox_gp_rfp_title">Строгая защита от отпечатка</string>
     <string name="rufox_gp_rfp_desc">Режим из Tor Browser: сайт видит одинаковые для всех экран, часовой пояс UTC, шрифты и язык. Сильно мешает слежке, но часть сайтов покажет неверное время или сломается.</string>

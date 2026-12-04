@@ -53,12 +53,14 @@ internal data class RufoxGeckoPrefSection(
  * value here would silently override a switch elsewhere in settings.
  */
 internal object RufoxGeckoPrefsCatalog {
+    const val ABOUT_CONFIG = "general.aboutConfig.enable"
+
     val sections: List<RufoxGeckoPrefSection> = listOf(
         RufoxGeckoPrefSection(
             title = R.string.rufox_gp_section_full,
             prefs = listOf(
                 RufoxGeckoPref(
-                    name = "general.aboutConfig.enable",
+                    name = ABOUT_CONFIG,
                     title = R.string.rufox_gp_aboutconfig_title,
                     description = R.string.rufox_gp_aboutconfig_desc,
                     kind = RufoxGeckoPref.Kind.Toggle,

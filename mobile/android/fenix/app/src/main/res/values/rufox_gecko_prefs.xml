@@ -6,6 +6,7 @@
     <string name="rufox_gp_section_full">Full access</string>
     <string name="rufox_gp_aboutconfig_title">about:config page</string>
     <string name="rufox_gp_aboutconfig_desc">Opens the full list of engine settings at about:config. A careless change there can break the browser.</string>
+    <string name="rufox_gp_open_full_config">Open the full list</string>
     <string name="rufox_gp_section_privacy">Privacy</string>
     <string name="rufox_gp_rfp_title">Strict fingerprinting protection</string>
     <string name="rufox_gp_rfp_desc">Tor Browser mode: sites see the same screen size, UTC time zone, fonts and language as everyone else. Stops a lot of tracking but some sites show the wrong time or break.</string>

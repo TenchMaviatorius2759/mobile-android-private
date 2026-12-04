@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -50,6 +51,7 @@ import org.mozilla.fenix.R
  * @param onChoice Invoked with an integer preference and the chosen value.
  * @param onReset Invoked to clear the user value of a preference.
  * @param onFixTracking Invoked to set every tracking preference that is not safe to its safe value.
+ * @param onOpenFullConfig Invoked to open the full about:config page.
  */
 @Composable
 internal fun RufoxGeckoPrefsScreen(
@@ -60,6 +62,7 @@ internal fun RufoxGeckoPrefsScreen(
     onChoice: (String, Int) -> Unit,
     onReset: (String) -> Unit,
     onFixTracking: () -> Unit,
+    onOpenFullConfig: () -> Unit,
 ) {
     var choosing by remember { mutableStateOf<RufoxGeckoPref?>(null) }
     var showTrackingList by remember { mutableStateOf(false) }
@@ -118,6 +121,18 @@ internal fun RufoxGeckoPrefsScreen(
                     onOpenChoice = { choosing = it },
                     onReset = onReset,
                 )
+            }
+            if (section.prefs.any { it.name == RufoxGeckoPrefsCatalog.ABOUT_CONFIG } &&
+                prefs[RufoxGeckoPrefsCatalog.ABOUT_CONFIG]?.value == true
+            ) {
+                item(key = "open-full-config") {
+                    FilledTonalButton(
+                        onClick = onOpenFullConfig,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text(stringResource(R.string.rufox_gp_open_full_config))
+                    }
+                }
             }
         }
     }

@@ -3157,6 +3157,12 @@ class Settings(
             default = setOf(),
         )
 
+    /**
+     * Whether the full about:config page opens. GeckoView resets the pref on every start to what the app
+     * passes in, so the choice is kept here rather than in Gecko.
+     */
+    var rufoxAboutConfigEnabled by booleanPreference("rufox_about_config_enabled", default = false)
+
     /** Who translates pages: the id of a [org.mozilla.fenix.translations.RufoxTranslationProvider]. */
     var rufoxTranslationProvider by
         stringPreference(

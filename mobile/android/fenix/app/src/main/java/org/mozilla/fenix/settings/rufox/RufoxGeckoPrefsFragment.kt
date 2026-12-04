@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 import mozilla.components.ExperimentalAndroidComponentsApi
 import mozilla.components.concept.engine.preferences.Branch
 import mozilla.components.concept.engine.preferences.BrowserPreference
+import org.mozilla.fenix.BrowserDirection
+import org.mozilla.fenix.HomeActivity
 import org.mozilla.fenix.R
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.requireComponents
@@ -53,15 +55,37 @@ class RufoxGeckoPrefsFragment : Fragment(), SystemInsetsPaddedFragment {
                         sections = RufoxGeckoPrefsCatalog.sections,
                         prefs = prefs,
                         loadFailed = loadFailed,
-                        onToggle = { name, value -> setPref(name) { onSuccess, onError ->
-                            engine.setBrowserPref(name, value, Branch.USER, onSuccess, onError)
-                        } },
+                        onToggle = { name, value ->
+                            if (name == RufoxGeckoPrefsCatalog.ABOUT_CONFIG) {
+                                requireComponents.settings.rufoxAboutConfigEnabled = value
+                            }
+                            setPref(name) { onSuccess, onError ->
+                                engine.setBrowserPref(name, value, Branch.USER, onSuccess, onError)
+                            }
+                        },
                         onChoice = { name, value -> setPref(name) { onSuccess, onError ->
                             engine.setBrowserPref(name, value, Branch.USER, onSuccess, onError)
                         } },
-                        onReset = { name -> setPref(name) { onSuccess, onError ->
-                            engine.clearBrowserUserPref(name, onSuccess, onError)
-                        } },
+                        onReset = { name ->
+                            if (name == RufoxGeckoPrefsCatalog.ABOUT_CONFIG) {
+                                requireComponents.settings.rufoxAboutConfigEnabled = false
+                            }
+                            setPref(name) { onSuccess, onError ->
+                                if (name == RufoxGeckoPrefsCatalog.ABOUT_CONFIG) {
+                                    // The default branch holds what the app passed at start, so it is turned off too.
+                                    engine.setBrowserPref(
+                                        name,
+                                        false,
+                                        Branch.DEFAULT,
+                                        { engine.clearBrowserUserPref(name, onSuccess, onError) },
+                                        onError,
+                                    )
+                                } else {
+                                    engine.clearBrowserUserPref(name, onSuccess, onError)
+                                }
+                            }
+                        },
+                        onOpenFullConfig = ::openFullConfig,
                         onFixTracking = ::fixTracking,
                     )
                 }
@@ -100,6 +124,14 @@ class RufoxGeckoPrefsFragment : Fragment(), SystemInsetsPaddedFragment {
                     reload()
                 }
             },
+        )
+    }
+
+    private fun openFullConfig() {
+        (activity as? HomeActivity)?.openToBrowserAndLoad(
+            searchTermOrURL = "about:config",
+            newTab = true,
+            from = BrowserDirection.FromGlobal,
         )
     }
 
