@@ -157,8 +157,8 @@ class RufoxCookiesFragment : Fragment(), SystemInsetsPaddedFragment {
                         onRemoveCookie = { cookie -> act { manager.remove(listOf(cookie)) } },
                         onRemoveSite = { site, everything -> act { manager.clearSite(site.baseDomain, everything) } },
                         onRemoveAll = { act { manager.clearAll() } },
-                        onKeep = ::setKept,
-                        onAutoDelete = ::setAutoDelete,
+                        onKeep = ::changeKept,
+                        onAutoDelete = ::changeAutoDelete,
                         onExport = ::export,
                         onImport = { openFile.launch(arrayOf("application/json", "text/plain", "*/*")) },
                         onUnlock = ::unlock,
@@ -179,12 +179,12 @@ class RufoxCookiesFragment : Fragment(), SystemInsetsPaddedFragment {
         super.onDestroy()
     }
 
-    private fun setKept(site: String, keep: Boolean) {
+    private fun changeKept(site: String, keep: Boolean) {
         cleaner.setKept(site, keep)
         kept = cleaner.keptSites
     }
 
-    private fun setAutoDelete(enabled: Boolean) {
+    private fun changeAutoDelete(enabled: Boolean) {
         requireComponents.settings.rufoxCookieAutoDelete = enabled
         autoDelete = enabled
     }
