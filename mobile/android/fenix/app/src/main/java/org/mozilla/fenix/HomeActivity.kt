@@ -196,7 +196,6 @@ import org.mozilla.fenix.perf.StartupTypeTelemetry
 import org.mozilla.fenix.privacyreport.PrivacyReportNotificationScheduler
 import org.mozilla.fenix.session.PrivateNotificationService
 import org.mozilla.fenix.settings.SupportUtils
-import org.mozilla.fenix.settings.rufox.RufoxCookieManager
 import org.mozilla.fenix.settings.rufox.RufoxPreferenceStyle
 import org.mozilla.fenix.shortcut.NewTabShortcutIntentProcessor.Companion.ACTION_OPEN_PRIVATE_TAB
 import org.mozilla.fenix.splashscreen.ApplyExperimentsOperation
@@ -212,6 +211,7 @@ import org.mozilla.fenix.theme.ThemeManager
 import org.mozilla.fenix.translations.TranslationsAIControllableFeatureRegistrar
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
 import org.mozilla.fenix.utils.AccessibilityUtils.announcePrivateModeForAccessibility
+import org.mozilla.fenix.utils.RufoxScreenCrossfade
 import org.mozilla.fenix.utils.RufoxWindowFocus
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.utils.changeAppLauncherIcon
@@ -535,7 +535,6 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
 
         if (savedInstanceState == null) {
             clearRufoxUserAgentPrefs()
-            RufoxCookieManager.uninstall(components.core.engine)
         }
 
         // Changing a language on the Language screen restarts the activity, but the activity keeps
@@ -612,6 +611,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         }
 
         setContentView(binding.root)
+        RufoxScreenCrossfade.play(this)
         supportFragmentManager.registerFragmentLifecycleCallbacks(RufoxPreferenceStyle, true)
         ProfilerMarkers.addListenerForOnGlobalLayout(components.core.engine, this, binding.root)
 
@@ -1085,7 +1085,8 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         // https://github.com/mozilla-mobile/android-components/issues/7960
         breadcrumb(message = "recreate()")
 
-        super.recreate()
+        // Rufox: fade the old screen out instead of switching colors at once.
+        RufoxScreenCrossfade.captureThen(this) { if (!isFinishing && !isDestroyed) super.recreate() }
     }
 
     /** Handles intents received when the activity is open. */
