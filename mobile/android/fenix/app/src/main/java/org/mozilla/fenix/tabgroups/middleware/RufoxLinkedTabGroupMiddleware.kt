@@ -5,6 +5,7 @@
 package org.mozilla.fenix.tabgroups.middleware
 
 import android.net.Uri
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -41,8 +42,9 @@ class RufoxLinkedTabGroupMiddleware(
     private val mutex = Mutex()
 
     // Groups created here, until the coordinator's snapshot catches up. Several links opened quickly
-    // from one tab must land in one group, not in a group each.
-    private val createdForParent = mutableMapOf<String, String>()
+    // from one tab must land in one group, not in a group each. Parent tab ID -> group ID and when
+    // it was created.
+    private val createdForParent = mutableMapOf<String, Pair<String, Long>>()
 
     // Closed tab ID -> its group, for undo. Insertion-ordered, so the oldest entries go first.
     private val closedTabGroups = LinkedHashMap<String, String>()
@@ -128,7 +130,12 @@ class RufoxLinkedTabGroupMiddleware(
         val parentGroup = groups.firstOrNull { parentId in it.tabIds }
         if (parentGroup?.closed == true) return
 
-        val groupId = parentGroup?.id ?: createdForParent[parentId]?.takeIf { id -> groups.none { it.id == id } }
+        // A group created moments ago may not be in the snapshot yet. After that, the snapshot is
+        // the truth: if the parent isn't in a group any more, the user took it out.
+        val groupId = parentGroup?.id
+            ?: createdForParent[parentId]
+                ?.takeIf { (_, createdAt) -> SystemClock.elapsedRealtime() - createdAt < SNAPSHOT_LAG_MS }
+                ?.first
         if (groupId != null) {
             tabData.addTabsToTabGroup(tabGroupId = groupId, tabIds = listOf(tabId))
             return
@@ -137,12 +144,13 @@ class RufoxLinkedTabGroupMiddleware(
         val used = groups.map { it.theme }.toSet()
         val theme = TabGroupTheme.entries.firstOrNull { it.name !in used }
             ?: TabGroupTheme.entries[groups.size % TabGroupTheme.entries.size]
-        createdForParent[parentId] = tabData.createTabGroup(
+        val createdId = tabData.createTabGroup(
             title = title,
             theme = theme.name,
             tabIds = listOf(parentId, tabId),
             anchorTabId = parentId,
         )
+        createdForParent[parentId] = createdId to SystemClock.elapsedRealtime()
         if (createdForParent.size > MAX_REMEMBERED) createdForParent.remove(createdForParent.keys.first())
     }
 
@@ -150,9 +158,12 @@ class RufoxLinkedTabGroupMiddleware(
         isBlank() || startsWith("about:") || startsWith("moz-extension:") || startsWith("resource:")
 
     private fun String.siteName(): String =
-        runCatching { Uri.parse(this).host }.getOrNull()?.removePrefix("www.")?.takeIf { it.isNotBlank() } ?: this
+        runCatching { Uri.parse(this).host }.getOrNull()?.removePrefix("www.")?.takeIf { it.isNotBlank() }
+            ?: take(MAX_TITLE_LENGTH)
 
     private companion object {
         const val MAX_REMEMBERED = 64
+        const val SNAPSHOT_LAG_MS = 5_000L
+        const val MAX_TITLE_LENGTH = 40
     }
 }
