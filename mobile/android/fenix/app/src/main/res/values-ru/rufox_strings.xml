@@ -170,6 +170,10 @@
     <string name="rufox_dark_mode_remove">Убрать</string>
     <string name="rufox_dark_mode_site_disable">Светлая тема на этом сайте</string>
     <string name="rufox_dark_mode_site_enable">Тёмная тема на этом сайте</string>
+    <string name="rufox_ministry_domain_edit">Изменить %1$s</string>
+    <string name="rufox_ministry_domain_edit_title">Изменить домен</string>
+    <string name="rufox_https_dns_title">HTTPS и DNS</string>
+    <string name="rufox_https_dns_summary">HTTPS: %1$s · DNS: %2$s</string>
     <string name="rufox_ministry_title">Сертификаты Минцифры</string>
     <string name="rufox_ministry_summary">Чтобы открывались сайты с российскими сертификатами, например Сбербанк Онлайн</string>
     <string name="rufox_ministry_zone_ru">Зона .ru</string>

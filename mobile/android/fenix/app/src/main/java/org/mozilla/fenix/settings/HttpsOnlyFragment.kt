@@ -4,6 +4,7 @@
 
 package org.mozilla.fenix.settings
 
+import android.content.Context
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.method.LinkMovementMethod
@@ -12,11 +13,14 @@ import android.text.style.URLSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.core.text.HtmlCompat
 import androidx.core.text.getSpans
 import androidx.core.view.children
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
+import mozilla.components.concept.engine.Engine
 import org.mozilla.fenix.R
 import org.mozilla.fenix.databinding.SettingsHttpsOnlyBinding
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
@@ -60,7 +64,17 @@ class HttpsOnlyFragment : Fragment(), SystemInsetsPaddedFragment {
             updateEngineHttpsOnlyMode()
         }
 
+        binding.rufoxDohEntry.isVisible = requireComponents.settings.showDohEntryPoint
+        binding.rufoxDohEntry.setOnClickListener {
+            findNavController().navigate(R.id.action_httpsOnlyFragment_to_dohSettingsFragment)
+        }
+
         return binding.root
+    }
+
+    override fun onResume() {
+        super.onResume()
+        view?.findViewById<TextView>(R.id.rufox_doh_summary)?.text = dohSummary(requireContext())
     }
 
     private fun setHttpsModes(binding: SettingsHttpsOnlyBinding, isHttpsOnlyEnabled: Boolean) {
@@ -113,3 +127,14 @@ class HttpsOnlyFragment : Fragment(), SystemInsetsPaddedFragment {
         spannableStringBuilder.removeSpan(link)
     }
 }
+
+/** What DNS over HTTPS is set to, in words. */
+internal fun dohSummary(context: Context): String =
+    context.getString(
+        when (context.components.settings.getDohSettingsMode()) {
+            Engine.DohSettingsMode.DEFAULT -> R.string.preference_doh_default_protection
+            Engine.DohSettingsMode.OFF -> R.string.preference_doh_off
+            Engine.DohSettingsMode.INCREASED -> R.string.preference_doh_increased_protection
+            Engine.DohSettingsMode.MAX -> R.string.preference_doh_max_protection
+        },
+    )

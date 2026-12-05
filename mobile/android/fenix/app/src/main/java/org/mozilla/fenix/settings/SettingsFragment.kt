@@ -223,6 +223,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.preferences, rootKey)
+        parkRufoxPreferences(RUFOX_REMOVED_PREFERENCES + RUFOX_MOVED_PREFERENCES)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -939,12 +940,20 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
     @VisibleForTesting
     internal fun setupHttpsOnlyPreferences(settings: Settings) {
         val httpsOnlyPreference = requirePreference<Preference>(R.string.pref_key_https_only_settings)
-        httpsOnlyPreference.summary =
+        val https =
             when {
                 !settings.shouldUseHttpsOnly -> getString(R.string.preferences_https_only_off)
                 settings.shouldUseHttpsOnlyInAllTabs -> getString(R.string.preferences_https_only_on_all)
                 settings.shouldUseHttpsOnlyInPrivateTabsOnly -> getString(R.string.preferences_https_only_on_private)
                 else -> null
+            }
+        // Rufox: one entry for HTTPS-Only and DNS over HTTPS.
+        httpsOnlyPreference.title = getString(R.string.rufox_https_dns_title)
+        httpsOnlyPreference.summary =
+            if (https != null && settings.showDohEntryPoint) {
+                getString(R.string.rufox_https_dns_summary, https, dohSummary(requireContext()))
+            } else {
+                https
             }
     }
 
@@ -981,6 +990,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
  * language and translations into "General".
  */
 private val RUFOX_MOVED_PREFERENCES = listOf(
+    R.string.pref_key_doh_settings,
     R.string.pref_key_tabs,
     R.string.pref_key_home,
     R.string.pref_key_language,

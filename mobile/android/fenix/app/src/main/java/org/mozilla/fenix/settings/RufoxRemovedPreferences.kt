@@ -4,6 +4,10 @@
 
 package org.mozilla.fenix.settings
 
+import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceFragmentCompat
+
 import org.mozilla.fenix.R
 
 /**
@@ -30,3 +34,27 @@ internal val RUFOX_REMOVED_PREFERENCES = listOf(
     R.string.pref_key_credit_cards,
     R.string.pref_key_app_icon,
 )
+
+/**
+ * Moves the preferences under [keys] into a hidden group right after the screen is inflated. Code
+ * that looks them up still finds them, but nothing can show them again, so they never flash on
+ * screen while upstream code updates their visibility.
+ */
+internal fun PreferenceFragmentCompat.parkRufoxPreferences(keys: List<Int>) {
+    val screen = preferenceScreen ?: return
+    val parking =
+        PreferenceCategory(requireContext()).apply {
+            key = PARKING_KEY
+            isVisible = false
+            isPersistent = false
+        }
+    screen.addPreference(parking)
+    keys.forEach { res ->
+        val preference = findPreference<Preference>(getString(res)) ?: return@forEach
+        if (preference.parent == parking) return@forEach
+        preference.parent?.removePreference(preference)
+        parking.addPreference(preference)
+    }
+}
+
+private const val PARKING_KEY = "rufox_parked_preferences"

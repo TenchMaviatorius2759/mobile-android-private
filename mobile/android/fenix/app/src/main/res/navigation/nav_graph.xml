@@ -1266,7 +1266,15 @@
     <fragment
         android:id="@+id/httpsOnlyFragment"
         android:name="org.mozilla.fenix.settings.HttpsOnlyFragment"
-        android:label="@string/preferences_https_only_title" />
+        android:label="@string/rufox_https_dns_title">
+        <action
+            android:id="@+id/action_httpsOnlyFragment_to_dohSettingsFragment"
+            app:destination="@id/dohSettingsFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+    </fragment>
     <fragment
         android:id="@+id/trackingProtectionFragment"
         android:name="org.mozilla.fenix.settings.TrackingProtectionFragment">

@@ -12,9 +12,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
@@ -80,14 +77,17 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
                 view.outlineProvider = ViewOutlineProvider.BACKGROUND
                 return
             }
-            foldMargins(view)
             val first = !parent.isCard(position - 1)
             val last = !parent.isCard(position + 1)
             outRect.left = side
             outRect.right = side
             outRect.bottom = if (last) after else gap
-            view.outlineProvider = CardOutline(first, last, outer, inner)
-            view.clipToOutline = true
+            // Items that indent themselves with margins sit inside the card, so their ripple is not clipped to it.
+            val params = view.layoutParams as? ViewGroup.MarginLayoutParams
+            val hasMargins = params != null &&
+                (params.leftMargin != 0 || params.rightMargin != 0 || params.topMargin != 0 || params.bottomMargin != 0)
+            view.outlineProvider = if (hasMargins) ViewOutlineProvider.BACKGROUND else CardOutline(first, last, outer, inner)
+            view.clipToOutline = !hasMargins
         }
 
         override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
@@ -99,11 +99,14 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
                 val last = !parent.isCard(position + 1)
                 val top = if (first) outer else inner
                 val bottom = if (last) outer else inner
+                // Firefox's own layouts indent or space some items with margins: the card covers them too, so
+                // it stays whole and the gaps between cards stay even.
+                val params = child.layoutParams as? ViewGroup.MarginLayoutParams
                 rect.set(
-                    child.left.toFloat(),
-                    child.top + child.translationY,
-                    child.right.toFloat(),
-                    child.bottom + child.translationY,
+                    (child.left - (params?.leftMargin ?: 0)).toFloat(),
+                    child.top - (params?.topMargin ?: 0) + child.translationY,
+                    (child.right + (params?.rightMargin ?: 0)).toFloat(),
+                    child.bottom + (params?.bottomMargin ?: 0) + child.translationY,
                 )
                 path.reset()
                 path.addRoundRect(
@@ -135,39 +138,6 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
             val params = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
             params.marginStart = side
             params.marginEnd = side
-        }
-
-        /**
-         * Some Firefox layouts indent or space their items with margins, which would leave holes in the card and
-         * make the gaps uneven. The margins become padding, so the item fills its part of the card and keeps its
-         * content where it was.
-         */
-        private fun foldMargins(view: View) {
-            if (!adjusted.add(view)) return
-            val params = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-            val start = params.marginStart
-            val end = params.marginEnd
-            val top = params.topMargin
-            val bottom = params.bottomMargin
-            if (start == 0 && end == 0 && top == 0 && bottom == 0) return
-
-            val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
-            when (val background = view.background) {
-                null, is RippleDrawable -> Unit
-                is ColorDrawable -> view.background = null
-                else ->
-                    view.background =
-                        InsetDrawable(background, if (rtl) end else start, top, if (rtl) start else end, bottom)
-            }
-            view.setPaddingRelative(
-                view.paddingStart + start,
-                view.paddingTop + top,
-                view.paddingEnd + end,
-                view.paddingBottom + bottom,
-            )
-            params.setMargins(0, 0, 0, 0)
-            params.marginStart = 0
-            params.marginEnd = 0
         }
 
         private fun cardColor(context: Context): Int {
