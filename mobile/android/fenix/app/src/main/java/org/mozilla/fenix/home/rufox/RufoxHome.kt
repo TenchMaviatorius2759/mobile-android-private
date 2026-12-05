@@ -127,14 +127,24 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
 
     val searchActive by context.components.appStore.observeAsComposableState { it.searchState.isSearchActive }
 
+    // Everything sits at the bottom, next to the toolbar, so it can be reached with one hand.
+    val scroll = rememberScrollState()
+    var scrolledToBottom by remember { mutableStateOf(false) }
+    LaunchedEffect(scroll.maxValue) {
+        // maxValue is Int.MAX_VALUE until the column has been measured.
+        if (!scrolledToBottom && scroll.maxValue in 1 until Int.MAX_VALUE) {
+            scroll.scrollTo(scroll.maxValue)
+            scrolledToBottom = true
+        }
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize().keyboardBlur(force = searchActive)) {
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+            modifier = Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = maxHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Bottom,
         ) {
-            TopActions(interactor = interactor, contentColor = contentColor)
-
-            Spacer(Modifier.height(if (LocalConfiguration.current.screenHeightDp > 640) 72.dp else 24.dp))
+            Spacer(Modifier.height(24.dp))
 
             if (RufoxHomePrefs.showTitle) {
                 Text(
@@ -142,16 +152,7 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
                     style = MaterialTheme.typography.headlineMedium.withShadow(onWallpaper),
                     color = contentColor,
                 )
-                Spacer(Modifier.height(40.dp))
-            }
-
-            if (RufoxHomePrefs.showShortcuts) {
-                Shortcuts(
-                    onWallpaper = onWallpaper,
-                    contentColor = contentColor,
-                    onOpen = { url -> interactor.onBookmarkClicked(Bookmark(url = url)) },
-                )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(32.dp))
             }
 
             if (favorites.isNotEmpty()) {
@@ -177,9 +178,19 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
                         onClick = { interactor.onBookmarkClicked(bookmark) },
                     )
                 }
+                Spacer(Modifier.height(16.dp))
             }
 
-            Spacer(Modifier.height(24.dp))
+            if (RufoxHomePrefs.showShortcuts) {
+                Shortcuts(
+                    onWallpaper = onWallpaper,
+                    contentColor = contentColor,
+                    onOpen = { url -> interactor.onBookmarkClicked(Bookmark(url = url)) },
+                )
+            }
+
+            BottomActions(interactor = interactor, contentColor = contentColor)
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -276,7 +287,7 @@ private fun decode(path: String, targetSide: Int): ImageBitmap? {
 }
 
 @Composable
-private fun TopActions(interactor: HomepageInteractor, contentColor: Color) {
+private fun BottomActions(interactor: HomepageInteractor, contentColor: Color) {
     val view = LocalView.current
     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.End) {
         IconButton(
