@@ -104,6 +104,8 @@ constructor(
     private val listeners = mutableListOf<SwipeGestureListener>()
     private var activeListener: SwipeGestureListener? = null
     private var handledInitialScroll = false
+    private var startedInExcludedZone = false
+    private val windowLocation = IntArray(2)
 
     fun addGestureListener(listener: SwipeGestureListener) {
         listeners.add(listener)
@@ -117,10 +119,16 @@ constructor(
         return when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 handledInitialScroll = false
-                gestureDetector.onTouchEvent(event)
+                getLocationInWindow(windowLocation)
+                // Rufox: content that scrolls sideways on its own keeps its swipes.
+                startedInExcludedZone = SwipeGestureExclusion.contains(
+                    windowLocation[0] + event.x,
+                    windowLocation[1] + event.y,
+                )
+                if (!startedInExcludedZone) gestureDetector.onTouchEvent(event)
                 false
             }
-            else -> gestureDetector.onTouchEvent(event)
+            else -> !startedInExcludedZone && gestureDetector.onTouchEvent(event)
         }
     }
 

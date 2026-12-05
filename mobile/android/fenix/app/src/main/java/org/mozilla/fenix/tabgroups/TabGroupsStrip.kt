@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import org.mozilla.fenix.R
+import org.mozilla.fenix.browser.excludeFromSwipeGestures
 import org.mozilla.fenix.tabgroups.strip.TabGroupsStripContent
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripAction
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripState
@@ -40,7 +41,10 @@ fun TabGroupsStrip(
     val visibleStrip = state as? TabGroupsStripState.TabGroupStripVisible ?: return
 
     Surface(
-        modifier = modifier.fillMaxWidth().height(dimensionResource(R.dimen.tab_groups_strip_height)),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(dimensionResource(R.dimen.tab_groups_strip_height))
+            .excludeFromSwipeGestures(),
         color = containerColor,
     ) {
         TabGroupsStripContent(
