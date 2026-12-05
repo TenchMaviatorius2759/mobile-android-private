@@ -24,6 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -40,6 +43,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -56,6 +60,7 @@ import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.theme.FirefoxTheme
+import mozilla.components.ui.icons.R as iconsR
 
 /**
  * Settings → Privacy and security → Ministry certificates: for which sites Rufox trusts the Russian
@@ -128,6 +133,7 @@ private fun RufoxMinistryCertsScreen(
     var newDomain by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(null) }
     var showDetails by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<String?>(null) }
 
     val add = {
         val domain = RufoxMinistryTrust.normalizeDomain(newDomain)
@@ -227,7 +233,7 @@ private fun RufoxMinistryCertsScreen(
         }
         items(trust.domains, key = { "domain-$it" }) { domain ->
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                modifier = Modifier.fillMaxWidth().clickable { editing = domain }.padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -244,12 +250,79 @@ private fun RufoxMinistryCertsScreen(
                         )
                     }
                 }
+                IconButton(onClick = { editing = domain }) {
+                    Icon(
+                        painter = painterResource(iconsR.drawable.mozac_ic_edit_24),
+                        contentDescription =
+                            stringResource(R.string.rufox_ministry_domain_edit, RufoxMinistryTrust.displayDomain(domain)),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 TextButton(onClick = { onChange(trust.copy(domains = trust.domains - domain)) }) {
                     Text(text = stringResource(R.string.rufox_dark_mode_remove))
                 }
             }
         }
     }
+
+    editing?.let { domain ->
+        EditDomainDialog(
+            domain = domain,
+            onSave = { edited ->
+                editing = null
+                if (edited != domain) {
+                    val replaced = trust.domains.map { if (it == domain) edited else it }.distinct()
+                    onChange(trust.copy(domains = replaced))
+                }
+            },
+            onDismiss = { editing = null },
+        )
+    }
+}
+
+@Composable
+private fun EditDomainDialog(domain: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(RufoxMinistryTrust.displayDomain(domain)) }
+    var invalid by remember { mutableStateOf(false) }
+    val save = {
+        val normalized = RufoxMinistryTrust.normalizeDomain(text)
+        if (normalized == null) {
+            invalid = true
+        } else {
+            onSave(normalized)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.rufox_ministry_domain_edit_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = {
+                    text = it
+                    invalid = false
+                },
+                singleLine = true,
+                isError = invalid,
+                supportingText =
+                    if (invalid) {
+                        { Text(text = stringResource(R.string.rufox_ministry_domain_invalid)) }
+                    } else {
+                        null
+                    },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { save() }),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = save, enabled = text.isNotBlank()) {
+                Text(text = stringResource(R.string.rufox_cookies_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.rufox_containers_cancel)) }
+        },
+    )
 }
 
 private fun RufoxMinistryTrust.coversByZone(domain: String): Boolean =
