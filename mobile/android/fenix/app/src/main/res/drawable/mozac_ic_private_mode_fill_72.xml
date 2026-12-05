@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<!-- Rufox: replaces Firefox's private browsing mask with the Rufox incognito icon, same size and shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <group
+        android:scaleX="3.0000"
+        android:scaleY="3.0000"
+        android:translateX="0.0000"
+        android:translateY="0.6000">
+        <path
+            android:fillColor="@color/mozac_ui_icons_fill"
+            android:pathData="M7.2,4.6C7.35,3.95 7.9,3.5 8.55,3.5L15.45,3.5C16.1,3.5 16.65,3.95 16.8,4.6L18,9.3L6,9.3ZM3,9.9L21,9.9A0.85,0.85 0,0 1,21 11.6L3,11.6A0.85,0.85 0,0 1,3 9.9ZM10.3,15.7C11.3,14.95 12.7,14.95 13.7,15.7L13.7,17.2C12.7,16.45 11.3,16.45 10.3,17.2Z" />
+        <path
+            android:fillColor="@color/mozac_ui_icons_fill"
+            android:fillType="evenOdd"
+            android:pathData="M3.4,16.6a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0ZM5.3,16.6a1.6,1.6 0,1 0,3.2 0a1.6,1.6 0,1 0,-3.2 0ZM13.6,16.6a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0ZM15.5,16.6a1.6,1.6 0,1 0,3.2 0a1.6,1.6 0,1 0,-3.2 0Z" />
+    </group>
+</vector>
