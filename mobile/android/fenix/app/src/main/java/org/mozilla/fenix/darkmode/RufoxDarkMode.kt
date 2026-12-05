@@ -6,6 +6,7 @@ package org.mozilla.fenix.darkmode
 
 import androidx.annotation.StringRes
 import mozilla.components.concept.engine.Engine
+import mozilla.components.concept.engine.preferences.Branch
 import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.Port
 import mozilla.components.concept.engine.webextension.WebExtension
@@ -78,10 +79,38 @@ class RufoxDarkModeController(private val settings: Settings) {
     val exceptions: Set<String>
         get() = settings.rufoxDarkModeExceptions
 
-    /** Installs or uninstalls Dark Reader in [engine] to match the stored mode. */
+    /**
+     * Applies the stored mode to [engine]: tells sites which theme to use and installs or uninstalls
+     * Dark Reader.
+     */
     fun apply(engine: Engine) {
         this.engine = engine
+        applyColorScheme(engine)
         if (mode == RufoxSiteDarkMode.FORCE) install(engine) else uninstall(engine)
+    }
+
+    /**
+     * Reports whether privacy.resistFingerprinting is on. It makes every site see a light theme, so
+     * dark themes of sites can't work with it.
+     */
+    fun checkFingerprintingResistance(onResult: (Boolean) -> Unit) {
+        val engine = engine ?: return onResult(false)
+        engine.getBrowserPref(
+            RESIST_FINGERPRINTING,
+            onSuccess = { pref -> onResult(pref.value == true) },
+            onError = { onResult(false) },
+        )
+    }
+
+    // The app theme reaches sites through the "system" theme GeckoView reports, which other
+    // settings can override. In the dark modes the content theme is set directly instead.
+    private fun applyColorScheme(engine: Engine) {
+        val onError: (Throwable) -> Unit = { logger.warn("Could not set the theme of sites", it) }
+        if (mode == RufoxSiteDarkMode.APP) {
+            engine.clearBrowserUserPref(CONTENT_COLOR_SCHEME, onSuccess = {}, onError = onError)
+        } else {
+            engine.setBrowserPref(CONTENT_COLOR_SCHEME, CONTENT_DARK, Branch.USER, onSuccess = {}, onError = onError)
+        }
     }
 
     /** Stores [newMode] and applies it to the engine passed to [apply]. */
@@ -130,6 +159,9 @@ class RufoxDarkModeController(private val settings: Settings) {
         internal const val EXTENSION_ID = "darkreader@rufox"
         internal const val EXTENSION_URL = "resource://android/assets/extensions/darkreader/"
         internal const val NATIVE_APP = "rufox"
+        private const val CONTENT_COLOR_SCHEME = "layout.css.prefers-color-scheme.content-override"
+        private const val CONTENT_DARK = 0
+        private const val RESIST_FINGERPRINTING = "privacy.resistFingerprinting"
 
         private val ASCII_HOST = Regex("^[a-z0-9.-]{1,253}$")
 

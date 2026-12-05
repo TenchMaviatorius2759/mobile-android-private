@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,8 +64,13 @@ class RufoxDarkModeFragment : Fragment(), SystemInsetsPaddedFragment {
                 FirefoxTheme {
                     var mode by remember { mutableStateOf(controller.mode) }
                     var exceptions by remember { mutableStateOf(controller.exceptions.sorted()) }
+                    var resistsFingerprinting by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        controller.checkFingerprintingResistance { resistsFingerprinting = it }
+                    }
                     RufoxDarkModeScreen(
                         mode = mode,
+                        resistsFingerprinting = resistsFingerprinting,
                         exceptions = exceptions,
                         onModeSelected = {
                             controller.setMode(it)
@@ -96,6 +103,7 @@ class RufoxDarkModeFragment : Fragment(), SystemInsetsPaddedFragment {
 @Composable
 private fun RufoxDarkModeScreen(
     mode: RufoxSiteDarkMode,
+    resistsFingerprinting: Boolean,
     exceptions: List<String>,
     onModeSelected: (RufoxSiteDarkMode) -> Unit,
     onAddException: (String) -> Boolean,
@@ -116,6 +124,21 @@ private fun RufoxDarkModeScreen(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
+        if (resistsFingerprinting && mode != RufoxSiteDarkMode.APP) {
+            item(key = "rfp-warning") {
+                Text(
+                    text = stringResource(R.string.rufox_dark_mode_rfp_warning),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(16.dp))
+                            .padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
         items(RufoxSiteDarkMode.entries, key = { it.id }) { option ->
             Row(
                 modifier =

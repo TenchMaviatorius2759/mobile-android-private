@@ -106,6 +106,8 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
         showToolbar(getString(R.string.preferences_customize))
         findPreference<Preference>(getString(R.string.pref_key_tabs))?.summary =
             requireComponents.settings.getTabTimeoutString()
+        findPreference<Preference>(getString(R.string.pref_key_rufox_dark_mode))?.summary =
+            getString(requireComponents.core.rufoxDarkMode.mode.title)
         args.preferenceToScrollTo?.let {
             scrollToPreferenceWithHighlight(it)
         }

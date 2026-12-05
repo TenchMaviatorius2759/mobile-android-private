@@ -151,7 +151,11 @@
     <string name="pref_key_rufox_dark_mode" translatable="false">pref_key_rufox_dark_mode</string>
     <string name="pref_key_rufox_site_dark_mode" translatable="false">pref_key_rufox_site_dark_mode</string>
     <string name="pref_key_rufox_dark_mode_exceptions" translatable="false">pref_key_rufox_dark_mode_exceptions</string>
-    <string name="rufox_dark_mode_title">Dark theme for websites</string>
+    <string name="rufox_app_theme">App theme</string>
+    <string name="rufox_site_theme">Site theme</string>
+    <string name="rufox_site_theme_item">Dark theme</string>
+    <string name="rufox_dark_mode_rfp_warning">privacy.resistFingerprinting is on in about:config. It tells every site that you use a light theme, so dark themes of sites won't turn on. Turn it off if the dark theme matters more.</string>
+    <string name="rufox_dark_mode_title">Site theme</string>
     <string name="rufox_dark_mode_summary">Ask sites for a dark theme or darken them</string>
     <string name="rufox_dark_mode_app">Follow the app theme</string>
     <string name="rufox_dark_mode_app_desc">Sites that have a dark theme use it while Rufox itself is dark, as in Firefox.</string>

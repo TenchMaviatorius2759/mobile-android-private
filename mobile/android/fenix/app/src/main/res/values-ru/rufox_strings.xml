@@ -152,7 +152,11 @@
     <string name="rufox_translation_provider_google_desc">Текст меняется прямо на странице, сайт переводчика не открывается. Google получает только текст, без адреса страницы и cookie.</string>
     <string name="rufox_translation_provider_yandex">Яндекс Переводчик</string>
     <string name="rufox_translation_provider_yandex_desc">Текст меняется прямо на странице, сайт переводчика не открывается. Яндекс получает только текст, без адреса страницы и cookie.</string>
-    <string name="rufox_dark_mode_title">Тёмная тема сайтов</string>
+    <string name="rufox_app_theme">Тема приложения</string>
+    <string name="rufox_site_theme">Тема сайтов</string>
+    <string name="rufox_site_theme_item">Тёмная тема</string>
+    <string name="rufox_dark_mode_rfp_warning">В about:config включена privacy.resistFingerprinting. Она сообщает всем сайтам, что у вас светлая тема, поэтому тёмная тема сайтов не включится. Выключите её, если тёмная тема важнее.</string>
+    <string name="rufox_dark_mode_title">Тема сайтов</string>
     <string name="rufox_dark_mode_summary">Просить у сайтов тёмную тему или затемнять их</string>
     <string name="rufox_dark_mode_app">Как у приложения</string>
     <string name="rufox_dark_mode_app_desc">Сайт тёмный, когда тёмный сам Rufox. Так же работает Firefox.</string>
