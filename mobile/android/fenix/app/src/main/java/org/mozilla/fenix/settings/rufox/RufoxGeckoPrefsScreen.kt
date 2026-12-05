@@ -26,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -287,7 +288,12 @@ private fun PrefRow(
         }
 
         if (kind == RufoxGeckoPref.Kind.Toggle) {
-            Switch(checked = checked, onCheckedChange = null, enabled = loaded)
+            // The value comes back from Gecko asynchronously, and in the same pass the row grows a
+            // "Reset" button. The Material switch could lose its thumb animation halfway through
+            // that and stay drawn between on and off, so it's rebuilt in its final state instead.
+            key(checked) {
+                Switch(checked = checked, onCheckedChange = null, enabled = loaded)
+            }
         }
     }
 }
