@@ -5,6 +5,7 @@
 package org.mozilla.fenix.darkmode
 
 import androidx.annotation.StringRes
+import mozilla.components.ExperimentalAndroidComponentsApi
 import mozilla.components.concept.engine.Engine
 import mozilla.components.concept.engine.preferences.Branch
 import mozilla.components.concept.engine.webextension.MessageHandler
@@ -52,6 +53,7 @@ enum class RufoxSiteDarkMode(
  *
  * @param settings Where the mode and the exceptions are stored.
  */
+@OptIn(ExperimentalAndroidComponentsApi::class)
 class RufoxDarkModeController(private val settings: Settings) {
     private val logger = Logger("RufoxDarkMode")
     private var engine: Engine? = null
