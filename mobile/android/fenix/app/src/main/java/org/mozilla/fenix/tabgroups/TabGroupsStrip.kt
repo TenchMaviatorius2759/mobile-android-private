@@ -51,11 +51,7 @@ fun TabGroupsStrip(
             state = visibleStrip,
             onTabClick = { store.dispatch(TabGroupsStripAction.TabClicked(it)) },
             onAddTabClick = { store.dispatch(TabGroupsStripAction.AddTabClicked) },
-            onCloseTabClick = {
-                visibleStrip.tabs.firstOrNull { it.isFocused }?.let {
-                    store.dispatch(TabGroupsStripAction.CloseTabClicked(it.id))
-                }
-            },
+            onCloseTabClick = { store.dispatch(TabGroupsStripAction.CloseTabClicked(it)) },
         )
     }
 }

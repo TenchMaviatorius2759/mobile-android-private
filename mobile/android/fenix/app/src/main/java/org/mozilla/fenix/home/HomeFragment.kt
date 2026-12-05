@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import mozilla.components.browser.state.selector.findTab
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.store.BrowserStore
@@ -272,6 +273,9 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                         scope = lifecycleScope,
                         closeTab = { tabId -> requireComponents.useCases.tabsUseCases.removeTab(tabId) },
                         addTab = { requireComponents.useCases.tabsUseCases.addTab(url = "about:blank", selectTab = true) },
+                        // The strip marks the selected tab as active, but the home page is what's on
+                        // screen; tapping that tab opens it.
+                        onFocusedTabClick = { tabId -> openTabFromStrip(tabId) },
                     )
                 )
         )
@@ -1156,6 +1160,14 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 },
                 onTabCounterClick = { openTabsTray() },
             )
+        }
+    }
+
+    private fun openTabFromStrip(tabId: String) {
+        val tab = requireComponents.core.store.state.findTab(tabId) ?: return
+        if (tab.content.url == ABOUT_HOME_URL) return
+        viewLifecycleOwner.lifecycleScope.launch(Main) {
+            findNavController().nav(R.id.homeFragment, HomeFragmentDirections.actionGlobalBrowser(null))
         }
     }
 

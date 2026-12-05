@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.theme.ThemedValue
 import mozilla.components.compose.base.theme.ThemedValueProvider
@@ -61,7 +63,7 @@ import org.mozilla.fenix.theme.FirefoxTheme
  * @param state The [TabGroupsStripState] to render.
  * @param onTabClick Invoked with a tab's ID when its favicon is tapped.
  * @param onAddTabClick Invoked when the add tab button is tapped.
- * @param onCloseTabClick Invoked when the close tab button is tapped.
+ * @param onCloseTabClick Invoked with the active tab's ID when the cross on it is tapped.
  * @param modifier The [Modifier] to be applied to the strip.
  */
 @Composable
@@ -69,13 +71,14 @@ internal fun TabGroupsStripContent(
     state: TabGroupsStripState.TabGroupStripVisible,
     onTabClick: (String) -> Unit,
     onAddTabClick: () -> Unit,
-    onCloseTabClick: () -> Unit,
+    onCloseTabClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val edgePadding = FirefoxTheme.layout.space.static100
     val itemSpacing = FirefoxTheme.layout.space.static100
     val itemSize = FirefoxTheme.layout.size.static600
-    val expandButtonWidth = FirefoxTheme.layout.size.static600
+    // Rufox: the cross sits on the active tab itself, so no button is pinned at the end.
+    val expandButtonWidth = 0.dp
 
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth().testTag(TabGroupsTestTag.TAB_GROUPS_STRIP),
@@ -90,6 +93,7 @@ internal fun TabGroupsStripContent(
                     itemSpacing = itemSpacing,
                     edgePadding = edgePadding,
                     expandButtonWidth = expandButtonWidth,
+                    extraWidth = if (state.tabs.any { it.isFocused }) FOCUSED_TAB_EXTRA_WIDTH else 0.dp,
                 )
             }
 
@@ -97,7 +101,15 @@ internal fun TabGroupsStripContent(
         // The add and expand buttons are kept outside it so they read as "out of list".
         val tabItems: LazyListScope.() -> Unit = {
             items(items = state.tabs, key = { it.id }) { tab ->
-                TabFaviconCircle(tab = tab, onClick = { onTabClick(tab.id) })
+                if (tab.isFocused) {
+                    FocusedTabPill(
+                        tab = tab,
+                        onClick = { onTabClick(tab.id) },
+                        onClose = { onCloseTabClick(tab.id) },
+                    )
+                } else {
+                    TabFaviconCircle(tab = tab, onClick = { onTabClick(tab.id) })
+                }
             }
         }
 
@@ -105,7 +117,6 @@ internal fun TabGroupsStripContent(
             OverflowingTabsStrip(
                 tabItems = tabItems,
                 onAddTabClick = onAddTabClick,
-                onCloseTabClick = onCloseTabClick,
                 itemSpacing = itemSpacing,
                 itemSize = itemSize,
                 edgePadding = edgePadding,
@@ -126,11 +137,6 @@ internal fun TabGroupsStripContent(
                 )
                 AddTabButton(onClick = onAddTabClick)
             }
-
-            CloseTabButton(
-                onClick = onCloseTabClick,
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = edgePadding),
-            )
         }
     }
 }
@@ -154,11 +160,12 @@ internal fun areTabsOverflowing(
     itemSpacing: Dp,
     edgePadding: Dp,
     expandButtonWidth: Dp,
+    extraWidth: Dp = 0.dp,
 ): Boolean {
     if (tabCount == 0) return false
 
     val addButtonWidth = itemSize
-    val tabsWidth = itemSize * tabCount + itemSpacing * (tabCount - 1)
+    val tabsWidth = itemSize * tabCount + itemSpacing * (tabCount - 1) + extraWidth
     val requiredWidth = edgePadding + tabsWidth + itemSpacing + addButtonWidth
     val widthForContent = availableWidth - expandButtonWidth - edgePadding
 
@@ -169,7 +176,6 @@ internal fun areTabsOverflowing(
 private fun BoxScope.OverflowingTabsStrip(
     tabItems: LazyListScope.() -> Unit,
     onAddTabClick: () -> Unit,
-    onCloseTabClick: () -> Unit,
     itemSpacing: Dp,
     itemSize: Dp,
     edgePadding: Dp,
@@ -189,7 +195,6 @@ private fun BoxScope.OverflowingTabsStrip(
 
     OverflowTrailingButtons(
         onAddTabClick = onAddTabClick,
-        onCloseTabClick = onCloseTabClick,
         endPadding = edgePadding,
         modifier = Modifier.align(Alignment.CenterEnd),
     )
@@ -198,7 +203,6 @@ private fun BoxScope.OverflowingTabsStrip(
 @Composable
 private fun OverflowTrailingButtons(
     onAddTabClick: () -> Unit,
-    onCloseTabClick: () -> Unit,
     endPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -209,7 +213,6 @@ private fun OverflowTrailingButtons(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AddTabButton(onClick = onAddTabClick)
-            CloseTabButton(onClick = onCloseTabClick)
         }
     }
 }
@@ -230,17 +233,69 @@ private fun GradientScrim() {
     )
 }
 
+/** How much wider the active tab is than the others: it carries its own close cross. */
+private val FOCUSED_TAB_EXTRA_WIDTH = 32.dp
+private val FOCUSED_TAB_ICON_WIDTH = 44.dp
+private val FOCUSED_TAB_CLOSE_WIDTH = 36.dp
+
+/**
+ * Rufox: the active tab is a pill with its favicon and a cross, as in Chrome, instead of a separate
+ * close button at the end of the strip. Both halves keep a full-height touch area.
+ */
 @Composable
-private fun CloseTabButton(
+private fun FocusedTabPill(
+    tab: TabGroupsStripState.Tab,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    onClose: () -> Unit,
 ) {
-    IconButton(
-        onClick = onClick,
-        contentDescription = stringResource(R.string.rufox_tab_groups_strip_close_tab),
-        modifier = modifier.testTag(TabGroupsTestTag.TAB_GROUPS_STRIP_EXPAND_BUTTON),
+    val pillShape = RoundedCornerShape(percent = 50)
+    Box(
+        modifier =
+            Modifier.height(FirefoxTheme.layout.size.static600)
+                .width(FOCUSED_TAB_ICON_WIDTH + FOCUSED_TAB_CLOSE_WIDTH)
+                .testTag(TabGroupsTestTag.TAB_GROUPS_STRIP_TAB),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(painter = painterResource(iconsR.drawable.mozac_ic_cross_24), contentDescription = null)
+        Box(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height(FirefoxTheme.layout.size.static400)
+                    .clip(pillShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .border(FirefoxTheme.layout.border.heavy, MaterialTheme.colorScheme.primary, pillShape),
+        )
+        Row(modifier = Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier =
+                    Modifier.fillMaxHeight()
+                        .width(FOCUSED_TAB_ICON_WIDTH)
+                        .clip(RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50))
+                        .clickable(onClick = onClick, onClickLabel = tab.title, role = Role.Button)
+                        .padding(start = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Favicon(url = tab.url, size = FirefoxTheme.layout.size.static300, shape = CircleShape)
+            }
+            Box(
+                modifier =
+                    Modifier.fillMaxHeight()
+                        .width(FOCUSED_TAB_CLOSE_WIDTH)
+                        .clip(RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50))
+                        .clickable(
+                            onClick = onClose,
+                            onClickLabel = stringResource(R.string.rufox_tab_groups_strip_close_tab),
+                            role = Role.Button,
+                        )
+                        .padding(end = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(iconsR.drawable.mozac_ic_cross_20),
+                    contentDescription = stringResource(R.string.rufox_tab_groups_strip_close_tab),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
     }
 }
 
@@ -311,7 +366,7 @@ private fun TabGroupsStripContentPreview(
                 state = state as TabGroupsStripState.TabGroupStripVisible,
                 onTabClick = { store.dispatch(TabGroupsStripAction.TabClicked(it)) },
                 onAddTabClick = { store.dispatch(TabGroupsStripAction.AddTabClicked) },
-                onCloseTabClick = { store.dispatch(TabGroupsStripAction.ExpandGroupClicked) },
+                onCloseTabClick = { store.dispatch(TabGroupsStripAction.CloseTabClicked(it)) },
                 modifier = Modifier.height(FirefoxTheme.layout.size.static600),
             )
         }
