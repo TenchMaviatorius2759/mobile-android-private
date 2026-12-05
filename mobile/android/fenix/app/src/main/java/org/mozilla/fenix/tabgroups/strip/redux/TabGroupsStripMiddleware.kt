@@ -21,7 +21,8 @@ import mozilla.components.lib.state.Store
  * @param scope The [CoroutineScope] used to observe the coordinator.
  * @param dispatcher The [CoroutineDispatcher] the coordinator observation runs on.
  * @param closeTab Closes the tab with the given ID.
- * @param addTab Opens a new tab and returns its ID, or null if none was opened.
+ * @param addTab Opens a new tab for the group with the given ID and returns the tab's ID, or null
+ *   if no tab was opened yet (for example the home page was opened instead).
  * @param onFocusedTabClick Rufox: invoked when the already active tab is tapped. On the home page
  *   that tab isn't on screen, so tapping it has to open it.
  */
@@ -30,7 +31,7 @@ class TabGroupsStripMiddleware(
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val closeTab: (String) -> Unit = {},
-    private val addTab: () -> String? = { null },
+    private val addTab: (groupId: String) -> String? = { null },
     private val onFocusedTabClick: (String) -> Unit = {},
 ) : Middleware<TabGroupsStripState, TabGroupsStripAction> {
     override fun invoke(
@@ -61,7 +62,7 @@ class TabGroupsStripMiddleware(
     }
 
     private fun addTabToGroup(groupId: String) {
-        val tabId = addTab() ?: return
+        val tabId = addTab(groupId) ?: return
         scope.launch(dispatcher) { tabDataCoordinator.addTabsToTabGroup(groupId, listOf(tabId)) }
     }
 

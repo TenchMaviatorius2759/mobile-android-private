@@ -252,6 +252,7 @@ import org.mozilla.fenix.settings.biometric.BiometricPromptFeature
 import org.mozilla.fenix.settings.downloads.DownloadLocationManager
 import org.mozilla.fenix.snackbar.FenixSnackbarDelegate
 import org.mozilla.fenix.snackbar.SnackbarBinding
+import org.mozilla.fenix.tabgroups.RufoxPendingTabGroup
 import org.mozilla.fenix.tabgroups.TabGroupsStrip
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripAction
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripMiddleware
@@ -1725,7 +1726,7 @@ abstract class BaseBrowserFragment :
                         tabDataCoordinator = requireComponents.tabDataCoordinator,
                         scope = lifecycleScope,
                         closeTab = ::closeTabFromStrip,
-                        addTab = { requireComponents.useCases.tabsUseCases.addTab(url = "about:blank", selectTab = true) },
+                        addTab = ::addTabFromStrip,
                     )
                 )
         )
@@ -1734,6 +1735,21 @@ abstract class BaseBrowserFragment :
     /** Whether the strip of the current tab's group is shown above the toolbar. */
     internal val isTabGroupsStripShown: Boolean
         get() = tabGroupsStripStore.state is TabGroupsStripState.TabGroupStripVisible
+
+    /**
+     * Rufox: "+" on the group strip opens a home page in the group, as in Chrome, not about:blank.
+     * With home page tabs on, that is a new about:home tab. Otherwise the home screen opens with the
+     * address bar focused, and whatever is opened from it joins the group.
+     */
+    private fun addTabFromStrip(groupId: String): String? {
+        val components = requireComponents
+        if (components.settings.enableHomepageAsNewTab) {
+            return components.useCases.fenixBrowserUseCases.addNewHomepageTab(private = false)
+        }
+        RufoxPendingTabGroup.set(groupId)
+        findNavController().navigate(NavGraphDirections.actionGlobalHome(focusOnAddressBar = true))
+        return null
+    }
 
     private fun closeTabFromStrip(tabId: String) {
         val components = requireComponents

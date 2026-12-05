@@ -64,6 +64,7 @@ import org.mozilla.fenix.theme.FirefoxTheme
  * @param onTabClick Invoked with a tab's ID when its favicon is tapped.
  * @param onAddTabClick Invoked when the add tab button is tapped.
  * @param onCloseTabClick Invoked with the active tab's ID when the cross on it is tapped.
+ * @param showAsOpen Whether a tab is drawn as the open one, with its close cross.
  * @param modifier The [Modifier] to be applied to the strip.
  */
 @Composable
@@ -73,6 +74,7 @@ internal fun TabGroupsStripContent(
     onAddTabClick: () -> Unit,
     onCloseTabClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    showAsOpen: (TabGroupsStripState.Tab) -> Boolean = { it.isFocused },
 ) {
     val edgePadding = FirefoxTheme.layout.space.static100
     val itemSpacing = FirefoxTheme.layout.space.static100
@@ -93,7 +95,7 @@ internal fun TabGroupsStripContent(
                     itemSpacing = itemSpacing,
                     edgePadding = edgePadding,
                     expandButtonWidth = expandButtonWidth,
-                    extraWidth = if (state.tabs.any { it.isFocused }) FOCUSED_TAB_EXTRA_WIDTH else 0.dp,
+                    extraWidth = if (state.tabs.any(showAsOpen)) FOCUSED_TAB_EXTRA_WIDTH else 0.dp,
                 )
             }
 
@@ -101,7 +103,7 @@ internal fun TabGroupsStripContent(
         // The add and expand buttons are kept outside it so they read as "out of list".
         val tabItems: LazyListScope.() -> Unit = {
             items(items = state.tabs, key = { it.id }) { tab ->
-                if (tab.isFocused) {
+                if (showAsOpen(tab)) {
                     FocusedTabPill(
                         tab = tab,
                         onClick = { onTabClick(tab.id) },

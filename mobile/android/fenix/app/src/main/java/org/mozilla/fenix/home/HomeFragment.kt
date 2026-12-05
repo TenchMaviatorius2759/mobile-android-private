@@ -201,6 +201,7 @@ import org.mozilla.fenix.reviewprompt.ShowReviewPromptBinding
 import org.mozilla.fenix.search.awesomebar.AwesomeBarComposable
 import org.mozilla.fenix.snackbar.FenixSnackbarDelegate
 import org.mozilla.fenix.snackbar.SnackbarBinding
+import org.mozilla.fenix.tabgroups.RufoxPendingTabGroup
 import org.mozilla.fenix.tabgroups.TabGroupsStrip
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripAction
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripMiddleware
@@ -272,7 +273,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                         tabDataCoordinator = requireComponents.tabDataCoordinator,
                         scope = lifecycleScope,
                         closeTab = { tabId -> requireComponents.useCases.tabsUseCases.removeTab(tabId) },
-                        addTab = { requireComponents.useCases.tabsUseCases.addTab(url = "about:blank", selectTab = true) },
+                        addTab = ::addTabFromStrip,
                         // The strip marks the selected tab as active, but the home page is what's on
                         // screen; tapping that tab opens it.
                         onFocusedTabClick = { tabId -> openTabFromStrip(tabId) },
@@ -875,7 +876,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                     TabStrip()
                 }
                 if (settings.shouldShowTabGroupsStrip) {
-                    TabGroupsStrip(store = tabGroupsStripStore, containerColor = colors.surface)
+                    TabGroupsStrip(store = tabGroupsStripStore, containerColor = colors.surface, onHomepage = true)
                 }
                 homeNavigationBar?.Content()
             }
@@ -896,7 +897,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 dividerColor = colors.outlineVariant,
             ) {
                 if (settings.shouldShowTabGroupsStrip) {
-                    TabGroupsStrip(store = tabGroupsStripStore, containerColor = colors.surface)
+                    TabGroupsStrip(store = tabGroupsStripStore, containerColor = colors.surface, onHomepage = true)
                 }
                 toolbarView.Content()
             }
@@ -1161,6 +1162,21 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 onTabCounterClick = { openTabsTray() },
             )
         }
+    }
+
+    /**
+     * Rufox: "+" on the group strip opens a home page in the group, as in Chrome. With home page tabs
+     * on, that is a new about:home tab. Otherwise the address bar here gets the focus, and whatever
+     * is opened from it joins the group.
+     */
+    private fun addTabFromStrip(groupId: String): String? {
+        val components = requireComponents
+        if (components.settings.enableHomepageAsNewTab) {
+            return components.useCases.fenixBrowserUseCases.addNewHomepageTab(private = false)
+        }
+        RufoxPendingTabGroup.set(groupId)
+        findNavController().nav(R.id.homeFragment, NavGraphDirections.actionGlobalHome(focusOnAddressBar = true))
+        return null
     }
 
     private fun openTabFromStrip(tabId: String) {

@@ -17,6 +17,7 @@ import mozilla.components.feature.tabdata.coordinator.TabDataCoordinator
 import mozilla.components.lib.state.Middleware
 import mozilla.components.lib.state.Store
 import mozilla.components.support.base.log.logger.Logger
+import org.mozilla.fenix.tabgroups.RufoxPendingTabGroup
 import org.mozilla.fenix.tabstray.data.TabGroupTheme
 import org.mozilla.fenix.utils.Settings
 
@@ -50,10 +51,27 @@ class RufoxLinkedTabGroupMiddleware(
     ) {
         next(action)
 
+        if (action is TabListAction.SelectTabAction) {
+            // Another tab was chosen instead of opening something from the group's "+".
+            RufoxPendingTabGroup.clear()
+            return
+        }
         if (action !is TabListAction.AddTabAction) return
-        if (!settings.rufoxAutoGroupLinkedTabs || !settings.tabGroupsEnabled) return
 
         val tab = action.tab
+        val pendingGroup = RufoxPendingTabGroup.take()
+        if (pendingGroup != null && !tab.content.private && settings.tabGroupsEnabled) {
+            scope.launch {
+                mutex.withLock {
+                    runCatching { coordinator().addTabsToTabGroup(tabGroupId = pendingGroup, tabIds = listOf(tab.id)) }
+                        .onFailure { logger.warn("Could not add the new tab to its group", it) }
+                }
+            }
+            return
+        }
+
+        if (!settings.rufoxAutoGroupLinkedTabs || !settings.tabGroupsEnabled) return
+
         val parentId = tab.parentId ?: return
         if (tab.content.private || tab.content.url.isInternal()) return
         val parent = store.state.findTab(parentId) ?: return

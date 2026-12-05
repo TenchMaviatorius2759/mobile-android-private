@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
 import org.mozilla.fenix.R
 import org.mozilla.fenix.browser.excludeFromSwipeGestures
 import org.mozilla.fenix.tabgroups.strip.TabGroupsStripContent
@@ -30,12 +31,16 @@ import org.mozilla.fenix.theme.FirefoxTheme
  * @param store The [TabGroupsStripStore] driving the strip.
  * @param modifier The [Modifier] to be applied to the strip.
  * @param containerColor The background color.
+ * @param onHomepage Rufox: the strip is shown over the home page. The home page isn't one of the
+ *   group's tabs, so no tab is marked as open and none carries a close cross, unless the selected
+ *   tab is itself a home page tab.
  */
 @Composable
 fun TabGroupsStrip(
     store: TabGroupsStripStore,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
+    onHomepage: Boolean = false,
 ) {
     val state by store.stateFlow.collectAsState()
     val visibleStrip = state as? TabGroupsStripState.TabGroupStripVisible ?: return
@@ -49,6 +54,7 @@ fun TabGroupsStrip(
     ) {
         TabGroupsStripContent(
             state = visibleStrip,
+            showAsOpen = { tab -> tab.isFocused && (!onHomepage || tab.url == ABOUT_HOME_URL) },
             onTabClick = { store.dispatch(TabGroupsStripAction.TabClicked(it)) },
             onAddTabClick = { store.dispatch(TabGroupsStripAction.AddTabClicked) },
             onCloseTabClick = { store.dispatch(TabGroupsStripAction.CloseTabClicked(it)) },
