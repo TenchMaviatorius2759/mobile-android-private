@@ -375,17 +375,13 @@ class Settings(
     val canShowCfr: Boolean
         get() = (currentTimeMillis() - lastCfrShownTimeInMillis) > THREE_DAYS_MS
 
-    val cfrPopupsEnabled by
-        booleanPreference(
-            appContext.getPreferenceKey(R.string.pref_cfr_popups_enabled),
-            default = { FxNimbus.features.enablePopups.value().cfrPopupsEnabled },
-        )
+    // Rufox: no contextual hints or promo popups.
+    val cfrPopupsEnabled: Boolean
+        get() = false
 
-    val inAppMessagesEnabled by
-        booleanPreference(
-            appContext.getPreferenceKey(R.string.pref_in_app_messages_enabled),
-            default = { FxNimbus.features.enablePopups.value().inAppMessagesEnabled },
-        )
+    // Rufox: no in-app messages from Nimbus.
+    val inAppMessagesEnabled: Boolean
+        get() = false
 
     var forceEnableZoom by
         booleanPreference(
@@ -619,7 +615,7 @@ class Settings(
     var showWallpaperOnboarding by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_wallpapers_onboarding),
-            default = true,
+            default = false,
         )
 
     var openLinksInAPrivateTab by
@@ -668,7 +664,7 @@ class Settings(
     var shouldShowMenuBanner by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_show_menu_banner),
-            default = true,
+            default = false,
         )
 
     var defaultSearchEngineName by
@@ -767,7 +763,7 @@ class Settings(
     var isTermsOfUsePromptEnabled by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_terms_prompt_enabled),
-            default = { FxNimbus.features.termsOfUsePrompt.value().enabled },
+            default = { false },
         )
 
     /** Returns true if the nimbus flag for showing the terms of use drag handle is true. */
@@ -1826,7 +1822,7 @@ class Settings(
     var shouldShowOpenInAppBanner by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_should_show_open_in_app_banner),
-            default = true,
+            default = false,
         )
 
     val shouldShowOpenInAppCfr: Boolean
@@ -1835,19 +1831,19 @@ class Settings(
     var shouldShowAutoCloseTabsBanner by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_should_show_auto_close_tabs_banner),
-            default = true,
+            default = false,
         )
 
     var shouldShowLockPbmBanner by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_should_show_lock_pbm_banner),
-            true,
+            false,
         )
 
     var shouldShowInactiveTabsOnboardingPopup by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_should_show_inactive_tabs_popup),
-            default = true,
+            default = false,
         )
 
     /** Indicates if the auto-close dialog for inactive tabs has been dismissed before. */
@@ -1987,17 +1983,31 @@ class Settings(
         !appContext.isAndroidAutomotiveAvailable() || FxNimbus.features.automotiveSensitiveData.value().enabled
     }
 
-    var shouldPromptToSaveLogins by
+    private var storedShouldPromptToSaveLogins by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_save_logins),
             default = { isAutofillSupported },
         )
 
-    var shouldAutofillLogins by
+    // Rufox: there is no password manager, so the browser never offers to save logins.
+    var shouldPromptToSaveLogins: Boolean
+        get() = false
+        set(value) {
+            storedShouldPromptToSaveLogins = value
+        }
+
+    private var storedShouldAutofillLogins by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_autofill_logins),
             default = { isAutofillSupported },
         )
+
+    // Rufox: there is no password manager, so nothing is filled in.
+    var shouldAutofillLogins: Boolean
+        get() = false
+        set(value) {
+            storedShouldAutofillLogins = value
+        }
 
     /**
      * In Bug 1853113, we changed the type of [searchWidgetInstalled] from int to boolean without changing the pref key,
@@ -2378,22 +2388,36 @@ class Settings(
      * or not. If set to `true` when the user focuses on credit card fields in the webpage an Android prompt letting her
      * select the card details to be automatically filled will appear.
      */
-    var shouldAutofillCreditCardDetails by
+    private var storedShouldAutofillCreditCardDetails by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_credit_cards_save_and_autofill_cards),
             default = { isAutofillSupported },
         )
+
+    // Rufox: payment methods are not saved or filled in.
+    var shouldAutofillCreditCardDetails: Boolean
+        get() = false
+        set(value) {
+            storedShouldAutofillCreditCardDetails = value
+        }
 
     /**
      * Stores the user choice from the "Autofill Addresses" settings for whether save and autofill addresses should be
      * enabled or not. If set to `true` when the user focuses on address fields in a webpage an Android prompt is shown,
      * allowing the selection of an address details to be automatically filled in the webpage fields.
      */
-    var shouldAutofillAddressDetails by
+    private var storedShouldAutofillAddressDetails by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_addresses_save_and_autofill_addresses),
             default = { isAutofillSupported },
         )
+
+    // Rufox: addresses lived on the payment methods screen, which is gone, so they are not saved either.
+    var shouldAutofillAddressDetails: Boolean
+        get() = false
+        set(value) {
+            storedShouldAutofillAddressDetails = value
+        }
 
     /** Indicates if the Contile functionality should be visible. */
     var showContileFeature by
@@ -2474,11 +2498,15 @@ class Settings(
     }
 
     /** Indicates if the continuous onboarding feature is enabled. */
-    var continuousOnboardingFeatureEnabled by
-        booleanPreference(
-            key = appContext.getPreferenceKey(R.string.pref_key_continuous_onboarding_enabled),
-            default = { FxNimbus.features.continuousOnboarding.value().enabled },
-        )
+    private var storedContinuousOnboardingFeatureEnabled by
+        booleanPreference(appContext.getPreferenceKey(R.string.pref_key_continuous_onboarding_enabled), default = false)
+
+    // Rufox: the onboarding cards (sign in to sync, notifications) never come back after the first run.
+    var continuousOnboardingFeatureEnabled: Boolean
+        get() = false
+        set(value) {
+            storedContinuousOnboardingFeatureEnabled = value
+        }
 
     /**
      * Whether the Sync sign-in card can be shown during initial onboarding for users whose Firefox install is
@@ -2830,7 +2858,7 @@ class Settings(
     var shouldShowEmailMaskCfr by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_should_show_email_mask_cfr),
-            default = true,
+            default = false,
         )
 
     /** Indicates if the feature to close synced tabs is enabled. */
@@ -2975,7 +3003,7 @@ class Settings(
 
     /** Indicates if the IPProtection onboarding bottom sheet feature variable is enabled via Nimbus. */
     val shouldShowIPProtectionOnboardingBottomSheet: Boolean
-        get() = FxNimbus.features.ipProtection.value().showOnboardingBottomSheet
+        get() = cfrPopupsEnabled && FxNimbus.features.ipProtection.value().showOnboardingBottomSheet
 
     /**
      * Indicates if the IPProtection feature is available for the user.
@@ -3073,7 +3101,7 @@ class Settings(
     fun shouldShowSetAsDefaultPrompt(
         nimbusFeature: DefaultBrowserPrompt = FxNimbus.features.defaultBrowserPrompt.value()
     ): Boolean {
-        if (!nimbusFeature.enabled) return false
+        if (!nimbusFeature.enabled || !cfrPopupsEnabled) return false
 
         if (continuousOnboardingFeatureEnabled && !continuousOnboardingCompleted) return false
 
@@ -3355,7 +3383,7 @@ class Settings(
     var tabGroupsOnboardingEnabled by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_tab_groups_onboarding),
-            default = { DefaultTabManagementFeatureHelper.tabGroupsOnboardingEnabled },
+            default = { false },
         )
 
     /** Whether the Tab Groups strip is shown while the active tab is in a group. */

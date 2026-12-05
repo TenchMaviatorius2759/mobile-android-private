@@ -32,7 +32,8 @@ class DefaultPrivacyNoticeBannerRepository(
             } else {
                 TOU_TIME_IN_MILLIS
             }
-        return settings.hasAcceptedTermsOfService &&
+        return settings.cfrPopupsEnabled &&
+            settings.hasAcceptedTermsOfService &&
             settings.termsOfUseAcceptedTimeInMillis < termsOfUseTime &&
             settings.privacyNoticeBannerLastDisplayedTimeInMillis < termsOfUseTime
     }

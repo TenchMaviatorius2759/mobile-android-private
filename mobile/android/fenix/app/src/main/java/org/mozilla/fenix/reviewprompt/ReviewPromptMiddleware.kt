@@ -74,7 +74,9 @@ class ReviewPromptMiddleware(
         }
 
         when (action) {
-            CheckIfEligibleForReviewPrompt -> handleReviewPromptCheck(store)
+            // Rufox never asks for a rating.
+            CheckIfEligibleForReviewPrompt ->
+                if (store.state.reviewPrompt == ReviewPromptState.Unknown) store.dispatch(DoNotShowReviewPrompt)
             ReviewPromptShown -> handleReviewPromptShown()
             DoNotShowReviewPrompt -> Unit
             ShowCustomReviewPrompt -> Unit
