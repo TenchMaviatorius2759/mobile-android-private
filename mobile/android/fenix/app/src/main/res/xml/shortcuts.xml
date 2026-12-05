@@ -6,7 +6,7 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="password_manager"
-        android:enabled="true"
+        android:enabled="false"
         android:icon="@drawable/ic_static_password_shortcut"
         android:shortcutShortLabel="@string/home_screen_shortcut_passwords">
         <intent

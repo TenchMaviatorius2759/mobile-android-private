@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The tiles in the browser menu (History, Bookmarks, Downloads, Passwords by default), chosen by the
+ * The tiles in the browser menu (History, Bookmarks, Downloads by default), chosen by the
  * user: which ones and in what order. A tile picked here is taken out of the other menu sections so
  * it is not shown twice.
  */
@@ -27,7 +27,6 @@ object RufoxMenuTiles {
             "history" to FenixMenuItem.History,
             "bookmarks" to FenixMenuItem.Bookmarks,
             "downloads" to FenixMenuItem.Downloads,
-            "passwords" to FenixMenuItem.Passwords,
             "desktop_site" to FenixMenuItem.DesktopSite,
             "find_in_page" to FenixMenuItem.FindInPage,
             "bookmark" to FenixMenuItem.Bookmark,
@@ -42,8 +41,8 @@ object RufoxMenuTiles {
             "save_to_collection" to FenixMenuItem.SaveToCollection,
         )
 
-    /** The tiles Firefox shows. */
-    val defaultIds = listOf("history", "bookmarks", "downloads", "passwords")
+    /** The tiles Rufox shows: Firefox's, without passwords, which Rufox does not manage. */
+    val defaultIds = listOf("history", "bookmarks", "downloads")
 
     private var preferences: SharedPreferences? = null
     private val _ids = MutableStateFlow(defaultIds)

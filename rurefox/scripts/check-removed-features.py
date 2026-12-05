@@ -370,6 +370,7 @@ REMOVED_KEYS = {
     "pref_key_sync_debug", "pref_key_ai_controls", "pref_key_data_choices", "pref_key_firefox_labs",
     "pref_key_remote_improvements", "pref_key_rate", "pref_key_email_masks",
     "pref_key_ip_protection_settings", "pref_key_page_summaries",
+    "pref_key_passwords", "pref_key_credit_cards",
 }
 
 # Убранные пункты с других экранов настроек (не preferences.xml).
@@ -378,7 +379,7 @@ OTHER_SCREEN_REMOVED_KEYS = {"pref_key_app_icon"}
 # Пункты главного экрана настроек Firefox 161, которые остаются в Rufox.
 KNOWN_SETTINGS = {
     "pref_key_search_settings", "pref_key_tabs", "pref_key_home", "pref_key_customize",
-    "pref_key_passwords", "pref_key_credit_cards", "pref_key_accessibility", "pref_key_language",
+    "pref_key_accessibility", "pref_key_language",
     "pref_key_translation", "pref_key_import_bookmarks",
     "pref_key_make_default_browser", "pref_key_privacy_security_category", "pref_key_private_browsing",
     "pref_key_https_only_settings", "pref_key_doh_settings", "pref_key_tracking_protection_settings",

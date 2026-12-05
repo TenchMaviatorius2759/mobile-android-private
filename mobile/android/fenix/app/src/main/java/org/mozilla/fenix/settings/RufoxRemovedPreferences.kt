@@ -8,7 +8,7 @@ import org.mozilla.fenix.R
 
 /**
  * Top-level settings that Rufox removes: Mozilla account and sync, telemetry, experiments,
- * Firefox Labs, AI controls and page summaries, and the Google Play rating link. They stay in preferences.xml so
+ * Firefox Labs, AI controls and page summaries, the Google Play rating link, and passwords and payment methods. They stay in preferences.xml so
  * upstream code that looks them up keeps working, but are never shown or indexed for search.
  * rurefox/scripts/check-removed-features.py keeps this list in sync after Firefox updates.
  */
@@ -26,5 +26,7 @@ internal val RUFOX_REMOVED_PREFERENCES = listOf(
     R.string.pref_key_rate,
     R.string.pref_key_email_masks,
     R.string.pref_key_ip_protection_settings,
+    R.string.pref_key_passwords,
+    R.string.pref_key_credit_cards,
     R.string.pref_key_app_icon,
 )

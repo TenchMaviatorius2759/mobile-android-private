@@ -12,7 +12,6 @@ import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Downloads
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Extensions
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.History
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.IPProtection
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Passwords
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Quit
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Settings
 import org.mozilla.fenix.components.menu.configuration.MenuPresentationMode.Grid
@@ -27,7 +26,7 @@ object HomeMenuConfiguration {
     @VisibleForTesting internal val GROUP_5_ID = "home_group_5"
     @VisibleForTesting internal val GROUP_6_ID = "home_group_6"
 
-    private val PAGELESS_TILES = setOf(History, Bookmarks, Downloads, Passwords)
+    private val PAGELESS_TILES = setOf(History, Bookmarks, Downloads)
 
     /** The menu shown on the home screen. */
     fun sections(): List<MenuSectionConfiguration> =
