@@ -5,6 +5,7 @@
 package org.mozilla.fenix.tabgroups
 
 import android.os.SystemClock
+import org.mozilla.fenix.components.Components
 
 /**
  * Rufox: the group that the next new tab should join. "+" on the group strip opens the home page,
@@ -32,4 +33,17 @@ internal object RufoxPendingTabGroup {
         groupId = null
         return id.takeIf { SystemClock.elapsedRealtime() - setAt <= TTL_MS }
     }
+}
+
+/**
+ * Rufox: "+" on the group strip. With home page tabs on, adds an about:home tab and returns its ID
+ * so the caller can put it in the group. Otherwise the home page isn't a tab: the group waits for
+ * the next tab opened from it, and null is returned.
+ */
+internal fun Components.addHomepageTabToGroup(groupId: String): String? {
+    if (settings.enableHomepageAsNewTab) {
+        return useCases.fenixBrowserUseCases.addNewHomepageTab(private = false)
+    }
+    RufoxPendingTabGroup.set(groupId)
+    return null
 }

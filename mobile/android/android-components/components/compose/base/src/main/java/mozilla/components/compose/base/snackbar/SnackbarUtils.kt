@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 private const val DEFAULT_SNACKBAR_TIMEOUT = 3000L
 private const val DEFAULT_SNACKBAR_WITH_ACTION_TIMEOUT = 5000L
 private const val ACCESSIBLE_SNACKBAR_TIMEOUT = 20000L
+private const val TAB_CLOSED_SNACKBAR_TIMEOUT = 2000L
 
 /**
  * Displays a Snackbar with an optional action for a custom timeout duration.
@@ -115,6 +116,9 @@ sealed class SnackbarTimeout(open val value: Long) {
 
     /** A longer timeout used when accessibility services are enabled. */
     data object Accessible : SnackbarTimeout(ACCESSIBLE_SNACKBAR_TIMEOUT)
+
+    /** Rufox: a short timeout for undoing a closed tab, so the snackbar doesn't sit over the page. */
+    data object TabClosed : SnackbarTimeout(TAB_CLOSED_SNACKBAR_TIMEOUT)
 
     /** Display the Snackbar indefinitely until explicitly dismissed or action is clicked. */
     data object Indefinite : SnackbarTimeout(Long.MAX_VALUE)

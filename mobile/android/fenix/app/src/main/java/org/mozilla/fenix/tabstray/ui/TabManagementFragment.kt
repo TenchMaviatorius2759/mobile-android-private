@@ -144,6 +144,7 @@ import org.mozilla.fenix.theme.ThemeManager
 import org.mozilla.fenix.trackingprotection.TrackersBlockedFeature
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.utils.getSnackbarTimeout
+import org.mozilla.fenix.utils.getTabClosedSnackbarTimeout
 
 /** The fullscreen fragment for displaying the tabs management UI. */
 @Suppress("TooManyFunctions", "LargeClass")
@@ -1073,7 +1074,7 @@ class TabManagementFragment : Fragment() {
             snackbarHostState.displaySnackbar(
                 message = snackbarMessage,
                 actionLabel = getString(R.string.snackbar_deleted_undo),
-                timeout = requireComponents.settings.getSnackbarTimeout(hasAction = true),
+                timeout = requireComponents.settings.getTabClosedSnackbarTimeout(),
                 onActionPerformed = {
                     undoUseCases.invoke()
                     runIfFragmentIsAttached {

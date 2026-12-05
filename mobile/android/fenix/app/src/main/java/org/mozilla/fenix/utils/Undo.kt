@@ -33,6 +33,13 @@ fun Settings.getUndoDelay(): Long {
 }
 
 /**
+ * Rufox: how long the undo for a closed tab is offered: two seconds, unless accessibility services
+ * need the longer timeout.
+ */
+fun Settings.getTabClosedSnackbarTimeout(): SnackbarTimeout =
+    if (accessibilityServicesEnabled) SnackbarTimeout.Accessible else SnackbarTimeout.TabClosed
+
+/**
  * Get the recommended [SnackbarTimeout] a Snackbar should be displayed for. The timeout may be different based on the
  * accessibility settings of the device.
  *
@@ -62,6 +69,7 @@ fun Settings.getSnackbarTimeout(hasAction: Boolean = false): SnackbarTimeout {
  * @param operation A suspend block to execute if user doesn't cancel via the displayed [Snackbar].
  * @param anchorView A [View] to which [Snackbar] should be anchored.
  * @param elevation The elevation of the [Snackbar].
+ * @param undoDelay How long the undo is offered, in milliseconds.
  */
 fun CoroutineScope.allowUndo(
     view: View,
@@ -72,6 +80,7 @@ fun CoroutineScope.allowUndo(
     operation: suspend (context: Context) -> Unit,
     anchorView: View? = null,
     elevation: Float? = null,
+    undoDelay: Long = settings.getUndoDelay(),
 ) {
     // By using an AtomicBoolean, we achieve memory effects of reading and
     // writing a volatile variable.
@@ -116,7 +125,7 @@ fun CoroutineScope.allowUndo(
         // Wait a bit, and if user didn't request cancellation, proceed with
         // requested operation and hide the snackbar.
         launch {
-            delay(settings.getUndoDelay())
+            delay(undoDelay)
 
             if (!requestedUndo.get()) {
                 snackbar.dismiss()

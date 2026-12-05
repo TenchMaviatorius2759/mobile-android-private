@@ -168,6 +168,7 @@ import org.mozilla.fenix.home.toolbar.DefaultToolbarController
 import org.mozilla.fenix.home.toolbar.FenixHomeToolbar
 import org.mozilla.fenix.home.toolbar.HomeNavigationBar
 import org.mozilla.fenix.home.rufox.RufoxHomePrefs
+import org.mozilla.fenix.home.rufox.RufoxPrivateHome
 import org.mozilla.fenix.home.toolbar.HomeToolbarComposable
 import org.mozilla.fenix.home.toolbar.HomeToolbarComposable.Companion.DirectToSearchConfig
 import org.mozilla.fenix.home.toolbar.WallpaperToolbarScrim
@@ -201,8 +202,8 @@ import org.mozilla.fenix.reviewprompt.ShowReviewPromptBinding
 import org.mozilla.fenix.search.awesomebar.AwesomeBarComposable
 import org.mozilla.fenix.snackbar.FenixSnackbarDelegate
 import org.mozilla.fenix.snackbar.SnackbarBinding
-import org.mozilla.fenix.tabgroups.RufoxPendingTabGroup
 import org.mozilla.fenix.tabgroups.TabGroupsStrip
+import org.mozilla.fenix.tabgroups.addHomepageTabToGroup
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripAction
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripMiddleware
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripStore
@@ -219,7 +220,7 @@ import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.trackingprotection.TrackersBlockedFeature
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.utils.allowUndo
-import org.mozilla.fenix.utils.getUndoDelay
+import org.mozilla.fenix.utils.getTabClosedSnackbarTimeout
 import org.mozilla.fenix.utils.showAddSearchWidgetPromptIfSupported
 import org.mozilla.fenix.wallpapers.LocalWallpaperState
 import org.mozilla.fenix.wallpapers.Wallpaper
@@ -273,7 +274,8 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                         tabDataCoordinator = requireComponents.tabDataCoordinator,
                         scope = lifecycleScope,
                         closeTab = { tabId -> requireComponents.useCases.tabsUseCases.removeTab(tabId) },
-                        addTab = ::addTabFromStrip,
+                        // Rufox: "+" keeps this home page; what's opened from it joins the group.
+                        addTab = { groupId -> requireComponents.addHomepageTabToGroup(groupId) },
                         // The strip marks the selected tab as active, but the home page is what's on
                         // screen; tapping that tab opens it.
                         onFocusedTabClick = { tabId -> openTabFromStrip(tabId) },
@@ -868,7 +870,8 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         ToolbarSlot(captureToolbarBounds, { navbarBoundsInRoot = it }) {
             TopDividerColumn(
                 showDivider =
-                    (settings.shouldShowTabStripAtBottom && !isSearchActive) || settings.shouldShowTabGroupsStrip,
+                    (settings.shouldShowTabStripAtBottom && !isSearchActive) ||
+                        (settings.shouldShowTabGroupsStrip && !isPrivateMode()),
                 modifier = Modifier.fillMaxWidth(),
                 dividerColor = colors.outlineVariant,
             ) {
@@ -876,12 +879,27 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                     TabStrip()
                 }
                 if (settings.shouldShowTabGroupsStrip) {
-                    TabGroupsStrip(store = tabGroupsStripStore, containerColor = colors.surface, onHomepage = true)
+                    HomeTabGroupsStrip(colors)
                 }
                 homeNavigationBar?.Content()
             }
         }
     }
+
+    /**
+     * The group strip over the home page. Groups belong to normal tabs, so in private mode there is
+     * nothing to show, even if the last normal tab was in a group.
+     */
+    @Composable
+    private fun HomeTabGroupsStrip(colors: ColorScheme) {
+        if (!isPrivateMode()) {
+            TabGroupsStrip(store = tabGroupsStripStore, containerColor = colors.surface, onHomepage = true)
+        }
+    }
+
+    @Composable
+    private fun isPrivateMode(): Boolean =
+        requireComponents.appStore.observeAsComposableState { it.mode }.value.isPrivate
 
     /** Bottom bar used when the toolbar is at the bottom: the tab groups strip, if enabled, above the toolbar. */
     @Composable
@@ -892,12 +910,12 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
     ) {
         ToolbarSlot(captureToolbarBounds, { toolbarBoundsInRoot = it }) {
             TopDividerColumn(
-                showDivider = settings.shouldShowTabGroupsStrip,
+                showDivider = settings.shouldShowTabGroupsStrip && !isPrivateMode(),
                 modifier = Modifier.fillMaxWidth(),
                 dividerColor = colors.outlineVariant,
             ) {
                 if (settings.shouldShowTabGroupsStrip) {
-                    TabGroupsStrip(store = tabGroupsStripStore, containerColor = colors.surface, onHomepage = true)
+                    HomeTabGroupsStrip(colors)
                 }
                 toolbarView.Content()
             }
@@ -1007,6 +1025,8 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                     interactor = sessionControlInteractor,
                     onShown = { StartupTimeline.onTopSitesItemBound(activity = (requireActivity() as HomeActivity)) },
                 )
+            } else if (homepageState is HomepageState.Private) {
+                RufoxPrivateHome(interactor = sessionControlInteractor)
             } else {
                 Homepage(
                     state = homepageState,
@@ -1164,21 +1184,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         }
     }
 
-    /**
-     * Rufox: "+" on the group strip opens a home page in the group, as in Chrome. With home page tabs
-     * on, that is a new about:home tab. Otherwise the address bar here gets the focus, and whatever
-     * is opened from it joins the group.
-     */
-    private fun addTabFromStrip(groupId: String): String? {
-        val components = requireComponents
-        if (components.settings.enableHomepageAsNewTab) {
-            return components.useCases.fenixBrowserUseCases.addNewHomepageTab(private = false)
-        }
-        RufoxPendingTabGroup.set(groupId)
-        findNavController().nav(R.id.homeFragment, NavGraphDirections.actionGlobalHome(focusOnAddressBar = true))
-        return null
-    }
-
     private fun openTabFromStrip(tabId: String) {
         val tab = requireComponents.core.store.state.findTab(tabId) ?: return
         if (tab.content.url == ABOUT_HOME_URL) return
@@ -1213,7 +1218,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 findNavController().navigate(HomeFragmentDirections.actionGlobalBrowser(null))
             },
             operation = {},
-            undoDelay = requireComponents.settings.getUndoDelay(),
+            undoDelay = requireComponents.settings.getTabClosedSnackbarTimeout().value,
         )
     }
 

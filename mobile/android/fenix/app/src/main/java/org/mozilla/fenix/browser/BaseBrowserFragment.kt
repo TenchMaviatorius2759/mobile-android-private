@@ -64,6 +64,7 @@ import mozilla.components.browser.state.action.ContentAction
 import mozilla.components.browser.state.action.SystemPermissionRequestAction
 import mozilla.components.browser.state.selector.findCustomTab
 import mozilla.components.browser.state.selector.findCustomTabOrSelectedTab
+import mozilla.components.browser.state.selector.findTab
 import mozilla.components.browser.state.selector.findTabOrCustomTab
 import mozilla.components.browser.state.selector.findTabOrCustomTabOrSelectedTab
 import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
@@ -252,7 +253,7 @@ import org.mozilla.fenix.settings.biometric.BiometricPromptFeature
 import org.mozilla.fenix.settings.downloads.DownloadLocationManager
 import org.mozilla.fenix.snackbar.FenixSnackbarDelegate
 import org.mozilla.fenix.snackbar.SnackbarBinding
-import org.mozilla.fenix.tabgroups.RufoxPendingTabGroup
+import org.mozilla.fenix.tabgroups.addHomepageTabToGroup
 import org.mozilla.fenix.tabgroups.TabGroupsStrip
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripAction
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripMiddleware
@@ -263,6 +264,7 @@ import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.theme.ThemeManager
 import org.mozilla.fenix.utils.allowUndo
+import org.mozilla.fenix.utils.getTabClosedSnackbarTimeout
 import org.mozilla.fenix.wifi.SitePermissionsWifiIntegration
 
 /**
@@ -1736,24 +1738,19 @@ abstract class BaseBrowserFragment :
     internal val isTabGroupsStripShown: Boolean
         get() = tabGroupsStripStore.state is TabGroupsStripState.TabGroupStripVisible
 
-    /**
-     * Rufox: "+" on the group strip opens a home page in the group, as in Chrome, not about:blank.
-     * With home page tabs on, that is a new about:home tab. Otherwise the home screen opens with the
-     * address bar focused, and whatever is opened from it joins the group.
-     */
+    /** Rufox: "+" on the group strip opens a home page in the group, as in Chrome, not about:blank. */
     private fun addTabFromStrip(groupId: String): String? {
-        val components = requireComponents
-        if (components.settings.enableHomepageAsNewTab) {
-            return components.useCases.fenixBrowserUseCases.addNewHomepageTab(private = false)
-        }
-        RufoxPendingTabGroup.set(groupId)
-        findNavController().navigate(NavGraphDirections.actionGlobalHome(focusOnAddressBar = true))
-        return null
+        val tabId = requireComponents.addHomepageTabToGroup(groupId)
+        // Without home page tabs, the home screen itself is shown; no search pops up.
+        if (tabId == null) findNavController().navigate(NavGraphDirections.actionGlobalHome())
+        return tabId
     }
 
     private fun closeTabFromStrip(tabId: String) {
         val components = requireComponents
+        val isPrivate = components.core.store.state.findTab(tabId)?.content?.private ?: false
         components.useCases.tabsUseCases.removeTab(tabId)
+        showUndoSnackbar(requireContext().tabClosedUndoMessage(isPrivate))
         if (components.core.store.state.selectedTabId == null && isAdded) {
             findNavController().navigate(NavGraphDirections.actionGlobalHome())
         }
@@ -1833,6 +1830,7 @@ abstract class BaseBrowserFragment :
                 requireComponents.useCases.tabsUseCases.undo.invoke()
             },
             operation = {},
+            undoDelay = requireComponents.settings.getTabClosedSnackbarTimeout().value,
         )
     }
 

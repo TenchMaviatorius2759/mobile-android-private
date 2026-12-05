@@ -82,6 +82,9 @@ import org.mozilla.fenix.compose.Favicon
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.home.bookmarks.Bookmark
 import org.mozilla.fenix.home.interactor.HomepageInteractor
+import androidx.compose.foundation.ScrollState
+import androidx.compose.material3.FilledTonalIconButton
+import org.mozilla.fenix.home.ui.PrivateBrowsingDescription
 import mozilla.components.ui.icons.R as iconsR
 
 private const val MAX_FAVORITES = 24
@@ -128,15 +131,7 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
     val searchActive by context.components.appStore.observeAsComposableState { it.searchState.isSearchActive }
 
     // Everything sits at the bottom, next to the toolbar, so it can be reached with one hand.
-    val scroll = rememberScrollState()
-    var scrolledToBottom by remember { mutableStateOf(false) }
-    LaunchedEffect(scroll.maxValue) {
-        // maxValue is Int.MAX_VALUE until the column has been measured.
-        if (!scrolledToBottom && scroll.maxValue in 1 until Int.MAX_VALUE) {
-            scroll.scrollTo(scroll.maxValue)
-            scrolledToBottom = true
-        }
-    }
+    val scroll = rememberBottomScrollState()
 
     BoxWithConstraints(modifier = modifier.fillMaxSize().keyboardBlur(force = searchActive)) {
         Column(
@@ -193,6 +188,60 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+/**
+ * Rufox: the private home page. Like the normal one, everything sits at the bottom next to the
+ * toolbar, including the incognito button that leaves private mode.
+ */
+@Composable
+internal fun RufoxPrivateHome(interactor: HomepageInteractor, modifier: Modifier = Modifier) {
+    val scroll = rememberBottomScrollState()
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = maxHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Spacer(Modifier.height(24.dp))
+            Image(
+                painter = painterResource(iconsR.drawable.mozac_ic_private_mode_circle_fill_72),
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+            PrivateBrowsingDescription(onLearnMoreClick = interactor::onLearnMoreClicked)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                // Filled, because private mode is on: tapping it turns it off.
+                FilledTonalIconButton(onClick = { interactor.onPrivateModeButtonClicked(BrowsingMode.Normal) }) {
+                    Icon(
+                        painter = painterResource(R.drawable.rufox_ic_incognito_24),
+                        contentDescription = stringResource(R.string.content_description_private_browsing),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** A scroll state that starts at the bottom once the content has been measured. */
+@Composable
+private fun rememberBottomScrollState(): ScrollState {
+    val scroll = rememberScrollState()
+    var scrolledToBottom by remember { mutableStateOf(false) }
+    LaunchedEffect(scroll.maxValue) {
+        // maxValue is Int.MAX_VALUE until the column has been measured.
+        if (!scrolledToBottom && scroll.maxValue in 1 until Int.MAX_VALUE) {
+            scroll.scrollTo(scroll.maxValue)
+            scrolledToBottom = true
+        }
+    }
+    return scroll
 }
 
 /**

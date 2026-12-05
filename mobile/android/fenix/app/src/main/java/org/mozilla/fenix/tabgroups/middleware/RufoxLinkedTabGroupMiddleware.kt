@@ -44,13 +44,28 @@ class RufoxLinkedTabGroupMiddleware(
     // from one tab must land in one group, not in a group each.
     private val createdForParent = mutableMapOf<String, String>()
 
+    // Closed tab ID -> its group, for undo. Insertion-ordered, so the oldest entries go first.
+    private val closedTabGroups = LinkedHashMap<String, String>()
+
     override fun invoke(
         store: Store<BrowserState, BrowserAction>,
         next: (BrowserAction) -> Unit,
         action: BrowserAction,
     ) {
+        // Group storage forgets a tab as soon as it's closed. Remember its group first, so undoing
+        // the close puts the tab back where it was.
+        when (action) {
+            is TabListAction.RemoveTabAction -> rememberGroups(listOf(action.tabId))
+            is TabListAction.RemoveTabsAction -> rememberGroups(action.tabIds)
+            else -> Unit
+        }
+
         next(action)
 
+        if (action is TabListAction.RestoreAction) {
+            regroupRestored(action.tabs.map { it.state.id })
+            return
+        }
         if (action is TabListAction.SelectTabAction) {
             // Another tab was chosen instead of opening something from the group's "+".
             RufoxPendingTabGroup.clear()
@@ -86,6 +101,27 @@ class RufoxLinkedTabGroupMiddleware(
         }
     }
 
+    private fun rememberGroups(tabIds: List<String>) {
+        val groups = runCatching { coordinator().tabsSnapshot.value?.tabGroups }.getOrNull().orEmpty()
+        tabIds.forEach { tabId ->
+            groups.firstOrNull { tabId in it.tabIds }?.let { closedTabGroups[tabId] = it.id }
+        }
+        while (closedTabGroups.size > MAX_REMEMBERED) closedTabGroups.remove(closedTabGroups.keys.first())
+    }
+
+    private fun regroupRestored(tabIds: List<String>) {
+        val byGroup = tabIds.mapNotNull { id -> closedTabGroups.remove(id)?.let { id to it } }.groupBy({ it.second }, { it.first })
+        if (byGroup.isEmpty()) return
+        scope.launch {
+            mutex.withLock {
+                byGroup.forEach { (groupId, ids) ->
+                    runCatching { coordinator().addTabsToTabGroup(tabGroupId = groupId, tabIds = ids) }
+                        .onFailure { logger.warn("Could not return a restored tab to its group", it) }
+                }
+            }
+        }
+    }
+
     private suspend fun group(tabId: String, parentId: String, title: String) {
         val tabData = coordinator()
         val groups = tabData.tabsSnapshot.value?.tabGroups.orEmpty()
@@ -117,6 +153,6 @@ class RufoxLinkedTabGroupMiddleware(
         runCatching { Uri.parse(this).host }.getOrNull()?.removePrefix("www.")?.takeIf { it.isNotBlank() } ?: this
 
     private companion object {
-        const val MAX_REMEMBERED = 32
+        const val MAX_REMEMBERED = 64
     }
 }
