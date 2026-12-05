@@ -84,7 +84,6 @@ class RufoxSiteCleaner(
     suspend fun clearOnQuit(): Boolean = keptSites.isNotEmpty() && clearAllExcept(emptySet())
 
     private suspend fun clearAllExcept(alsoKeep: Set<String>): Boolean {
-        if (RufoxCookieManager.isInUse) return false
         val manager = RufoxCookieManager(engine(), runtime())
         return try {
             withTimeout(LIST_TIMEOUT_MS) {

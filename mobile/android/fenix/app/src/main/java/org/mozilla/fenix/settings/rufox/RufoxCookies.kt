@@ -7,12 +7,13 @@ package org.mozilla.fenix.settings.rufox
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import mozilla.components.concept.engine.Engine
 import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.Port
-import mozilla.components.concept.engine.webextension.WebExtension
 import org.json.JSONArray
 import org.json.JSONObject
 import org.mozilla.geckoview.GeckoRuntime
@@ -96,54 +97,44 @@ data class RufoxCookie(
  * manager is open. Whole sites and "delete all" go through GeckoView directly.
  */
 class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoRuntime) {
-    private val nextId = AtomicInteger(1)
-    private val pending = ConcurrentHashMap<Int, CompletableDeferred<JSONObject>>()
-    private var portReady = CompletableDeferred<Port>()
     private var started = false
 
-    private val handler =
-        object : MessageHandler {
-            override fun onPortConnected(port: Port) {
-                if (!portReady.complete(port)) portReady = CompletableDeferred(port)
-            }
-
-            override fun onPortDisconnected(port: Port) {
-                portReady = CompletableDeferred()
-            }
-
-            override fun onPortMessage(message: Any, port: Port) {
-                val json = message as? JSONObject ?: return
-                pending.remove(json.optInt("id", -1))?.complete(json)
+    /**
+     * Makes sure the extension is installed and connected. It is installed once per app run and
+     * then stays: it has no content scripts and no network access and answers only the app, and
+     * starting it anew each time made the cookie screen slow to open.
+     */
+    suspend fun start() {
+        installMutex.withLock {
+            if (!installed) {
+                withContext(Dispatchers.Main) {
+                    suspendCancellableCoroutine { cont ->
+                        engine.installBuiltInWebExtension(
+                            id = EXTENSION_ID,
+                            url = EXTENSION_URL,
+                            onSuccess = { extension ->
+                                extension.registerBackgroundMessageHandler(NATIVE_APP, handler)
+                                installed = true
+                                cont.resume(Unit)
+                            },
+                            onError = { cont.resumeWithException(it) },
+                        )
+                    }
+                }
             }
         }
-
-    suspend fun start() {
-        withContext(Dispatchers.Main) {
-            suspendCancellableCoroutine { cont ->
-                engine.installBuiltInWebExtension(
-                    id = EXTENSION_ID,
-                    url = EXTENSION_URL,
-                    onSuccess = { extension ->
-                        extension.registerBackgroundMessageHandler(NATIVE_APP, handler)
-                        if (!started) {
-                            started = true
-                            users.incrementAndGet()
-                        }
-                        cont.resume(Unit)
-                    },
-                    onError = { cont.resumeWithException(it) },
-                )
-            }
+        if (!started) {
+            started = true
+            users.incrementAndGet()
         }
     }
 
-    /** Lets the extension go; it is removed once nobody else is using it. */
+    /** Tells the app this user is done; the extension stays installed. */
     fun stop() {
         if (started) {
             started = false
             users.decrementAndGet()
         }
-        if (users.get() <= 0) uninstall(engine)
     }
 
     suspend fun list(): List<RufoxCookie> {
@@ -202,6 +193,30 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
 
     companion object {
         private val users = AtomicInteger(0)
+        private val nextId = AtomicInteger(1)
+        private val pending = ConcurrentHashMap<Int, CompletableDeferred<JSONObject>>()
+        private val installMutex = Mutex()
+
+        @Volatile private var installed = false
+
+        @Volatile private var portReady = CompletableDeferred<Port>()
+
+        private val handler =
+            object : MessageHandler {
+                override fun onPortConnected(port: Port) {
+                    if (!portReady.complete(port)) portReady = CompletableDeferred(port)
+                }
+
+                override fun onPortDisconnected(port: Port) {
+                    portReady = CompletableDeferred()
+                    installed = false
+                }
+
+                override fun onPortMessage(message: Any, port: Port) {
+                    val json = message as? JSONObject ?: return
+                    pending.remove(json.optInt("id", -1))?.complete(json)
+                }
+            }
 
         /** Whether the cookie manager screen or a cleanup is using the extension right now. */
         val isInUse: Boolean
@@ -224,15 +239,6 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
                         .accept({ cont.resume(Unit) }, { cont.resumeWithException(it ?: IllegalStateException()) })
                 }
             }
-        }
-
-        /** Removes the extension left behind if the app was killed with the cookie manager open. */
-        fun uninstall(engine: Engine) {
-            engine.listInstalledWebExtensions(
-                onSuccess = { extensions: List<WebExtension> ->
-                    extensions.firstOrNull { it.id == EXTENSION_ID }?.let { engine.uninstallWebExtension(it) }
-                },
-            )
         }
 
         private const val EXTENSION_ID = "cookies@rufox"
