@@ -332,6 +332,10 @@
     <string name="rufox_menu_tiles_add">Add</string>
     <string name="rufox_menu_tiles_reset">Restore tiles</string>
     <string name="rufox_tab_groups_strip_close_tab">Close tab</string>
+    <string name="rufox_auto_group_linked_tabs_title">Group tabs opened from links</string>
+    <string name="rufox_auto_group_linked_tabs_summary">A link opened in a new tab joins the group of the tab it came from. If that tab isn\'t in a group yet, they start one together.</string>
+    <string name="rufox_tab_group_closed">Group “%1$s” closed</string>
+    <string name="rufox_tab_group_untitled">Untitled</string>
     <string name="rufox_menu_tiles_available">Can be added</string>
     <string name="rufox_menu_tiles_release_to_remove">Release to take the tile out of the menu</string>
 </resources>

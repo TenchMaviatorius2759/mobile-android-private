@@ -90,6 +90,11 @@ class TabsSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragm
             it.onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
+        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_rufox_auto_group_linked_tabs).also {
+            it.isChecked = requireComponents.settings.rufoxAutoGroupLinkedTabs
+            it.onPreferenceChangeListener = SharedPreferenceUpdater()
+        }
+
         listRadioButton.onClickListener(::sendTabViewTelemetry)
         gridRadioButton.onClickListener(::sendTabViewTelemetry)
 

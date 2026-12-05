@@ -55,6 +55,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.google.android.material.R as materialR
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,6 +66,7 @@ import mozilla.components.compose.draggable.ItemInteractionHandler
 import mozilla.components.concept.base.crash.Breadcrumb
 import mozilla.components.feature.accounts.push.CloseTabsUseCases
 import mozilla.components.feature.downloads.ui.DownloadCancelDialogFragment
+import mozilla.components.feature.tabdata.coordinator.TabDataCoordinator
 import mozilla.components.feature.tabdata.coordinator.data.TabsSnapshot
 import mozilla.components.lib.state.helpers.StoreProvider.Companion.storeProvider
 import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
@@ -400,7 +402,7 @@ class TabManagementFragment : Fragment() {
             entry<TabManagerNavDestination.TabSearch> {
                 TabSearchScreen(
                     state = state.tabSearchState,
-                    onAction = tabsTrayStore::dispatch,
+                    onAction = ::dispatchTrayAction,
                 )
             }
             entry<TabManagerNavDestination.ExpandedTabGroup>(
@@ -584,7 +586,7 @@ class TabManagementFragment : Fragment() {
                 tabsTrayStore.dispatch(action = TabGroupAction.EditTabGroupClicked(group = expandedGroup))
             },
             onCloseTabGroupClick = {
-                tabsTrayStore.dispatch(action = TabGroupAction.CloseTabGroupClicked(group = expandedGroup))
+                dispatchTrayAction(TabGroupAction.CloseTabGroupClicked(group = expandedGroup))
             },
             onUngroupTabGroupClick = {
                 tabsTrayStore.dispatch(action = TabGroupAction.UngroupRequested(group = expandedGroup))
@@ -621,7 +623,7 @@ class TabManagementFragment : Fragment() {
         TabsTray(
             state = state,
             snackbarHostState = snackbarHostState,
-            onAction = tabsTrayStore::dispatch,
+            onAction = ::dispatchTrayAction,
             onTabPageClick = { page ->
                 onTabPageClick(
                     tabsTrayInteractor = tabManagerInteractor,
@@ -1023,6 +1025,38 @@ class TabManagementFragment : Fragment() {
                 timeout = requireComponents.settings.getSnackbarTimeout(hasAction = true),
                 onActionPerformed = { closeOperation.undo() },
             )
+        }
+    }
+
+    /** Sends [action] to the tabs tray and offers to undo closing a tab group, as Chrome does. */
+    private fun dispatchTrayAction(action: TabsTrayAction) {
+        val previousTabId = requireComponents.core.store.state.selectedTabId
+        tabsTrayStore.dispatch(action)
+        if (action is TabGroupAction.CloseTabGroupClicked) {
+            showUndoSnackbarForClosedGroup(action.group, previousTabId)
+        }
+    }
+
+    private fun showUndoSnackbarForClosedGroup(group: TabsTrayItem.TabGroup, previousTabId: String?) {
+        val coordinator = requireComponents.tabDataCoordinator
+        val title = group.title.ifBlank { getString(R.string.rufox_tab_group_untitled) }
+        lifecycleScope.launch {
+            snackbarHostState.displaySnackbar(
+                message = getString(R.string.rufox_tab_group_closed, title),
+                actionLabel = getString(R.string.snackbar_deleted_undo),
+                timeout = requireComponents.settings.getSnackbarTimeout(hasAction = true),
+                onActionPerformed = {
+                    coordinator.openTabGroupLater(group.id, previousTabId)
+                },
+            )
+        }
+    }
+
+    /** Reopens the group outside the fragment's lifetime, so dismissing the tray can't cancel it. */
+    private fun TabDataCoordinator.openTabGroupLater(groupId: String, previousTabId: String?) {
+        CoroutineScope(Dispatchers.Default).launch {
+            openTabGroup(tabGroupId = groupId)
+            previousTabId?.let { selectTab(it) }
         }
     }
 

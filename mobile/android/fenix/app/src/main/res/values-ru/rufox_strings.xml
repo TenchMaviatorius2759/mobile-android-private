@@ -335,6 +335,10 @@
     <string name="preferences_site_settings">Разрешения сайтов</string>
     <string name="preferences_customize">Внешний вид</string>
     <string name="rufox_tab_groups_strip_close_tab">Закрыть вкладку</string>
+    <string name="rufox_auto_group_linked_tabs_title">Ссылки в новой вкладке — в группу</string>
+    <string name="rufox_auto_group_linked_tabs_summary">Ссылка, открытая в новой вкладке, попадает в группу вкладки, из которой её открыли. Если группы ещё нет, она создаётся из обеих вкладок.</string>
+    <string name="rufox_tab_group_closed">Группа «%1$s» закрыта</string>
+    <string name="rufox_tab_group_untitled">Без названия</string>
     <string name="rufox_menu_tiles_available">Можно поставить</string>
     <string name="rufox_menu_tiles_release_to_remove">Отпустите, чтобы убрать плитку из меню</string>
 </resources>

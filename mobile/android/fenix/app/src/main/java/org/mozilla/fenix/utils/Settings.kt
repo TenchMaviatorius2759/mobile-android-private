@@ -3393,6 +3393,13 @@ class Settings(
             default = { true },
         )
 
+    /** Rufox: a tab opened from a link in another tab joins that tab's group, or starts one with it. */
+    var rufoxAutoGroupLinkedTabs by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_rufox_auto_group_linked_tabs),
+            default = { true },
+        )
+
     /** Whether the Tab Groups strip should be shown: its feature is enabled and the tab strip is not shown. */
     val shouldShowTabGroupsStrip: Boolean
         get() = tabGroupsStripEnabled && !isTabStripEnabled
