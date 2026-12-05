@@ -161,13 +161,21 @@ jobs:
           else
             tag="v$(cat rurefox/RELEASE_VERSION)"
           fi
+          # Изменения с прошлого релиза, из заголовков коммитов.
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" -q .tag_name 2>/dev/null || true)
+          if [ -n "$prev" ] && gh api "repos/$GITHUB_REPOSITORY/compare/$prev...$GITHUB_SHA" > compare.json 2>/dev/null; then
+            changes=$(python3 rurefox/scripts/release-notes.py < compare.json)
+          else
+            changes="- первый релиз."
+          fi
           cat > notes.md <<NOTES
-          Firefox для Android ${VERSION} с изменениями rurefox:
+          Что нового с ${prev:-первого релиза}:
 
-          - корень Минцифры, действует только для .ru, .рф и .su;
-          - пакет org.rurefox.minc, ставится рядом с обычным Firefox;
-          - без Adjust, Sentry и рекламного идентификатора Google;
-          - Glean и Nimbus не отправляют данные, телеметрия и спонсорский контент выключены.
+          ${changes}
+
+          Всегда в Rufox: Firefox для Android ${VERSION}, корень Минцифры только для .ru, .рф и .su, пакет
+          org.rurefox.minc рядом с обычным Firefox, без Adjust, Sentry и рекламного идентификатора Google,
+          телеметрия и спонсорский контент выключены.
 
           Только для телефонов arm64-v8a.
 
