@@ -70,7 +70,7 @@ fun FontSizePreference(
     // Rufox: the slider sits on a settings card, so it keeps the card's inset and lets the card show through.
     val paddingFontSizeSection = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
 
-    Surface(color = Color.Transparent) {
+    Surface(color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(modifier = Modifier.alpha(alpha).padding(paddingFontSizeSection)) {
             Text(
                 text = stringResource(id = R.string.preference_accessibility_font_size_title),

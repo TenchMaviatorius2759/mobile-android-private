@@ -166,6 +166,7 @@ import org.mozilla.fenix.home.termsofuse.DefaultPrivacyNoticeBannerController
 import org.mozilla.fenix.home.toolbar.DefaultToolbarController
 import org.mozilla.fenix.home.toolbar.FenixHomeToolbar
 import org.mozilla.fenix.home.toolbar.HomeNavigationBar
+import org.mozilla.fenix.home.rufox.RufoxHomePrefs
 import org.mozilla.fenix.home.toolbar.HomeToolbarComposable
 import org.mozilla.fenix.home.toolbar.HomeToolbarComposable.Companion.DirectToSearchConfig
 import org.mozilla.fenix.home.toolbar.WallpaperToolbarScrim
@@ -940,7 +941,13 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
     ) {
         val wallpaperTextColor = settings.currentWallpaperTextColor
         val windowInsetsController = activity.window.createWindowInsetsController()
-        if (isPrivateMode || wallpaperTextColor == 0L) {
+        if (!isPrivateMode && RufoxHomePrefs.wallpaperVersion != 0L) {
+            // Rufox: the user's own wallpaper is always darkened, so the system bar icons are light.
+            windowInsetsController.apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        } else if (isPrivateMode || wallpaperTextColor == 0L) {
             activity.themeManager.applyStatusBarTheme(activity)
         } else {
             val isLightAppearance = isDark(wallpaperTextColor.toInt())

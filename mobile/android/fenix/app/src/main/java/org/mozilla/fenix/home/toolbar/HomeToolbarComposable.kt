@@ -54,6 +54,7 @@ import org.mozilla.fenix.components.appstate.AppAction.SearchAction.SearchStarte
 import org.mozilla.fenix.components.appstate.VoiceSearchAction.VoiceInputRequested
 import org.mozilla.fenix.components.metrics.MetricsUtils
 import org.mozilla.fenix.components.toolbar.TopDividerColumn
+import org.mozilla.fenix.home.rufox.rememberRufoxWallpaperActive
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.wallpapers.WallpaperTheme
@@ -110,7 +111,9 @@ internal class HomeToolbarComposable(
         // Tint the browser action icons outside the address bar (tab counter, menu) with the
         // wallpaper's text color. The page actions inside the address bar (e.g. voice search) keep
         // the default color so they stay legible on the address bar background.
-        val wallpaperTextColor = WallpaperTheme.onWallpaper.takeIf { !isPrivateMode }
+        // Rufox: the user's own wallpaper is always darkened, so icons on it are white.
+        val rufoxWallpaper = rememberRufoxWallpaperActive()
+        val wallpaperTextColor = (if (rufoxWallpaper) Color.White else WallpaperTheme.onWallpaper).takeIf { !isPrivateMode }
 
         BackInvokedHandler(isSearching) {
             val sourceTabId = appStore.state.searchState.sourceTabId
