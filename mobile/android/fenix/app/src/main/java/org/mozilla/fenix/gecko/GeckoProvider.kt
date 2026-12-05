@@ -23,6 +23,7 @@ import org.mozilla.fenix.Config
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.nimbus.FxNimbus
+import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 
@@ -127,7 +128,19 @@ object GeckoProvider {
                         safeBrowsingRealTimeSimulationCacheTTLSec = 300,
                         safeBrowsingRealTimeSimulationNegativeCacheEnabled = false,
                         safeBrowsingRealTimeSimulationNegativeCacheTTLSec = 300,
-                    )
+                    ).apply {
+                        // Rufox: GeckoView writes the providers' prefs on every start, so a value
+                        // set in about:config or geckoview-prefs.js is lost after a restart.
+                        // Without a data-sharing URL nothing is sent to Google's threatHits.
+                        setSafeBrowsingProviders(
+                            ContentBlocking.GOOGLE_LEGACY_SAFE_BROWSING_PROVIDER,
+                            ContentBlocking.SafeBrowsingProvider.from(ContentBlocking.GOOGLE_SAFE_BROWSING_PROVIDER)
+                                .dataSharingUrl("")
+                                .dataSharingEnabled(false)
+                                .build(),
+                            ContentBlocking.GOOGLE_SAFE_BROWSING_V5_PROVIDER,
+                        )
+                    }
                 )
                 .consoleOutput(context.components.settings.enableGeckoLogs)
                 .debugLogging(Config.channel.isDebug || context.components.settings.enableGeckoLogs)

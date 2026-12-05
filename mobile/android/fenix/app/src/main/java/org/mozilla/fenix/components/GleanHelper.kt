@@ -6,10 +6,13 @@ package org.mozilla.fenix.components
 
 import android.content.Context
 import mozilla.components.concept.fetch.Client
-import mozilla.components.service.glean.net.ConceptFetchHttpUploader
+import mozilla.components.service.glean.net.PingUploader
 import mozilla.components.support.base.log.logger.Logger
 import mozilla.telemetry.glean.Glean
 import mozilla.telemetry.glean.config.Configuration
+import mozilla.telemetry.glean.net.CapablePingUploadRequest
+import mozilla.telemetry.glean.net.HttpStatus
+import mozilla.telemetry.glean.net.UploadResult
 import org.mozilla.experiments.nimbus.Nimbus.Pings as NimbusPings
 import org.mozilla.fenix.BuildConfig
 import org.mozilla.fenix.GleanMetrics.GleanBuildInfo
@@ -36,11 +39,10 @@ fun initializeGlean(applicationContext: Context, logger: Logger, isTelemetryUplo
     val configuration =
         Configuration(
             channel = BuildConfig.BUILD_TYPE,
-            httpClient =
-                ConceptFetchHttpUploader(
-                    lazy(LazyThreadSafetyMode.NONE) { client },
-                    supportsOhttp = false,
-                ),
+            // rurefox: pings are dropped right here and never reach the network, not even localhost.
+            // Glean still queues some (for example the deletion request after upload is turned off);
+            // reporting them as delivered stops the endless retries seen in the log.
+            httpClient = DiscardingPingUploader,
             enableEventTimestamps = FxNimbus.features.glean.value().enableEventTimestamps,
             delayPingLifetimeIo = FxNimbus.features.glean.value().delayPingLifetimeIo,
             pingLifetimeThreshold = FxNimbus.features.glean.value().pingLifetimeThreshold,
@@ -68,3 +70,10 @@ fun initializeGlean(applicationContext: Context, logger: Logger, isTelemetryUplo
 }
 
 private const val NO_UPLOAD_ENDPOINT = "https://127.0.0.1"
+
+/** Accepts every ping and throws it away. */
+private object DiscardingPingUploader : PingUploader {
+    override fun upload(request: CapablePingUploadRequest): UploadResult = HttpStatus(HTTP_OK)
+}
+
+private const val HTTP_OK = 200
