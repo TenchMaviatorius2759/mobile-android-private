@@ -419,6 +419,22 @@ pref("browser.safebrowsing.provider.google4.dataSharing.enabled", false);
 // Hyperlink auditing and speculative fetches of links a page asks for.
 pref("browser.send_pings", false);
 pref("network.prefetch-next", false);
+// Google: no address to send downloads or Safe Browsing hits to. The local
+// phishing and malware lists keep working.
+pref("browser.safebrowsing.downloads.remote.url", "");
+pref("browser.safebrowsing.provider.google4.dataSharingURL", "");
+// Crash reports to crash-stats.mozilla.org.
+pref("breakpad.reportURL", "");
+// Reports that sites ask the browser to send back to them: Reporting API
+// (deprecations, interventions, crashes) and CSP violations. The policies
+// themselves are still enforced.
+pref("dom.reporting.enabled", false);
+pref("dom.reporting.header.enabled", false);
+pref("security.csp.reporting.enabled", false);
+// Measurements that only feed telemetry.
+pref("network.http.akamai_waf_telemetry.enabled", false);
+pref("network.http.http3.ecn_report", false);
+pref("dom.security.unexpected_system_load_telemetry_enabled", false);
 // Domains trusted with the Ministry of Digital Development CA, see
 // security/certverifier/RurefoxMinistryPolicy.h. Edited in Settings →
 // Privacy and security → Ministry certificates.

@@ -6,6 +6,7 @@ package org.mozilla.fenix.components
 
 import android.content.res.Resources
 import androidx.annotation.VisibleForTesting
+import mozilla.components.concept.engine.EngineSession.BounceTrackingProtectionMode
 import mozilla.components.concept.engine.EngineSession.TrackingProtectionPolicy
 import mozilla.components.concept.engine.EngineSession.TrackingProtectionPolicy.CookiePolicy
 import mozilla.components.concept.engine.EngineSession.TrackingProtectionPolicyForSessionTypes
@@ -55,6 +56,12 @@ class TrackingProtectionPolicyFactory(
                 cookiePolicy = getCustomCookiePolicy(),
                 trackingCategories = getCustomTrackingCategories(),
                 cookiePurging = getCustomCookiePurgingPolicy(),
+                // Rufox: "redirect trackers" in the custom mode also turns on bounce tracking protection.
+                bounceTrackingProtectionMode = if (getCustomCookiePurgingPolicy()) {
+                    BounceTrackingProtectionMode.ENABLED
+                } else {
+                    BounceTrackingProtectionMode.ENABLED_DRY_RUN
+                },
                 strictSocialTrackingProtection = settings.blockTrackingContentInCustomTrackingProtection,
                 allowListBaselineTrackingProtection = getAllowBaselineTrackingProtection(),
                 allowListConvenienceTrackingProtection = getAllowConvenienceTrackingProtection(),
@@ -137,7 +144,12 @@ internal fun TrackingProtectionPolicyForSessionTypes.applyTCPIfNeeded(): Trackin
         cookiePolicy = CookiePolicy.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS,
         strictSocialTrackingProtection = strictSocialTrackingProtection,
         cookiePurging = cookiePurging,
-        bounceTrackingProtectionMode = bounceTrackingProtectionMode,
+        // Rufox: standard protection really clears bounce trackers instead of only counting them.
+        bounceTrackingProtectionMode = if (bounceTrackingProtectionMode == BounceTrackingProtectionMode.ENABLED_DRY_RUN) {
+            BounceTrackingProtectionMode.ENABLED
+        } else {
+            bounceTrackingProtectionMode
+        },
         allowListBaselineTrackingProtection = allowListBaselineTrackingProtection,
         allowListConvenienceTrackingProtection = allowListConvenienceTrackingProtection,
         fingerprintingProtection = fingerprintingProtection,

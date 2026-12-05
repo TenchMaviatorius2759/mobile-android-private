@@ -261,6 +261,15 @@ internal object RufoxTrackingChecks {
         RufoxTrackingCheck("browser.safebrowsing.provider.google4.dataSharing.enabled", false),
         RufoxTrackingCheck("browser.send_pings", false),
         RufoxTrackingCheck("browser.ipProtection.enabled", false),
+        RufoxTrackingCheck("browser.safebrowsing.downloads.remote.url", ""),
+        RufoxTrackingCheck("browser.safebrowsing.provider.google4.dataSharingURL", ""),
+        RufoxTrackingCheck("breakpad.reportURL", ""),
+        RufoxTrackingCheck("dom.reporting.enabled", false),
+        RufoxTrackingCheck("dom.reporting.header.enabled", false),
+        RufoxTrackingCheck("security.csp.reporting.enabled", false),
+        RufoxTrackingCheck("network.http.akamai_waf_telemetry.enabled", false),
+        RufoxTrackingCheck("network.http.http3.ecn_report", false),
+        RufoxTrackingCheck("dom.security.unexpected_system_load_telemetry_enabled", false),
     )
 
     val names: List<String> = items.map { it.name }

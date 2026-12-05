@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import mozilla.components.browser.engine.gecko.autofill.GeckoAutocompleteStorageDelegate
 import mozilla.components.browser.engine.gecko.crash.GeckoCrashPullDelegate
 import mozilla.components.browser.engine.gecko.ext.toContentBlockingSetting
+import mozilla.components.concept.engine.EngineSession
 import mozilla.components.concept.engine.EngineSession.TrackingProtectionPolicy
 import mozilla.components.concept.storage.CreditCardsAddressesStorage
 import mozilla.components.concept.storage.LoginsStorage
@@ -109,10 +110,12 @@ object GeckoProvider {
                 .experimentDelegate(NimbusExperimentDelegate())
                 .contentBlocking(
                     policy.toContentBlockingSetting(
-                        queryParameterStripping = false,
-                        queryParameterStrippingPrivateBrowsing = false,
+                        // Rufox: tracking parameters are cut from links between sites, in every tab.
+                        queryParameterStripping = true,
+                        queryParameterStrippingPrivateBrowsing = true,
                         queryParameterStrippingAllowList = "",
-                        queryParameterStrippingStripList = "",
+                        queryParameterStrippingStripList = RUFOX_STRIP_LIST,
+                        bounceTrackingProtectionMode = EngineSession.BounceTrackingProtectionMode.ENABLED,
                         allowListBaselineTrackingProtection =
                             context.components.settings.strictAllowListBaselineTrackingProtection,
                         allowListConvenienceTrackingProtection =
@@ -152,3 +155,12 @@ object GeckoProvider {
         return builder.build()
     }
 }
+
+/**
+ * Click and campaign identifiers that let sites and ad networks follow a person from site to site.
+ * Gecko adds the list from Remote Settings on top of this one.
+ */
+private const val RUFOX_STRIP_LIST =
+    "fbclid,gclid,gclsrc,dclid,gbraid,wbraid,msclkid,yclid,ysclid,_openstat,twclid,ttclid,igshid,li_fat_id," +
+        "mc_cid,mc_eid,_hsenc,_hsmi,__hssc,__hstc,__hsfp,hsCtaTracking,mkt_tok,oly_anon_id,oly_enc_id,vero_id," +
+        "vero_conv,s_cid,epik,rb_clickid,utm_source,utm_medium,utm_campaign,utm_term,utm_content,utm_id"
