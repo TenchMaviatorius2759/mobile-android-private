@@ -23,8 +23,6 @@ import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import mozilla.components.compose.base.badge.BadgedIcon
 import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.button.LongPressIconButton
-import mozilla.components.compose.base.menu.CustomPlacementPopup
-import mozilla.components.compose.base.menu.CustomPlacementPopupVerticalContent
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButton.State
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction
@@ -65,6 +63,7 @@ internal fun ActionButton(
             onLongClick != null
         }
     var currentMenuState by remember { mutableStateOf(None) }
+    val slideSelection = rememberSlideSelection()
     val colors = MaterialTheme.colorScheme
     val tint =
         remember(state, colors) {
@@ -89,7 +88,10 @@ internal fun ActionButton(
             is BrowserToolbarMenu -> {
                 when (interaction) {
                     onClick -> currentMenuState = CLick
-                    onLongClick -> currentMenuState = LongClick
+                    onLongClick -> {
+                        currentMenuState = LongClick
+                        slideSelection.active = true
+                    }
                     else -> {
                         // no-op. Not possible, just making the compiler happy.
                     }
@@ -98,6 +100,7 @@ internal fun ActionButton(
             is CombinedEventAndMenu -> {
                 onInteraction(interaction.event)
                 currentMenuState = LongClick
+                slideSelection.active = true
             }
         }
     }
@@ -121,6 +124,12 @@ internal fun ActionButton(
                     when (testTag) {
                         null -> Modifier
                         else -> Modifier.testTag(testTag)
+                    }.slideSelectSource(slideSelection) { index ->
+                        onLongClick?.toMenuItems()?.eventAt(index)?.let { event ->
+                            currentMenuState = None
+                            slideSelection.clear()
+                            onInteraction(event)
+                        }
                     },
             ) {
                 ActionButtonIcon(icon, tint, highlighted)
@@ -130,7 +139,11 @@ internal fun ActionButton(
                     wantedMenu = LongClick,
                     popupData = onLongClick,
                     onInteraction = onInteraction,
-                    onDismissRequest = { currentMenuState = None },
+                    onDismissRequest = {
+                        currentMenuState = None
+                        slideSelection.clear()
+                    },
+                    slideSelection = slideSelection,
                 )
             }
 
@@ -176,30 +189,22 @@ private fun ActionButtonIcon(
 }
 
 @Composable
-private inline fun ActionButtonMenu(
+private fun ActionButtonMenu(
     currentMenuState: MenuState,
     wantedMenu: MenuState,
     popupData: BrowserToolbarInteraction?,
-    crossinline onInteraction: (BrowserToolbarEvent) -> Unit,
-    noinline onDismissRequest: () -> Unit,
+    onInteraction: (BrowserToolbarEvent) -> Unit,
+    onDismissRequest: () -> Unit,
+    slideSelection: SlideSelection? = null,
 ) {
     if (currentMenuState == wantedMenu) {
-        CustomPlacementPopup(
+        ToolbarMenuPopup(
             isVisible = true,
+            items = popupData?.toMenuItems().orEmpty(),
+            selection = slideSelection,
             onDismissRequest = onDismissRequest,
-        ) {
-            popupData?.let {
-                CustomPlacementPopupVerticalContent {
-                    it.toMenuItems().forEach { menuItem ->
-                        menuItemComposable(menuItem) { event ->
-                                onDismissRequest()
-                                onInteraction(event)
-                            }
-                            .invoke()
-                    }
-                }
-            }
-        }
+            onInteraction = onInteraction,
+        )
     }
 }
 

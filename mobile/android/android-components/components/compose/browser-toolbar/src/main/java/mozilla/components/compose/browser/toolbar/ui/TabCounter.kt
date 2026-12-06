@@ -20,8 +20,6 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.button.LongPressIconButton
-import mozilla.components.compose.base.menu.CustomPlacementPopup
-import mozilla.components.compose.base.menu.CustomPlacementPopupVerticalContent
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.base.theme.acornPrivateColorScheme
 import mozilla.components.compose.base.theme.privateColorPalette
@@ -51,6 +49,11 @@ fun TabCounter(
 ) {
     val shouldReactToLongClicks = remember(onLongClick) { onLongClick != null }
     var showMenu by remember { mutableStateOf(false) }
+    val slideSelection = rememberSlideSelection()
+    val closeMenu = {
+        showMenu = false
+        slideSelection.clear()
+    }
 
     // Wrapping the TabCounterView in our button composables to ensure the proper ripple effect.
     when (shouldReactToLongClicks) {
@@ -60,10 +63,14 @@ fun TabCounter(
                 onLongClick = {
                     when (onLongClick) {
                         is BrowserToolbarEvent -> onInteraction(onLongClick)
-                        is BrowserToolbarMenu -> showMenu = true
+                        is BrowserToolbarMenu -> {
+                            showMenu = true
+                            slideSelection.active = true
+                        }
                         is CombinedEventAndMenu -> {
                             onInteraction(onLongClick.event)
                             showMenu = true
+                            slideSelection.active = true
                         }
                         null -> {
                             // no-op. This case is not possible. Just making the compiler happy.
@@ -74,26 +81,22 @@ fun TabCounter(
                 modifier =
                     Modifier.semantics(mergeDescendants = true) {
                         testTag = TABS_COUNTER
+                    }.slideSelectSource(slideSelection) { index ->
+                        onLongClick?.toMenuItems()?.eventAt(index)?.let { event ->
+                            closeMenu()
+                            onInteraction(event)
+                        }
                     },
             ) {
                 TabCounter(count, showPrivacyMask)
 
-                CustomPlacementPopup(
+                ToolbarMenuPopup(
                     isVisible = showMenu,
-                    onDismissRequest = { showMenu = false },
-                ) {
-                    onLongClick?.let {
-                        CustomPlacementPopupVerticalContent {
-                            it.toMenuItems().forEach { menuItem ->
-                                menuItemComposable(menuItem) { event ->
-                                        showMenu = false
-                                        onInteraction(event)
-                                    }
-                                    .invoke()
-                            }
-                        }
-                    }
-                }
+                    items = onLongClick?.toMenuItems().orEmpty(),
+                    selection = slideSelection,
+                    onDismissRequest = closeMenu,
+                    onInteraction = onInteraction,
+                )
             }
 
         false ->

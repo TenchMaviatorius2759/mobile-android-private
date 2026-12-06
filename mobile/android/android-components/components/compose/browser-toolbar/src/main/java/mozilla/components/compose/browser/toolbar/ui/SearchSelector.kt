@@ -9,7 +9,7 @@ import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -42,8 +44,6 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
-import mozilla.components.compose.base.menu.CustomPlacementPopup
-import mozilla.components.compose.base.menu.CustomPlacementPopupVerticalContent
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.browser.toolbar.R
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.SEARCH_SELECTOR
@@ -78,6 +78,18 @@ fun SearchSelector(
     val view = LocalView.current
     val validIcon = icon ?: AppCompatResources.getDrawable(view.context, fallbackIcon)
     var showMenu by remember { mutableStateOf(false) }
+    val slideSelection = rememberSlideSelection()
+    val haptics = LocalHapticFeedback.current
+    val closeMenu = {
+        showMenu = false
+        slideSelection.clear()
+    }
+    val openMenu: () -> Unit = {
+        showMenu = true
+        onClick?.let {
+            onInteraction(onClick)
+        }
+    }
 
     Card(
         modifier =
@@ -89,12 +101,22 @@ fun SearchSelector(
                     this.contentDescription = contentDescription
                     this.testTag = SEARCH_SELECTOR
                 }
-                .clickable {
-                    showMenu = true
-                    onClick?.let {
-                        onInteraction(onClick)
+                // Rufox: a long press opens the menu too, and the engine can then be picked by
+                // sliding the finger onto it and lifting it.
+                .slideSelectSource(slideSelection) { index ->
+                    menu.toMenuItems().eventAt(index)?.let { event ->
+                        closeMenu()
+                        onInteraction(event)
                     }
-                },
+                }
+                .combinedClickable(
+                    onClick = openMenu,
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        openMenu()
+                        slideSelection.active = true
+                    },
+                ),
         shape = CircleShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
@@ -125,20 +147,13 @@ fun SearchSelector(
             )
         }
 
-        CustomPlacementPopup(
+        ToolbarMenuPopup(
             isVisible = showMenu,
-            onDismissRequest = { showMenu = false },
-        ) {
-            CustomPlacementPopupVerticalContent {
-                menu.toMenuItems().forEach { menuItem ->
-                    menuItemComposable(menuItem) { event ->
-                            showMenu = false
-                            onInteraction(event)
-                        }
-                        .invoke()
-                }
-            }
-        }
+            items = menu.toMenuItems(),
+            selection = slideSelection,
+            onDismissRequest = closeMenu,
+            onInteraction = onInteraction,
+        )
     }
 }
 
