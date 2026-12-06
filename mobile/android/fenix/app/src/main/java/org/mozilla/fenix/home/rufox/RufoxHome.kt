@@ -318,8 +318,6 @@ internal fun RufoxHomeBackground(searchActive: Boolean, fallback: @Composable ()
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
 /**
  * While [active], the content under the search overlay ignores touches and is hidden from screen
  * readers: the blurred shortcuts and buttons are only a background then.
@@ -338,6 +336,8 @@ private fun Modifier.inert(active: Boolean): Modifier =
         }
     }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun Modifier.keyboardBlur(force: Boolean = false): Modifier {
     val imeVisible = WindowInsets.isImeVisible
     val radius by animateDpAsState(
