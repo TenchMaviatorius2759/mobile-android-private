@@ -14,6 +14,7 @@ import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.SessionState
 import mozilla.components.browser.state.state.WebExtensionState
 import mozilla.components.concept.engine.webextension.Action
+import org.mozilla.fenix.darkmode.RufoxDarkModeController
 
 /**
  * The browser or page action of a web extension, with all details needed to show it in a menu already resolved.
@@ -136,6 +137,9 @@ private suspend fun BrowserState.webExtensionMenuActions(
 private fun BrowserState.extensionActions(tab: SessionState): List<Pair<Action, WebExtensionMenuAction>> =
     extensions.values
         .filterNot { !it.allowedInPrivateBrowsing && tab.content.private }
+        // Rufox: the bundled Dark Reader is driven from the app's dark theme settings; its own popup
+        // would only let it fall out of step with them.
+        .filterNot { it.id in RUFOX_HIDDEN_EXTENSIONS }
         .sortedBy { it.name }
         .flatMap { extension ->
             listOfNotNull(
@@ -180,3 +184,6 @@ private fun WebExtensionState.resolveAction(
 
     return action?.copyWithOverride(override)
 }
+
+/** Rufox: built-in extensions that work in the background and have no place in the menu. */
+private val RUFOX_HIDDEN_EXTENSIONS = setOf(RufoxDarkModeController.EXTENSION_ID)
