@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -266,8 +265,9 @@ private fun RufoxMinistryCertsScreen(
     }
 
     editing?.let { domain ->
-        EditDomainDialog(
-            domain = domain,
+        RufoxEditHostDialog(
+            initial = RufoxMinistryTrust.displayDomain(domain),
+            normalize = RufoxMinistryTrust::normalizeDomain,
             onSave = { edited ->
                 editing = null
                 if (edited != domain) {
@@ -278,51 +278,6 @@ private fun RufoxMinistryCertsScreen(
             onDismiss = { editing = null },
         )
     }
-}
-
-@Composable
-private fun EditDomainDialog(domain: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(RufoxMinistryTrust.displayDomain(domain)) }
-    var invalid by remember { mutableStateOf(false) }
-    val save = {
-        val normalized = RufoxMinistryTrust.normalizeDomain(text)
-        if (normalized == null) {
-            invalid = true
-        } else {
-            onSave(normalized)
-        }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.rufox_ministry_domain_edit_title)) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = {
-                    text = it
-                    invalid = false
-                },
-                singleLine = true,
-                isError = invalid,
-                supportingText =
-                    if (invalid) {
-                        { Text(text = stringResource(R.string.rufox_ministry_domain_invalid)) }
-                    } else {
-                        null
-                    },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { save() }),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = save, enabled = text.isNotBlank()) {
-                Text(text = stringResource(R.string.rufox_cookies_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.rufox_containers_cancel)) }
-        },
-    )
 }
 
 private fun RufoxMinistryTrust.coversByZone(domain: String): Boolean =

@@ -9,6 +9,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +23,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -37,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -47,7 +51,10 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
+import org.mozilla.fenix.settings.rufox.RufoxEditHostDialog
 import org.mozilla.fenix.theme.FirefoxTheme
+import mozilla.components.ui.icons.R as iconsR
+import java.net.IDN
 
 /** Settings screen for dark mode on websites: the mode and the sites excluded from forced dark mode. */
 class RufoxDarkModeFragment : Fragment(), SystemInsetsPaddedFragment {
@@ -88,6 +95,9 @@ class RufoxDarkModeFragment : Fragment(), SystemInsetsPaddedFragment {
                             controller.setExcluded(host, excluded = false)
                             exceptions = controller.exceptions.sorted()
                         },
+                        onEditException = { old, new ->
+                            if (controller.replaceException(old, new)) exceptions = controller.exceptions.sorted()
+                        },
                     )
                 }
             }
@@ -108,8 +118,10 @@ private fun RufoxDarkModeScreen(
     onModeSelected: (RufoxSiteDarkMode) -> Unit,
     onAddException: (String) -> Boolean,
     onRemoveException: (String) -> Unit,
+    onEditException: (old: String, new: String) -> Unit,
 ) {
     var newHost by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<String?>(null) }
     var invalid by remember { mutableStateOf(false) }
     val add = {
         if (onAddException(newHost)) {
@@ -168,7 +180,7 @@ private fun RufoxDarkModeScreen(
             }
         }
 
-        if (mode == RufoxSiteDarkMode.FORCE) {
+        if (mode != RufoxSiteDarkMode.APP) {
             item(key = "exceptions-header") {
                 Text(
                     text = stringResource(R.string.rufox_dark_mode_exceptions),
@@ -209,15 +221,25 @@ private fun RufoxDarkModeScreen(
             }
             items(exceptions, key = { "host-$it" }) { host ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { editing = host }
+                            .padding(start = 16.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = host,
+                        text = displayHost(host),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    IconButton(onClick = { editing = host }) {
+                        Icon(
+                            painter = painterResource(iconsR.drawable.mozac_ic_edit_24),
+                            contentDescription = stringResource(R.string.rufox_ministry_domain_edit, displayHost(host)),
+                        )
+                    }
                     TextButton(onClick = { onRemoveException(host) }) {
                         Text(text = stringResource(R.string.rufox_dark_mode_remove))
                     }
@@ -225,4 +247,19 @@ private fun RufoxDarkModeScreen(
             }
         }
     }
+
+    editing?.let { host ->
+        RufoxEditHostDialog(
+            initial = displayHost(host),
+            normalize = RufoxDarkModeController::normalizeHost,
+            onSave = { edited ->
+                editing = null
+                if (edited != host) onEditException(host, edited)
+            },
+            onDismiss = { editing = null },
+        )
+    }
 }
+
+/** Shows international domains (.рф and others) in their own letters, not punycode. */
+private fun displayHost(host: String): String = runCatching { IDN.toUnicode(host) }.getOrDefault(host)

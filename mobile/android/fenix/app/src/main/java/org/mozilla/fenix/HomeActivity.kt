@@ -493,6 +493,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         checkFocusAfterResume = savedInstanceState != null
         migrateRufoxTabStrip()
         components.core.rufoxSiteCleaner.start(components.core.store)
+        components.core.rufoxDarkMode.observe(components.core.store, lifecycleScope)
 
         components.strictMode.attachListenerToDisablePenaltyDeath(supportFragmentManager)
         MarkersFragmentLifecycleCallbacks.register(supportFragmentManager, components.core.engine)

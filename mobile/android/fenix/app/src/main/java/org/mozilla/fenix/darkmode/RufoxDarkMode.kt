@@ -5,12 +5,19 @@
 package org.mozilla.fenix.darkmode
 
 import androidx.annotation.StringRes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import mozilla.components.ExperimentalAndroidComponentsApi
+import mozilla.components.browser.state.selector.selectedTab
+import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.Engine
 import mozilla.components.concept.engine.preferences.Branch
 import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.Port
 import mozilla.components.concept.engine.webextension.WebExtension
+import mozilla.components.lib.state.ext.flow
 import mozilla.components.support.base.log.logger.Logger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -59,6 +66,10 @@ class RufoxDarkModeController(private val settings: Settings) {
     private var engine: Engine? = null
     private var port: Port? = null
 
+    // Host of the page on screen and the content theme last given to Gecko for it.
+    private var activeHost: String? = null
+    private var appliedScheme: Int? = UNSET
+
     private val messageHandler =
         object : MessageHandler {
             override fun onPortConnected(port: Port) {
@@ -77,7 +88,7 @@ class RufoxDarkModeController(private val settings: Settings) {
     val mode: RufoxSiteDarkMode
         get() = RufoxSiteDarkMode.fromId(settings.rufoxSiteDarkMode)
 
-    /** Sites where forced dark mode is off. */
+    /** Sites that stay light, subdomains included. */
     val exceptions: Set<String>
         get() = settings.rufoxDarkModeExceptions
 
@@ -104,14 +115,42 @@ class RufoxDarkModeController(private val settings: Settings) {
         )
     }
 
+    /**
+     * Follows the page on screen. Gecko has one content theme for all pages, so it's switched to
+     * light while an excluded site is shown and back to dark for the rest. Without this, sites with
+     * their own dark theme stayed dark even when excluded: only Dark Reader knew the exceptions.
+     * Collects in [scope] for as long as it lives.
+     */
+    fun observe(store: BrowserStore, scope: CoroutineScope) {
+        scope.launch {
+            store.flow()
+                .map { it.selectedTab?.content?.url }
+                .distinctUntilChanged()
+                .collect { onActivePageChanged(it) }
+        }
+    }
+
+    private fun onActivePageChanged(url: String?) {
+        activeHost = url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?.let { runCatching { java.net.URI(it).host }.getOrNull() }
+        engine?.let { applyColorScheme(it) }
+    }
+
     // The app theme reaches sites through the "system" theme GeckoView reports, which other
     // settings can override. In the dark modes the content theme is set directly instead.
     private fun applyColorScheme(engine: Engine) {
         val onError: (Throwable) -> Unit = { logger.warn("Could not set the theme of sites", it) }
-        if (mode == RufoxSiteDarkMode.APP) {
+        val scheme = when {
+            mode == RufoxSiteDarkMode.APP -> null
+            activeHost?.let { isExcluded(it) } == true -> CONTENT_LIGHT
+            else -> CONTENT_DARK
+        }
+        if (scheme == appliedScheme) return
+        appliedScheme = scheme
+        if (scheme == null) {
             engine.clearBrowserUserPref(CONTENT_COLOR_SCHEME, onSuccess = {}, onError = onError)
         } else {
-            engine.setBrowserPref(CONTENT_COLOR_SCHEME, CONTENT_DARK, Branch.USER, onSuccess = {}, onError = onError)
+            engine.setBrowserPref(CONTENT_COLOR_SCHEME, scheme, Branch.USER, onSuccess = {}, onError = onError)
         }
     }
 
@@ -121,16 +160,35 @@ class RufoxDarkModeController(private val settings: Settings) {
         engine?.let { apply(it) }
     }
 
-    /** Turns forced dark mode on or off for [host]. */
+    /**
+     * Makes [host] stay light, or dark again. Turning dark again also drops the exception of a
+     * parent domain that covered it, since that is what kept the page light.
+     */
     fun setExcluded(host: String, excluded: Boolean) {
         val normalized = normalizeHost(host) ?: return
         settings.rufoxDarkModeExceptions =
-            if (excluded) exceptions + normalized else exceptions - normalized
-        sendExceptions()
+            if (excluded) exceptions + normalized else exceptions.filterNot { covers(it, normalized) }.toSet()
+        exceptionsChanged()
     }
 
-    /** Whether forced dark mode is off for [host]. */
-    fun isExcluded(host: String): Boolean = normalizeHost(host)?.let { it in exceptions } == true
+    /** Replaces the exception [old] with [new]. Returns false if [new] is not a host name. */
+    fun replaceException(old: String, new: String): Boolean {
+        val normalized = normalizeHost(new) ?: return false
+        settings.rufoxDarkModeExceptions = exceptions - old + normalized
+        exceptionsChanged()
+        return true
+    }
+
+    /** Whether [host] stays light: it or one of its parent domains is an exception. */
+    fun isExcluded(host: String): Boolean {
+        val normalized = normalizeHost(host) ?: return false
+        return exceptions.any { covers(it, normalized) }
+    }
+
+    private fun exceptionsChanged() {
+        sendExceptions()
+        engine?.let { applyColorScheme(it) }
+    }
 
     private fun install(engine: Engine) {
         engine.installBuiltInWebExtension(
@@ -163,9 +221,13 @@ class RufoxDarkModeController(private val settings: Settings) {
         internal const val NATIVE_APP = "rufox"
         private const val CONTENT_COLOR_SCHEME = "layout.css.prefers-color-scheme.content-override"
         private const val CONTENT_DARK = 0
+        private const val CONTENT_LIGHT = 1
+        private const val UNSET = -1
         private const val RESIST_FINGERPRINTING = "privacy.resistFingerprinting"
 
         private val ASCII_HOST = Regex("^[a-z0-9.-]{1,253}$")
+
+        private fun covers(exception: String, host: String) = host == exception || host.endsWith(".$exception")
 
         /**
          * Turns [host] into the form Dark Reader compares against: lower case, punycode for

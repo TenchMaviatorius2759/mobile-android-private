@@ -7179,8 +7179,9 @@
         );
     }
 
-    Extension.start();
-    connectRufoxBridge();
+    // Rufox: settings are loaded from storage during start(); exceptions sent before that would be
+    // overwritten, so the bridge connects only once start() is done.
+    Extension.start().finally(connectRufoxBridge);
     const welcome = `  /''''\\
  (0)==(0)
 /__||||__\\

@@ -25,8 +25,8 @@ import org.mozilla.fenix.components.menu.MenuTarget
 internal data object SiteDarkModeToggled : MenuEvent
 
 /**
- * [MenuItemProvider] for "Dark theme on this site" / "Light theme on this site". Shown only while
- * forced dark mode is on, it adds or removes the current host from the exceptions and reloads.
+ * [MenuItemProvider] for "Dark theme on this site" / "Light theme on this site". Shown while sites
+ * are made dark, it adds or removes the current host from the exceptions and reloads.
  *
  * @param browserStore [BrowserStore] used to get the current page.
  * @param target [MenuTarget] for which this menu item would be shown for.
@@ -43,7 +43,7 @@ class SiteDarkModeMenuItemProvider(
 
     private fun item(): MenuItem? {
         if (target == MenuTarget.CustomizeMenu) return menuItem(excluded = false)
-        if (controller.mode != RufoxSiteDarkMode.FORCE) return null
+        if (controller.mode == RufoxSiteDarkMode.APP) return null
         val host = currentHost() ?: return null
         return menuItem(excluded = controller.isExcluded(host)).copy(onClickEvent = SiteDarkModeToggled)
     }
