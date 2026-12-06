@@ -85,9 +85,16 @@ import org.mozilla.fenix.home.interactor.HomepageInteractor
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material3.FilledTonalIconButton
 import org.mozilla.fenix.home.ui.PrivateBrowsingDescription
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.runtime.key
 import mozilla.components.ui.icons.R as iconsR
 
 private const val MAX_FAVORITES = 24
+private const val ADD_TILE_KEY = "add"
 private const val MAX_SHORTCUTS = 16
 private val TileWidth = 76.dp
 private val KeyboardBlur = 24.dp
@@ -133,7 +140,7 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
     // Everything sits at the bottom, next to the toolbar, so it can be reached with one hand.
     val scroll = rememberBottomScrollState()
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().keyboardBlur(force = searchActive)) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().keyboardBlur(force = searchActive).inert(searchActive)) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = maxHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -197,8 +204,9 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
 @Composable
 internal fun RufoxPrivateHome(interactor: HomepageInteractor, modifier: Modifier = Modifier) {
     val scroll = rememberBottomScrollState()
+    val searchActive by LocalContext.current.components.appStore.observeAsComposableState { it.searchState.isSearchActive }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().inert(searchActive)) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = maxHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -312,6 +320,24 @@ internal fun RufoxHomeBackground(searchActive: Boolean, fallback: @Composable ()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+/**
+ * While [active], the content under the search overlay ignores touches and is hidden from screen
+ * readers: the blurred shortcuts and buttons are only a background then.
+ */
+private fun Modifier.inert(active: Boolean): Modifier =
+    if (!active) {
+        this
+    } else {
+        clearAndSetSemantics {}.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    // The initial pass reaches this parent before its children, so they never see it.
+                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                }
+            }
+        }
+    }
+
 private fun Modifier.keyboardBlur(force: Boolean = false): Modifier {
     val imeVisible = WindowInsets.isImeVisible
     val radius by animateDpAsState(
@@ -370,10 +396,17 @@ private fun Shortcuts(onWallpaper: Boolean, contentColor: Color, onOpen: (String
     var reload by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<ShortcutEdit?>(null) }
 
-    val shortcuts by produceState<List<TopSite>?>(initialValue = null, reload) {
-        value = withContext(Dispatchers.IO) { runCatching { storage.getPinnedSites() }.getOrDefault(emptyList()) }
+    val loaded by produceState<List<TopSite>?>(initialValue = null, reload) {
+        val sites = withContext(Dispatchers.IO) { runCatching { storage.getPinnedSites() }.getOrDefault(emptyList()) }
+        val order = RufoxHomePrefs.shortcutOrder()
+        // Arranged ones first, in the user's order; new ones after them, as storage returns them.
+        value = sites.sortedBy { site -> site.id?.let { order.indexOf(it) }?.takeIf { it >= 0 } ?: Int.MAX_VALUE }
     }
-    val list = shortcuts ?: return
+    val list = loaded ?: return
+
+    // The order shown while a tile is being dragged; saved when it's dropped.
+    var arranged by remember(list) { mutableStateOf(list) }
+    val drag = remember { TileDragState() }
 
     SectionHeader(
         title = stringResource(R.string.rufox_home_shortcuts),
@@ -381,20 +414,30 @@ private fun Shortcuts(onWallpaper: Boolean, contentColor: Color, onOpen: (String
         contentColor = contentColor,
     )
 
-    val tiles: List<TopSite?> = if (list.size < MAX_SHORTCUTS) list + null else list
-    TileGrid(items = tiles) { site ->
+    val tiles: List<TopSite?> = if (arranged.size < MAX_SHORTCUTS) arranged + null else arranged
+    TileGrid(items = tiles, itemKey = { it?.id ?: ADD_TILE_KEY }) { site ->
         if (site == null) {
             AddTile(onWallpaper = onWallpaper, contentColor = contentColor, onClick = { editing = ShortcutEdit(null) })
         } else {
+            val key = site.id ?: return@TileGrid
             var menuOpen by remember(site.id, site.url) { mutableStateOf(false) }
-            Box {
+            Box(modifier = Modifier.draggableTile(key = key, state = drag)) {
                 Tile(
                     url = site.url,
                     title = site.title?.takeIf { it.isNotBlank() } ?: RufoxShortcuts.displayHost(site.url),
                     onWallpaper = onWallpaper,
                     contentColor = contentColor,
                     onClick = { onOpen(site.url) },
-                    onLongClick = { menuOpen = true },
+                    // Long press and release opens the menu; long press and move drags the tile.
+                    gestures = Modifier.tileGestures(
+                        key = key,
+                        state = drag,
+                        order = { arranged.mapNotNull { it.id } },
+                        onMove = { from, to -> arranged = arranged.toMutableList().apply { add(to, removeAt(from)) } },
+                        onDrop = { RufoxHomePrefs.saveShortcutOrder(arranged.mapNotNull { it.id }) },
+                        onTap = { onOpen(site.url) },
+                        onMenu = { menuOpen = true },
+                    ),
                 )
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
@@ -469,14 +512,29 @@ private fun SectionHeader(
 }
 
 @Composable
-private fun <T> TileGrid(items: List<T>, tile: @Composable (T) -> Unit) {
+private fun <T> TileGrid(items: List<T>, itemKey: (T) -> Any? = { it }, tile: @Composable (T) -> Unit) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         val columns = (maxWidth / TileWidth).toInt().coerceIn(3, 8)
-        Column {
-            items.chunked(columns).forEach { row ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    row.forEach { tile(it) }
-                    repeat(columns - row.size) { Spacer(Modifier.width(TileWidth)) }
+        // One parent for all tiles, each keyed by its item: a dragged tile keeps its identity (and
+        // its gesture) when it moves to another row, and is drawn over every other tile.
+        Layout(
+            content = {
+                items.forEach { item ->
+                    key(itemKey(item)) { tile(item) }
+                }
+            },
+        ) { measurables, constraints ->
+            val cellWidth = constraints.maxWidth / columns
+            val placeables = measurables.map { it.measure(Constraints(maxWidth = cellWidth)) }
+            val rows = placeables.chunked(columns)
+            val rowHeights = rows.map { row -> row.maxOf { it.height } }
+            layout(constraints.maxWidth, rowHeights.sum()) {
+                var y = 0
+                rows.forEachIndexed { rowIndex, row ->
+                    row.forEachIndexed { column, placeable ->
+                        placeable.place(column * cellWidth + (cellWidth - placeable.width) / 2, y)
+                    }
+                    y += rowHeights[rowIndex]
                 }
             }
         }
@@ -491,6 +549,7 @@ private fun Tile(
     contentColor: Color,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    gestures: Modifier? = null,
 ) {
     TileFrame(
         title = title,
@@ -498,6 +557,7 @@ private fun Tile(
         contentColor = contentColor,
         onClick = onClick,
         onLongClick = onLongClick,
+        gestures = gestures,
     ) {
         Favicon(url = url, size = 28.dp)
     }
@@ -526,6 +586,7 @@ private fun TileFrame(
     contentColor: Color,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    gestures: Modifier? = null,
     iconSize: Dp = 52.dp,
     icon: @Composable () -> Unit,
 ) {
@@ -534,7 +595,7 @@ private fun TileFrame(
             Modifier
                 .width(TileWidth)
                 .clip(RoundedCornerShape(12.dp))
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .then(gestures ?: Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick))
                 .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

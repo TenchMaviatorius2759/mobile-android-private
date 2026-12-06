@@ -36,6 +36,7 @@ internal object RufoxHomePrefs {
     private const val KEY_FAVORITES = "pref_key_rufox_home_favorites"
     private const val KEY_WALLPAPER = "pref_key_rufox_home_wallpaper_version"
     private const val KEY_DIM = "pref_key_rufox_home_wallpaper_dim"
+    private const val KEY_SHORTCUT_ORDER = "pref_key_rufox_home_shortcut_order"
     private const val WALLPAPER_FILE = "rufox_wallpaper.jpg"
 
     private const val MAX_INPUT_BYTES = 40 * 1024 * 1024
@@ -91,6 +92,14 @@ internal object RufoxHomePrefs {
     fun saveWallpaperDim(value: Float) {
         wallpaperDim = value.coerceIn(0f, MAX_DIM)
         prefs.edit { putFloat(KEY_DIM, wallpaperDim) }
+    }
+
+    /** IDs of the home page shortcuts in the order the user arranged them. */
+    fun shortcutOrder(): List<Long> =
+        prefs.getString(KEY_SHORTCUT_ORDER, null).orEmpty().split(',').mapNotNull { it.toLongOrNull() }
+
+    fun saveShortcutOrder(ids: List<Long>) {
+        prefs.edit { putString(KEY_SHORTCUT_ORDER, ids.joinToString(",")) }
     }
 
     fun wallpaperFile(context: Context) = File(context.filesDir, WALLPAPER_FILE)
