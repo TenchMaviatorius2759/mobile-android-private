@@ -25,6 +25,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -220,42 +221,6 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_lna_feature_enabled).apply {
-            isVisible = Config.channel.isNightlyOrDebug
-            isChecked = settings.isLnaFeatureEnabled
-            onPreferenceChangeListener =
-                object : SharedPreferenceUpdater() {
-                    override fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean {
-                        context.components.core.engine.settings.lnaFeatureEnabled = newValue as Boolean
-                        return super.onPreferenceChange(preference, newValue)
-                    }
-                }
-        }
-
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_lna_blocking_enabled).apply {
-            isVisible = Config.channel.isNightlyOrDebug
-            isChecked = settings.isLnaBlockingEnabled
-            onPreferenceChangeListener =
-                object : SharedPreferenceUpdater() {
-                    override fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean {
-                        context.components.core.engine.settings.lnaBlockingEnabled = newValue as Boolean
-                        return super.onPreferenceChange(preference, newValue)
-                    }
-                }
-        }
-
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_lna_tracker_blocking_enabled).apply {
-            isVisible = Config.channel.isNightlyOrDebug
-            isChecked = settings.isLnaTrackerBlockingEnabled
-            onPreferenceChangeListener =
-                object : SharedPreferenceUpdater() {
-                    override fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean {
-                        context.components.core.engine.settings.lnaTrackerBlockingEnabled = newValue as Boolean
-                        return super.onPreferenceChange(preference, newValue)
-                    }
-                }
-        }
-
         findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_enable_fxsuggest))?.apply {
             isVisible = FeatureFlags.FX_SUGGEST
             isChecked = settings.enableFxSuggest
@@ -277,12 +242,6 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
                 }
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_doh_settings_enabled).apply {
-            isVisible = true
-            isChecked = settings.showDohEntryPoint
-            onPreferenceChangeListener = SharedPreferenceUpdater()
-        }
-
         lifecycleScope.launch {
             requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_debug_drawer).apply {
                 isVisible = true
@@ -302,22 +261,6 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
         findPreference<Preference>(getString(R.string.pref_key_remote_settings_server))?.apply {
             isVisible = true
             summary = settings.getRemoteSettingsServerString()
-        }
-
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_use_remote_search_configuration).apply {
-            isVisible = true
-            isChecked = settings.useRemoteSearchConfiguration
-            onPreferenceChangeListener =
-                object : SharedPreferenceUpdater() {
-                    override fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean {
-                        if (newValue as? Boolean == true) {
-                            context.components.remoteSettingsSyncScheduler.registerForSync()
-                        } else {
-                            context.components.remoteSettingsSyncScheduler.unregisterForSync()
-                        }
-                        return super.onPreferenceChange(preference, newValue)
-                    }
-                }
         }
 
         findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_microsurvey_feature_enabled))?.apply {
@@ -383,12 +326,6 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_import_passwords).apply {
             isVisible = Config.channel.isNightlyOrDebug
             isChecked = settings.importPasswordsFeatureFlagEnabled
-            onPreferenceChangeListener = SharedPreferenceUpdater()
-        }
-
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_use_search_config_v3).apply {
-            isVisible = Config.channel.isNightlyOrDebug
-            isChecked = settings.useSearchConfigV3
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
 
@@ -540,11 +477,6 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
             }
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_enable_persistent_onboarding).apply {
-            isChecked = settings.enablePersistentOnboarding
-            onPreferenceChangeListener = SharedPreferenceUpdater()
-        }
-
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_tab_groups_drag_and_drop).apply {
             isVisible = Config.channel.isNightlyOrDebug
             isChecked = settings.tabGroupsDragAndDropEnabled
@@ -629,6 +561,18 @@ class SecretSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFra
                         return super.onPreferenceChange(preference, newValue)
                     }
                 }
+        }
+
+        // Rufox: many switches here are hidden in release builds; a section left with none of them
+        // would show only its title.
+        hideEmptyCategories()
+    }
+
+    private fun hideEmptyCategories() {
+        val screen = preferenceScreen ?: return
+        for (index in 0 until screen.preferenceCount) {
+            val category = screen.getPreference(index) as? PreferenceCategory ?: continue
+            category.isVisible = (0 until category.preferenceCount).any { category.getPreference(it).isVisible }
         }
     }
 

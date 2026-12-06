@@ -338,4 +338,37 @@
     <string name="rufox_tab_group_untitled">Untitled</string>
     <string name="rufox_menu_tiles_available">Can be added</string>
     <string name="rufox_menu_tiles_release_to_remove">Release to take the tile out of the menu</string>
+    <!-- Debug info in the secret settings -->
+    <string name="rufox_debug_info_build">Build</string>
+    <string name="rufox_debug_info_device">Device</string>
+    <string name="rufox_debug_info_configuration">Configuration</string>
+    <string name="rufox_debug_info_nimbus_experiments">Nimbus experiments</string>
+    <string name="rufox_debug_info_homepage">Homepage</string>
+    <string name="rufox_debug_info_toolbar">Toolbar</string>
+    <string name="rufox_debug_info_secret_settings">Secret settings</string>
+    <string name="rufox_debug_info_version">Version</string>
+    <string name="rufox_debug_info_vcs_commit">VCS Commit</string>
+    <string name="rufox_debug_info_build_date">Build Date</string>
+    <string name="rufox_debug_info_manufacturer">Manufacturer</string>
+    <string name="rufox_debug_info_model">Model</string>
+    <string name="rufox_debug_info_locale">Locale</string>
+    <string name="rufox_debug_info_telemetry">Telemetry</string>
+    <string name="rufox_debug_info_crash_reporting">Crash reporting</string>
+    <string name="rufox_debug_info_enrolled_experiments">Enrolled experiments</string>
+    <string name="rufox_debug_info_top_sites">Top sites</string>
+    <string name="rufox_debug_info_jump_back_in">Jump back in</string>
+    <string name="rufox_debug_info_bookmarks">Bookmarks</string>
+    <string name="rufox_debug_info_recently_visited">Recently visited</string>
+    <string name="rufox_debug_info_stories">Stories</string>
+    <string name="rufox_debug_info_sponsored_stories">Sponsored stories</string>
+    <string name="rufox_debug_info_synced_tabs">Synced tabs</string>
+    <string name="rufox_debug_info_collections">Collections</string>
+    <string name="rufox_debug_info_privacy_report">Privacy report</string>
+    <string name="rufox_debug_info_position">Position</string>
+    <string name="rufox_debug_info_expanded_toolbar">Expanded toolbar</string>
+    <string name="rufox_debug_info_tab_strip">Tab strip</string>
+    <string name="rufox_debug_info_persisted_settings">Persisted settings</string>
+    <string name="rufox_debug_info_top">TOP</string>
+    <string name="rufox_debug_info_bottom">BOTTOM</string>
+    <string name="rufox_debug_info_copy_json">Copy JSON</string>
 </resources>

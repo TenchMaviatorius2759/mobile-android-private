@@ -101,7 +101,7 @@ private fun Header(
             onClick = {
                 context.components.clipboardHandler.text = json
             },
-            contentDescription = "",
+            contentDescription = stringResource(id = R.string.rufox_debug_info_copy_json),
         ) {
             Icon(
                 painter = painterResource(iconsR.drawable.mozac_ic_copy_24),

@@ -3223,12 +3223,12 @@ class Settings(
             default = false,
         )
 
-    /** Indicates whether or not to show the entry point for the DNS over HTTPS settings */
-    val showDohEntryPoint by
-        booleanPreference(
-            key = appContext.getPreferenceKey(R.string.pref_key_doh_settings_enabled),
-            default = { FxNimbus.features.doh.value().showUi },
-        )
+    /**
+     * Indicates whether or not to show the entry point for the DNS over HTTPS settings. Rufox: always,
+     * as part of "HTTPS and DNS"; the switch for it in the secret settings is gone.
+     */
+    val showDohEntryPoint: Boolean
+        get() = true
 
     /**
      * Stores the current DoH mode as an integer preference.

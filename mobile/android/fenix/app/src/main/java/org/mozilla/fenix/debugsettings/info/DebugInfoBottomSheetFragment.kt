@@ -57,7 +57,7 @@ class DebugInfoBottomSheetFragment : BottomSheetDialogFragment() {
                 }
             val sections by
                 produceState(initialValue = emptyList(), provider) {
-                    value = provider.getDebugInfo()
+                    value = provider.getDebugInfo().localized(resources)
                 }
 
             DebugInfoBottomSheet(
