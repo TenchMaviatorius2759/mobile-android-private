@@ -139,6 +139,7 @@ import org.mozilla.fenix.nimbus.FxNimbus
 import org.mozilla.fenix.perf.StrictModeManager
 import org.mozilla.fenix.settings.advanced.getSelectedLocale
 import org.mozilla.fenix.settings.downloads.DownloadLocationManager
+import org.mozilla.fenix.settings.rufox.RufoxGeckoPrefsMigration
 import org.mozilla.fenix.settings.rufox.RufoxSiteCleaner
 import org.mozilla.fenix.share.DefaultSentFromFirefoxManager
 import org.mozilla.fenix.share.DefaultSentFromStorage
@@ -283,6 +284,7 @@ class Core(
                 WebCompatFeature.install(it)
                 rufoxDarkMode.apply(it)
                 rufoxPageTranslator.apply(it)
+                RufoxGeckoPrefsMigration.apply(it)
             }
     }
 

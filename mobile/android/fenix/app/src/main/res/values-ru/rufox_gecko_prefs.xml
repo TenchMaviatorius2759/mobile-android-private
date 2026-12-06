@@ -11,10 +11,9 @@
     <string name="rufox_gp_rfp_title">Строгая защита от отпечатка</string>
     <string name="rufox_gp_rfp_desc">Режим из Tor Browser: сайт видит одинаковые для всех экран, часовой пояс UTC, шрифты и язык. Сильно мешает слежке, но часть сайтов покажет неверное время или сломается.</string>
     <string name="rufox_gp_refpolicy_title">Кому сообщать, откуда вы пришли</string>
-    <string name="rufox_gp_refpolicy_desc">Заголовок Referer при переходе на другой сайт.</string>
+    <string name="rufox_gp_refpolicy_desc">Заголовок Referer, который получают другие адреса: при переходе по ссылке и при загрузке картинок и видео на странице.</string>
     <string name="rufox_gp_refpolicy_opt0">Всем сайтам</string>
-    <string name="rufox_gp_refpolicy_opt1">Только своим поддоменам</string>
-    <string name="rufox_gp_refpolicy_opt2">Только тому же адресу</string>
+    <string name="rufox_gp_refpolicy_opt1">Только этому сайту и его поддоменам</string>
     <string name="rufox_gp_reftrim_title">Сколько адреса передавать</string>
     <string name="rufox_gp_reftrim_desc">Какую часть адреса страницы получает другой сайт в Referer.</string>
     <string name="rufox_gp_reftrim_opt0">Полный адрес</string>
