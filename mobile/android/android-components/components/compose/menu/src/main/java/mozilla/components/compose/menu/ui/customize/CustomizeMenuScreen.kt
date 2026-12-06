@@ -168,8 +168,8 @@ private fun ReorderableSections(
                     modifier =
                         Modifier
                             .reorderable(group.id, keys, dragState, gap)
-                            .dragSection(group.id, dragState, afterLongPress = true, onDrop = onDrop),
-                    handleModifier = Modifier.dragSection(group.id, dragState, afterLongPress = false, onDrop = onDrop),
+                            .dragSection(group.id, dragState, onDrop = onDrop),
+                    handleModifier = Modifier.sectionHandle(group.id, dragState),
                 )
             }
         }

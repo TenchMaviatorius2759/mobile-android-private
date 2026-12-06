@@ -5,8 +5,11 @@
 package mozilla.components.compose.menu.ui.customize
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,11 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -45,6 +47,9 @@ internal class SectionDragState {
     /** Where every section and the heading were laid out, before any drag offset. */
     val bounds = mutableStateMapOf<String, Rect>()
 
+    /** Where the drag handle of every section was laid out. */
+    val handleBounds = mutableMapOf<String, Rect>()
+
     /** The id of the section being dragged, or `null`. */
     var dragged by mutableStateOf<String?>(null)
 
@@ -56,11 +61,10 @@ internal class SectionDragState {
         val id = dragged ?: return null
         val start = bounds[id] ?: return null
         val y = start.center.y + offsetY
-        return keys.filter { it != id }.count { key -> bounds[key]?.let { anchorY(key, it) < y } == true }
+        // Every element, the heading included, is passed once the middle of the dragged section crosses its
+        // middle. With the top of the heading, a small nudge of the last shown section was enough to hide it.
+        return keys.filter { it != id }.count { key -> bounds[key]?.let { it.center.y < y } == true }
     }
-
-    // A section dropped anywhere under the top of the heading becomes hidden.
-    private fun anchorY(key: String, rect: Rect) = if (key == HIDDEN_HEADER_KEY) rect.top else rect.center.y
 
     /** [keys] in the order they would have if the dragged section were dropped now. */
     fun reordered(keys: List<String>): List<String> {
@@ -112,50 +116,50 @@ internal fun Modifier.reorderable(key: String, keys: List<String>, state: Sectio
 }
 
 /**
- * Starts dragging the section [key] right away (for its drag handle) or after a long press (for the whole section).
+ * Records where the drag handle of the section [key] is, so a touch there starts a drag at once.
+ */
+internal fun Modifier.sectionHandle(key: String, state: SectionDragState): Modifier =
+    onGloballyPositioned { state.handleBounds[key] = it.boundsInRoot() }
+
+/**
+ * Drags the section [key]: right away when the touch starts on its handle, after a long press anywhere else on it.
+ *
+ * One detector handles both. Two nested ones (on the section and on its handle) both moved the section during one
+ * drag, so it travelled twice as far as the finger and ended up at the bottom or among the hidden sections.
  *
  * @param key The id of the section.
  * @param state The [SectionDragState] shared by the list.
- * @param afterLongPress Whether the drag starts after a long press.
  * @param onDrop Called when the finger is lifted, while [SectionDragState.dragged] is still set.
  */
 @Composable
-internal fun Modifier.dragSection(
-    key: String,
-    state: SectionDragState,
-    afterLongPress: Boolean,
-    onDrop: () -> Unit,
-): Modifier {
+internal fun Modifier.dragSection(key: String, state: SectionDragState, onDrop: () -> Unit): Modifier {
     val haptics = LocalHapticFeedback.current
     val currentOnDrop by rememberUpdatedState(onDrop)
-    return pointerInput(key, afterLongPress) {
-        val onStart: (Offset) -> Unit = {
+    return pointerInput(key) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val section = state.bounds[key]
+            val onHandle =
+                section != null &&
+                    state.handleBounds[key]?.contains(section.topLeft + down.position) == true
+            val start =
+                if (onHandle) {
+                    awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                } else {
+                    awaitLongPressOrCancellation(down.id)
+                } ?: return@awaitEachGesture
+
             state.dragged = key
             state.offsetY = 0f
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        }
-        val onDrag: (PointerInputChange, Offset) -> Unit = { change, amount ->
-            change.consume()
-            state.offsetY += amount.y
-        }
-        val onEnd: () -> Unit = {
-            currentOnDrop()
+            val dropped =
+                verticalDrag(start.id) { change ->
+                    state.offsetY += change.positionChange().y
+                    change.consume()
+                }
+            if (dropped) currentOnDrop()
             state.dragged = null
             state.offsetY = 0f
-        }
-        val onCancel: () -> Unit = {
-            state.dragged = null
-            state.offsetY = 0f
-        }
-        if (afterLongPress) {
-            detectDragGesturesAfterLongPress(
-                onDragStart = onStart,
-                onDragEnd = onEnd,
-                onDragCancel = onCancel,
-                onDrag = onDrag,
-            )
-        } else {
-            detectDragGestures(onDragStart = onStart, onDragEnd = onEnd, onDragCancel = onCancel, onDrag = onDrag)
         }
     }
 }
