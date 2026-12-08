@@ -77,13 +77,11 @@ internal object RufoxGeckoPrefsCatalog {
                     kind = RufoxGeckoPref.Kind.Toggle,
                 ),
                 RufoxGeckoPref(
-                    name = RufoxGeckoPrefsMigration.REFERER_POLICY,
+                    name = "network.http.referer.XOriginPolicy",
                     title = R.string.rufox_gp_refpolicy_title,
                     description = R.string.rufox_gp_refpolicy_desc,
-                    // "Same host only" (2) is not offered: it broke videos and images that sites keep
-                    // on their own subdomains. See RufoxGeckoPrefsMigration.
                     kind = RufoxGeckoPref.Kind.Choice(
-                        listOf(0 to R.string.rufox_gp_refpolicy_opt0, 1 to R.string.rufox_gp_refpolicy_opt1),
+                        listOf(0 to R.string.rufox_gp_refpolicy_opt0, 1 to R.string.rufox_gp_refpolicy_opt1, 2 to R.string.rufox_gp_refpolicy_opt2),
                     ),
                 ),
                 RufoxGeckoPref(

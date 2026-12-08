@@ -14,6 +14,7 @@
     <string name="rufox_gp_refpolicy_desc">Заголовок Referer, который получают другие адреса: при переходе по ссылке и при загрузке картинок и видео на странице.</string>
     <string name="rufox_gp_refpolicy_opt0">Всем сайтам</string>
     <string name="rufox_gp_refpolicy_opt1">Только этому сайту и его поддоменам</string>
+    <string name="rufox_gp_refpolicy_opt2">Только тому же адресу (видео и картинки с поддоменов сайта могут не грузиться)</string>
     <string name="rufox_gp_reftrim_title">Сколько адреса передавать</string>
     <string name="rufox_gp_reftrim_desc">Какую часть адреса страницы получает другой сайт в Referer.</string>
     <string name="rufox_gp_reftrim_opt0">Полный адрес</string>

@@ -14,6 +14,7 @@
     <string name="rufox_gp_refpolicy_desc">The Referer header other addresses get, both for links and for pictures and videos on a page.</string>
     <string name="rufox_gp_refpolicy_opt0">All sites</string>
     <string name="rufox_gp_refpolicy_opt1">This site and its subdomains only</string>
+    <string name="rufox_gp_refpolicy_opt2">Same host only (videos and pictures from the site\'s subdomains may not load)</string>
     <string name="rufox_gp_reftrim_title">How much of the address to send</string>
     <string name="rufox_gp_reftrim_desc">How much of the page address another site receives in the Referer header.</string>
     <string name="rufox_gp_reftrim_opt0">Full address</string>
