@@ -424,14 +424,15 @@ private fun ContainerCard(
         label = "color",
     )
     val chevron by animateFloatAsState(if (isExpanded) 180f else 0f, RufoxMotion.defaultSpatial(), label = "chevron")
-    val spacing by animateDpAsState(if (isExpanded) 6.dp else 0.dp, RufoxMotion.defaultSpatial(), label = "spacing")
+    // No bounce here: a spring overshooting below zero would make the padding negative.
+    val spacing by animateDpAsState(if (isExpanded) 6.dp else 0.dp, RufoxMotion.effects(), label = "spacing")
     val showActions = stringResource(R.string.rufox_containers_show_actions)
     val interaction = remember { MutableInteractionSource() }
 
     Surface(
         shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
         color = color,
-        modifier = modifier.fillMaxWidth().padding(vertical = spacing),
+        modifier = modifier.fillMaxWidth().padding(vertical = spacing.coerceAtLeast(0.dp)),
     ) {
         Column {
             Row(
