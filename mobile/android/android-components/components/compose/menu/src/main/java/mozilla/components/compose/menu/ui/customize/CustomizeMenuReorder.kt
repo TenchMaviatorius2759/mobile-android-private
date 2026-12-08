@@ -5,6 +5,10 @@
 package mozilla.components.compose.menu.ui.customize
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -37,6 +41,10 @@ internal const val HIDDEN_HEADER_KEY = "mozac.customize.hidden_sections_header"
 
 private const val DRAGGED_SCALE = 1.03f
 
+private val slideSpring = spring<Float>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
+private val settleSpring = spring<Float>(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
+private val scaleSpring = spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium)
+
 /**
  * The order of the menu sections while one of them is dragged.
  *
@@ -53,8 +61,58 @@ internal class SectionDragState {
     /** The id of the section being dragged, or `null`. */
     var dragged by mutableStateOf<String?>(null)
 
-    /** How far the dragged section was moved, in pixels. */
+    /** How far the dragged section was moved, in pixels, the scrolling done meanwhile included. */
     var offsetY by mutableFloatStateOf(0f)
+
+    /** Where the scrolling list is on screen, for scrolling it while a section is dragged to its edge. */
+    var viewport: Rect? = null
+
+    /** Where the finger is, in the root, or `null` while nothing is dragged. */
+    var fingerY: Float? = null
+
+    // A dropped section glides from where the finger let it go to its place in the new order.
+    private val settleFrom = mutableStateMapOf<String, Float>()
+    private val settleProgress = mutableStateMapOf<String, Float>()
+
+    /** How far to scroll the list in one frame: negative upwards, 0 when the finger is away from its edges. */
+    fun autoScrollStep(edge: Float, maxStep: Float): Float {
+        val view = viewport ?: return 0f
+        val y = fingerY ?: return 0f
+        return when {
+            y < view.top + edge -> -maxStep * ((view.top + edge - y) / edge).coerceIn(0f, 1f)
+            y > view.bottom - edge -> maxStep * ((y - view.bottom + edge) / edge).coerceIn(0f, 1f)
+            else -> 0f
+        }
+    }
+
+    /** Starts gliding the dragged section to its place. Call before [dragged] is cleared. */
+    fun startSettle(): String? {
+        val id = dragged ?: return null
+        val start = bounds[id] ?: return null
+        settleFrom[id] = start.top + offsetY
+        settleProgress[id] = 1f
+        return id
+    }
+
+    /** Moves the settle of [key] on: 1 is where the finger let go, 0 is its place. */
+    fun updateSettle(key: String, progress: Float) {
+        if (progress <= 0f) {
+            settleFrom.remove(key)
+            settleProgress.remove(key)
+        } else {
+            settleProgress[key] = progress
+        }
+    }
+
+    /** Whether [key] is gliding to its place. */
+    fun isSettling(key: String) = key in settleFrom
+
+    /** How far [key] is still drawn from its place while it glides there. */
+    fun settleOffset(key: String): Float {
+        val from = settleFrom[key] ?: return 0f
+        val top = bounds[key]?.top ?: return 0f
+        return (from - top) * (settleProgress[key] ?: 0f)
+    }
 
     /** The final position of the dragged section among the other [keys], if it were dropped now. */
     fun targetIndex(keys: List<String>): Int? {
@@ -101,15 +159,24 @@ internal fun Modifier.reorderable(key: String, keys: List<String>, state: Sectio
 
     val shift = remember { Animatable(0f) }
     LaunchedEffect(target, state.dragged) {
-        if (state.dragged == null) shift.snapTo(0f) else shift.animateTo(target)
+        if (state.dragged == null) shift.snapTo(0f) else shift.animateTo(target, slideSpring)
     }
+    val settling = state.isSettling(key)
+    LaunchedEffect(settling) {
+        if (settling) animate(1f, 0f, animationSpec = settleSpring) { value, _ -> state.updateSettle(key, value) }
+    }
+    val scale by animateFloatAsState(if (isDragged) DRAGGED_SCALE else 1f, animationSpec = scaleSpring, label = "scale")
 
     return this
         .onGloballyPositioned { state.bounds[key] = it.boundsInRoot() }
-        .zIndex(if (isDragged) 1f else 0f)
+        .zIndex(if (isDragged || settling) 1f else 0f)
         .graphicsLayer {
-            translationY = if (isDragged) state.offsetY else shift.value
-            val scale = if (isDragged) DRAGGED_SCALE else 1f
+            translationY =
+                when {
+                    isDragged -> state.offsetY
+                    settling -> state.settleOffset(key)
+                    else -> shift.value
+                }
             scaleX = scale
             scaleY = scale
         }
@@ -151,15 +218,19 @@ internal fun Modifier.dragSection(key: String, state: SectionDragState, onDrop: 
 
             state.dragged = key
             state.offsetY = 0f
+            state.fingerY = (state.bounds[key]?.top ?: 0f) + start.position.y
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             val dropped =
                 verticalDrag(start.id) { change ->
                     state.offsetY += change.positionChange().y
+                    state.fingerY = (state.bounds[key]?.top ?: 0f) + change.position.y
                     change.consume()
                 }
+            state.startSettle()
             if (dropped) currentOnDrop()
             state.dragged = null
             state.offsetY = 0f
+            state.fingerY = null
         }
     }
 }

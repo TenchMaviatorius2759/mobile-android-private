@@ -328,7 +328,11 @@
     <string name="rufox_tab_groups_strip_title">Group tabs as icons</string>
     <string name="rufox_tab_groups_strip_summary">When a tab is in a group, all tabs of that group show up as icons in a row next to the address bar. Hidden while the tab strip with titles is on.</string>
     <string name="rufox_menu_tiles_title">Tiles</string>
-    <string name="rufox_menu_tiles_hint">Drag a tile onto another to swap them, or down to take it out. To replace a tile, drag an item from the list below onto it. Up to 5 tiles fit in the row.</string>
+    <string name="rufox_menu_tiles_hint">Drag a tile along the row to move it, or down to take it out. Tap an item below to add it, or hold it and drag it into the row. Up to 5 tiles fit.</string>
+    <string name="rufox_menu_tiles_move_left">Move left</string>
+    <string name="rufox_menu_tiles_move_right">Move right</string>
+    <string name="rufox_menu_tiles_remove">Remove</string>
+    <string name="rufox_menu_tiles_row_full">The row already has 5 tiles. Take one out to add another, or drop the item onto a tile to replace it.</string>
     <string name="rufox_menu_tiles_add">Add</string>
     <string name="rufox_menu_tiles_reset">Restore tiles</string>
     <string name="rufox_tab_groups_strip_close_tab">Close tab</string>

@@ -20,12 +20,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.isActive
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
@@ -53,6 +63,8 @@ import mozilla.components.ui.icons.R as iconsR
  * @param modifier The [Modifier] to be applied to the layout.
  * @param onResetToDefault Callback invoked when the "Reset to default" button is clicked.
  * @param onPreviewClick Callback invoked when the "Preview" button is clicked.
+ * @param header Shown above the sections and scrolled with them. It is drawn above the sections, so what is dragged
+ *   in it stays visible over them.
  */
 @Composable
 fun CustomizeMenuContent(
@@ -60,15 +72,32 @@ fun CustomizeMenuContent(
     modifier: Modifier = Modifier,
     onResetToDefault: () -> Unit = {},
     onPreviewClick: () -> Unit = {},
+    header: @Composable () -> Unit = {},
 ) {
+    val scrollState = rememberScrollState()
+    val dragState = remember { SectionDragState() }
+    val density = LocalDensity.current
+    LaunchedEffect(dragState.dragged) {
+        if (dragState.dragged == null) return@LaunchedEffect
+        val edge = with(density) { AUTO_SCROLL_EDGE.toPx() }
+        val maxStep = with(density) { AUTO_SCROLL_MAX_STEP.toPx() }
+        while (isActive) {
+            withFrameNanos {}
+            val step = dragState.autoScrollStep(edge, maxStep)
+            if (step != 0f) dragState.offsetY += scrollState.scrollBy(step)
+        }
+    }
+
     Column(
         modifier =
             modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surfaceContainer)
-                .verticalScroll(rememberScrollState()),
+                .onGloballyPositioned { dragState.viewport = it.boundsInRoot() }
+                .verticalScroll(scrollState),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Box(modifier = Modifier.zIndex(1f)) { header() }
         Column(modifier = Modifier.widthIn(max = AcornTheme.layout.size.containerMaxWidth).fillMaxWidth()) {
             CustomizeMenuDragBar(onPreviewClick = onPreviewClick)
 
@@ -77,9 +106,13 @@ fun CustomizeMenuContent(
                 remember(menuState.menuGroups, menuState.hiddenGroupIds) {
                     menuState.menuGroups.partition { it.id in menuState.hiddenGroupIds }
                 }
-            val dragState = remember { SectionDragState() }
             val keys = shownGroups.map { it.id } + HIDDEN_HEADER_KEY + hiddenGroups.map { it.id }
             val gap = AcornTheme.layout.space.static150
+            val haptics = LocalHapticFeedback.current
+            val target = dragState.targetIndex(keys)
+            LaunchedEffect(target) {
+                if (target != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            }
 
             val onDrop: () -> Unit = {
                 val moved = dragState.dragged
@@ -133,6 +166,9 @@ fun CustomizeMenuContent(
     }
 }
 
+private val AUTO_SCROLL_EDGE = 72.dp
+private val AUTO_SCROLL_MAX_STEP = 14.dp
+
 @Composable
 private fun ReorderableSections(
     groups: List<MenuItemsGroup>,
@@ -165,10 +201,11 @@ private fun ReorderableSections(
                             group.id in mandatoryGroupIds -> CustomizeMenuGroupState.MANDATORY
                             else -> CustomizeMenuGroupState.SHOWN
                         },
+                    // The drag detector goes outside the moving layer, so the finger is tracked in the list's coordinates.
                     modifier =
                         Modifier
-                            .reorderable(group.id, keys, dragState, gap)
-                            .dragSection(group.id, dragState, onDrop = onDrop),
+                            .dragSection(group.id, dragState, onDrop = onDrop)
+                            .reorderable(group.id, keys, dragState, gap),
                     handleModifier = Modifier.sectionHandle(group.id, dragState),
                 )
             }

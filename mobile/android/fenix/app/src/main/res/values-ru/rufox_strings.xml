@@ -329,7 +329,11 @@
     <string name="rufox_tab_groups_strip_title">Вкладки группы иконками</string>
     <string name="rufox_tab_groups_strip_summary">Если вкладка в группе, иконки всех вкладок этой группы видны отдельной строкой у адресной строки. Не показывается, пока включена панель вкладок с названиями.</string>
     <string name="rufox_menu_tiles_title">Плитки</string>
-    <string name="rufox_menu_tiles_hint">Перетащите плитку на другую, чтобы поменять их местами, или вниз, чтобы убрать. Чтобы заменить плитку, перетащите на неё пункт из списка ниже. В ряд помещается до 5 плиток.</string>
+    <string name="rufox_menu_tiles_hint">Ведите плитку вдоль ряда, чтобы переставить, или вниз, чтобы убрать. Пункт из списка ниже добавляется нажатием, а если подержать, его можно перетащить в нужное место. В ряд помещается 5 плиток.</string>
+    <string name="rufox_menu_tiles_move_left">Сдвинуть влево</string>
+    <string name="rufox_menu_tiles_move_right">Сдвинуть вправо</string>
+    <string name="rufox_menu_tiles_remove">Убрать</string>
+    <string name="rufox_menu_tiles_row_full">В ряду уже 5 плиток. Уберите одну или перетащите пункт на плитку, чтобы заменить её.</string>
     <string name="rufox_menu_tiles_add">Добавить</string>
     <string name="rufox_menu_tiles_reset">Вернуть плитки</string>
     <string name="preferences_site_settings">Разрешения сайтов</string>
