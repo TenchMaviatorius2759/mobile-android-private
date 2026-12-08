@@ -70,8 +70,8 @@ private fun Modifier.applyGridGroupStyle(
     isSticky: Boolean,
     backgroundColor: Color,
 ): Modifier {
-    val horizontal = if (isSticky) AcornTheme.layout.space.static50 else 0.dp
-    val vertical = if (isSticky) AcornTheme.layout.space.static150 else 0.dp
+    val horizontal = if (isSticky) AcornTheme.layout.space.static200 else 0.dp
+    val vertical = if (isSticky) AcornTheme.layout.space.static100 else 0.dp
 
     return this.let { if (isSticky) it else it.clip(MaterialTheme.shapes.extraLarge) }
         .background(backgroundColor)
@@ -86,28 +86,24 @@ private fun RowScope.GridGroupContent(
 ) {
     items.forEachIndexed { index, item ->
         val icon = item.icon ?: return@forEachIndexed
-        val shape =
-            if (isSticky) {
-                RectangleShape
-            } else {
-                getGridItemShape(index, items.size)
-            }
-
+        // Rufox: the navigation row is one Material 3 Expressive button group of icons, like the tiles below it.
         MenuGridItem(
-            title = item.title.text,
-            contentDescription = item.contentDescription,
+            title = if (isSticky) Text.String("") else item.title.text,
+            contentDescription = item.contentDescription ?: item.title.text.takeIf { isSticky },
             onClickEvent = item.onClickEvent,
             onInteraction = onInteraction,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = Modifier.weight(1f).then(if (isSticky) Modifier.height(STICKY_ITEM_HEIGHT) else Modifier.fillMaxHeight()),
             index = index,
             icon = icon,
             state = item.state,
             onLongClickEvent = item.onLongClickEvent,
-            showContainer = !isSticky,
-            shape = shape,
+            showContainer = true,
+            shape = getGridItemShape(index, items.size),
         )
     }
 }
+
+private val STICKY_ITEM_HEIGHT = 56.dp
 
 @PreviewLightDark
 @Composable

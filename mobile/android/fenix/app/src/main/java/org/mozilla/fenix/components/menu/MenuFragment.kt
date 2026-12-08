@@ -18,6 +18,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerSize
@@ -56,6 +57,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import kotlin.getValue
+import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.menu.Menu
 import mozilla.components.compose.menu.data.MenuAttribution
@@ -63,6 +65,7 @@ import mozilla.components.compose.menu.store.MenuState
 import mozilla.components.compose.menu.store.MenuStore
 import mozilla.components.compose.menu.ui.MenuItemIconRes
 import mozilla.components.feature.automotive.isAndroidAutomotiveAvailable
+import mozilla.components.lib.state.ext.observeAsComposableState
 import mozilla.components.lib.state.helpers.StoreProvider.Companion.composableStore
 import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
 import mozilla.components.support.ktx.android.util.dpToPx
@@ -76,6 +79,7 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.components.menu.compose.CustomizeMenuPopup
 import org.mozilla.fenix.components.menu.compose.MenuDialogBottomSheet
 import org.mozilla.fenix.components.menu.compose.MenuHandleState
+import org.mozilla.fenix.components.menu.compose.RufoxMenuSiteCard
 import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration
 import org.mozilla.fenix.components.menu.configuration.CustomTabMenuConfiguration
 import org.mozilla.fenix.components.menu.configuration.HomeMenuConfiguration
@@ -272,11 +276,26 @@ class MenuFragment : BottomSheetDialogFragment() {
                             bottomEnd = CornerSize(0.dp),
                         ),
                 ) {
-                    Menu(
-                        store = menuStore,
-                        modifier = Modifier.testTag(MenuTestTag.MAIN_MENU),
-                        onHeaderDarkBackgroundChanged = { isHeaderDark = it },
-                    )
+                    Column {
+                        // Rufox: the page the menu belongs to, on top, as in the new menu design.
+                        if (args.accessPoint == MenuAccessPoint.Browser) {
+                            val tab by requireComponents.core.store.observeAsComposableState { it.selectedTab }
+                            tab?.takeIf { t -> t.content.url.startsWith("https://") || t.content.url.startsWith("http://") }
+                                ?.let { t ->
+                                    RufoxMenuSiteCard(
+                                        url = t.content.url,
+                                        isSecure = t.content.securityInfo.isSecure,
+                                        contextId = t.contextId,
+                                        isPrivate = t.content.private,
+                                    )
+                                }
+                        }
+                        Menu(
+                            store = menuStore,
+                            modifier = Modifier.testTag(MenuTestTag.MAIN_MENU),
+                            onHeaderDarkBackgroundChanged = { isHeaderDark = it },
+                        )
+                    }
                 }
 
                 CustomizeMenuPopupContainer(
