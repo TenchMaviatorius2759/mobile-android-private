@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import mozilla.components.compose.browser.toolbar.concept.Action.TabCounterActio
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction.BrowserToolbarEvent
 import mozilla.components.compose.browser.toolbar.ui.ActionButton as ActionButtonComposable
 import mozilla.components.compose.browser.toolbar.ui.AnimatedPillButton
+import mozilla.components.compose.browser.toolbar.ui.LocalToolbarBaseColorScheme
 import mozilla.components.compose.browser.toolbar.ui.SearchSelector
 import mozilla.components.compose.browser.toolbar.ui.TabCounter
 import mozilla.components.ui.icons.R as iconsR
@@ -109,8 +111,10 @@ private fun ButtonGroupItem(
                         .background(if (emphasized) colors.primary else colors.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
-                MaterialTheme(colorScheme = if (emphasized) colors.copy(onSurface = colors.onPrimary) else colors) {
-                    ActionContainer(actions = listOf(child), onInteraction = onInteraction)
+                CompositionLocalProvider(LocalToolbarBaseColorScheme provides (LocalToolbarBaseColorScheme.current ?: colors)) {
+                    MaterialTheme(colorScheme = if (emphasized) colors.copy(onSurface = colors.onPrimary) else colors) {
+                        ActionContainer(actions = listOf(child), onInteraction = onInteraction)
+                    }
                 }
             }
         }
@@ -140,8 +144,10 @@ private fun ActionButtonResItem(
             contentAlignment = Alignment.Center,
         ) {
             val content = if (action.state == State.ACTIVE) colors.onPrimary else colors.onPrimaryContainer
-            MaterialTheme(colorScheme = colors.copy(onSurface = content, tertiary = content)) {
-                ActionButtonResContent(action, onInteraction)
+            CompositionLocalProvider(LocalToolbarBaseColorScheme provides (LocalToolbarBaseColorScheme.current ?: colors)) {
+                MaterialTheme(colorScheme = colors.copy(onSurface = content, tertiary = content)) {
+                    ActionButtonResContent(action, onInteraction)
+                }
             }
         }
     } else {

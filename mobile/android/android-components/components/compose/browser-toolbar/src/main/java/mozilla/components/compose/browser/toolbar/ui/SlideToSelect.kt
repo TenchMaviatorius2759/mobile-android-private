@@ -5,9 +5,11 @@
 package mozilla.components.compose.browser.toolbar.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -128,21 +130,31 @@ internal fun ToolbarMenuPopup(
     onDismissRequest: () -> Unit,
     onInteraction: (BrowserToolbarEvent) -> Unit,
 ) {
+    // A button drawn on a coloured background recolours its content; its menu keeps the toolbar's colours.
+    val base = LocalToolbarBaseColorScheme.current ?: MaterialTheme.colorScheme
     CustomPlacementPopup(isVisible = isVisible, onDismissRequest = onDismissRequest) {
-        selection?.let { SlideSelectionHaptics(it) }
-        CustomPlacementPopupVerticalContent {
-            items.forEachIndexed { index, menuItem ->
-                SlideTarget(selection, index) {
-                    menuItemComposable(menuItem) { event ->
-                            onDismissRequest()
-                            onInteraction(event)
-                        }
-                        .invoke()
+        MaterialTheme(colorScheme = base) {
+            selection?.let { SlideSelectionHaptics(it) }
+            CustomPlacementPopupVerticalContent {
+                items.forEachIndexed { index, menuItem ->
+                    SlideTarget(selection, index) {
+                        menuItemComposable(menuItem) { event ->
+                                onDismissRequest()
+                                onInteraction(event)
+                            }
+                            .invoke()
+                    }
                 }
             }
         }
     }
 }
+
+/**
+ * The toolbar's own colour scheme, set where a button's content is recoloured for a coloured background, so popups
+ * opened from that button still use the toolbar's colours.
+ */
+internal val LocalToolbarBaseColorScheme = compositionLocalOf<ColorScheme?> { null }
 
 /** The event of the menu button at [index], if that item is a button that does something. */
 internal fun List<BrowserToolbarMenuItem>.eventAt(index: Int): BrowserToolbarEvent? =

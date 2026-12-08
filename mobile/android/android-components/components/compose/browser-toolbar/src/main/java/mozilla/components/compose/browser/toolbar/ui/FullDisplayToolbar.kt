@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -234,10 +235,12 @@ private fun BrowserActionsColorScheme(
     if (color == null) {
         content()
     } else {
-        MaterialTheme(
-            colorScheme = MaterialTheme.colorScheme.copy(onSurface = color),
-            content = content,
-        )
+        CompositionLocalProvider(LocalToolbarBaseColorScheme provides MaterialTheme.colorScheme) {
+            MaterialTheme(
+                colorScheme = MaterialTheme.colorScheme.copy(onSurface = color),
+                content = content,
+            )
+        }
     }
 }
 
