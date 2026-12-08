@@ -4,6 +4,31 @@
 
 package mozilla.components.compose.base.snackbar
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
@@ -86,43 +111,134 @@ fun Snackbar(
         state = dismissState,
         backgroundContent = {},
     ) {
-        M3Snackbar(
+        RufoxSnackbarSurface(
+            snackbarData = snackbarData,
             modifier =
                 modifier.padding(SnackbarPadding).semantics { testTagsAsResourceId = true }.testTag(SNACKBAR_TEST_TAG),
             action = actionComposable,
             dismissAction = dismissActionComposable,
             actionOnNewLine = actionOnNewLine,
-        ) {
-            Column {
-                val visuals = snackbarData.visuals as? SnackbarVisuals
-                Text(
-                    text = snackbarData.visuals.message,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 2,
-                    style = AcornTheme.typography.body2,
-                )
+        )
+    }
+}
 
-                visuals?.subMessage?.let {
+/**
+ * Rufox: the snackbar in Material 3 Expressive style. A rounded card on the inverse surface, the action as a filled
+ * pill, and for snackbars that go away by themselves a thin line that runs out with the time left to act.
+ */
+@Composable
+private fun RufoxSnackbarSurface(
+    snackbarData: M3SnackbarData,
+    modifier: Modifier,
+    action: (@Composable () -> Unit)?,
+    dismissAction: (@Composable () -> Unit)?,
+    actionOnNewLine: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    val countdown = remember(snackbarData) { SnackbarCountdown.millis.takeIf { it in 1..MAX_COUNTDOWN_MS } }
+    val remaining = remember(snackbarData) { Animatable(1f) }
+    LaunchedEffect(snackbarData) {
+        if (countdown != null) remaining.animateTo(0f, tween(durationMillis = countdown.toInt(), easing = LinearEasing))
+    }
+
+    Surface(
+        modifier = modifier.widthIn(max = SNACKBAR_MAX_WIDTH),
+        shape = RoundedCornerShape(SNACKBAR_CORNER),
+        color = colors.inverseSurface,
+        contentColor = colors.inverseOnSurface,
+        shadowElevation = 6.dp,
+    ) {
+        Box {
+            val message = @Composable {
+                Column {
+                    val visuals = snackbarData.visuals as? SnackbarVisuals
                     Text(
-                        text = it,
-                        overflow = visuals.subMessageTextOverflow,
-                        maxLines = 1,
-                        style = AcornTheme.typography.body2,
+                        text = snackbarData.visuals.message,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 2,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
+                    visuals?.subMessage?.let {
+                        Text(
+                            text = it,
+                            overflow = visuals.subMessageTextOverflow,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inverseOnSurface.copy(alpha = 0.8f),
+                        )
+                    }
                 }
+            }
+            if (actionOnNewLine && action != null) {
+                Column(modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 8.dp)) {
+                    message()
+                    Row(modifier = Modifier.align(Alignment.End).padding(top = 4.dp)) {
+                        action()
+                        dismissAction?.invoke()
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) { message() }
+                    action?.invoke()
+                    dismissAction?.invoke()
+                }
+            }
+            if (countdown != null && action != null) {
+                Box(
+                    modifier =
+                        Modifier.align(Alignment.BottomStart)
+                            .padding(horizontal = SNACKBAR_CORNER)
+                            .fillMaxWidth(remaining.value)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(1.5.dp))
+                            .background(colors.inversePrimary.copy(alpha = 0.9f)),
+                )
             }
         }
     }
 }
 
+private val SNACKBAR_CORNER = 20.dp
+private val SNACKBAR_MAX_WIDTH = 560.dp
+private const val MAX_COUNTDOWN_MS = 60_000L
+
+/**
+ * Rufox: how long the snackbar now being shown stays on screen, so it can draw the time left. A host shows one
+ * snackbar at a time, so one value is enough.
+ */
+internal object SnackbarCountdown {
+    @Volatile
+    var millis: Long = 0L
+}
+
 @Composable
 private fun SnackbarAction(actionLabel: String, onClick: () -> Unit) {
-    TextButton(
-        text = actionLabel,
-        onClick = onClick,
-        modifier = Modifier.testTag(SNACKBAR_BUTTON_TEST_TAG),
-        colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "snackbarActionScale",
     )
+    Button(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.buttonColors(containerColor = colors.inversePrimary, contentColor = colors.onPrimaryContainer),
+        contentPadding = ButtonDefaults.TextButtonContentPadding,
+        modifier = Modifier.testTag(SNACKBAR_BUTTON_TEST_TAG).graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
+    ) {
+        Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+    }
 }
 
 @Composable

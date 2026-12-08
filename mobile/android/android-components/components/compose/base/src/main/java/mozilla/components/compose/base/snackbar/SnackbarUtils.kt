@@ -78,6 +78,7 @@ private suspend fun SnackbarHostState.withDismiss(
     onDismissPerformed: suspend () -> Unit = {},
     displaySnackbar: suspend SnackbarHostState.() -> SnackbarResult,
 ) {
+    SnackbarCountdown.millis = if (timeout is SnackbarTimeout.Indefinite) 0L else timeout.value
     if (timeout is SnackbarTimeout.Indefinite) {
         val result = displaySnackbar()
         if (result == SnackbarResult.ActionPerformed) onActionPerformed()
