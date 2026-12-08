@@ -1222,7 +1222,7 @@ class BrowserToolbarMiddleware(
     private fun observeRufoxTranslateAvailability(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         val translator = uiContext.components.core.rufoxPageTranslator
         browserStore.observeWhileActive {
-            this.combine(translator.pageLanguages, translator.changes) { state, _, _ ->
+            combine(this, translator.pageLanguages, translator.changes) { state, _, _ ->
                 translator.shouldOffer(state.selectedTab?.content?.url)
             }
                 .distinctUntilChanged()

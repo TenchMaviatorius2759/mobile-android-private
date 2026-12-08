@@ -296,7 +296,6 @@ class BrowserToolbarSearchMiddleware(
                     uiContext.getSystemService(ClipboardManager::class.java)
                         ?.setPrimaryClip(ClipData.newPlainText(url, url))
                 }
-                next(action)
             }
 
             is EditPageEndActionsInteractions.RufoxSharePageUrlClicked -> {
@@ -308,7 +307,6 @@ class BrowserToolbarSearchMiddleware(
                         )
                     }
                 }
-                next(action)
             }
 
             is ClearSearchClicked -> {
