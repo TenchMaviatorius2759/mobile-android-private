@@ -16,6 +16,7 @@ import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.menu.data.MenuItem
+import mozilla.components.compose.menu.data.MenuItemActionButton
 import mozilla.components.compose.menu.data.MenuItemBadge
 import mozilla.components.compose.menu.data.MenuItemTitle
 import mozilla.components.compose.menu.data.StandardMenuItem
@@ -51,6 +52,7 @@ class TranslationsMenuItemProvider(
     scope: CoroutineScope,
     private val isFeatureEnabled: Boolean = FxNimbus.features.translations.value().mainFlowBrowserMenuEnabled,
     private val externalTranslation: RufoxExternalTranslation? = null,
+    private val rufoxOptions: RufoxTranslateOptions? = null,
 ) : MenuItemProvider {
     override val itemsFlow: StateFlow<List<MenuItem>> =
         if (target == MenuTarget.CustomizeMenu) {
@@ -60,6 +62,7 @@ class TranslationsMenuItemProvider(
             MutableStateFlow(
                 listOfNotNull(
                     DEFAULT_MENU_ITEM.copy(onClickEvent = RufoxExternalTranslateRequested)
+                        .withOptions()
                         .takeIf { externalTranslation.canTranslate(url) }
                 )
             )
@@ -99,9 +102,33 @@ class TranslationsMenuItemProvider(
     }
 
     override fun handles(event: MenuEvent) =
-        event == MenuAction.Navigate.Translate || event == RufoxExternalTranslateRequested
+        event == MenuAction.Navigate.Translate ||
+            event == RufoxExternalTranslateRequested ||
+            event == RufoxTranslateOptionsRequested
+
+    // Rufox: a gear next to "Translate" opens the translator options.
+    private fun StandardMenuItem.withOptions(): StandardMenuItem =
+        if (rufoxOptions == null) {
+            this
+        } else {
+            copy(
+                actionButton =
+                    MenuItemActionButton(
+                        icon = iconsR.drawable.mozac_ic_settings_24,
+                        contentDescription = Text.Resource(R.string.rufox_translate_options),
+                        onClickEvent = RufoxTranslateOptionsRequested,
+                        showDivider = true,
+                    ),
+            )
+        }
 
     override fun onEvent(event: MenuEvent, menu: MenuHost) {
+        if (event == RufoxTranslateOptionsRequested) {
+            val url = target.browserSessionFrom(browserStore.state)?.content?.url
+            menu.dismiss()
+            rufoxOptions?.show(url)
+            return
+        }
         if (event == RufoxExternalTranslateRequested) {
             val session = target.browserSessionFrom(browserStore.state) ?: return
             menu.dismiss()
@@ -115,7 +142,7 @@ class TranslationsMenuItemProvider(
     }
 
     private fun translatedItem(language: String?) =
-        DEFAULT_MENU_ITEM.copy(
+        DEFAULT_MENU_ITEM.withOptions().copy(
             title = MenuItemTitle(Text.Resource(R.string.browser_menu_translated)),
             icon = MenuItemIconRes(iconsR.drawable.mozac_ic_translate_active_24),
             onClickEvent = MenuAction.Navigate.Translate,
@@ -124,7 +151,7 @@ class TranslationsMenuItemProvider(
         )
 
     private fun translatableItem(canTranslate: Boolean) =
-        DEFAULT_MENU_ITEM.copy(
+        DEFAULT_MENU_ITEM.withOptions().copy(
             onClickEvent = MenuAction.Navigate.Translate,
             state =
                 when (canTranslate) {
@@ -144,5 +171,15 @@ class TranslationsMenuItemProvider(
 
 /** Menu event for translating the page with the external provider chosen in settings. */
 internal data object RufoxExternalTranslateRequested : MenuEvent
+
+/** Menu event for the translator options behind the gear next to "Translate". */
+internal data object RufoxTranslateOptionsRequested : MenuEvent
+
+/**
+ * Opens the translator options for a page.
+ *
+ * @param show Called with the address of the page the menu was opened on.
+ */
+class RufoxTranslateOptions(val show: (String?) -> Unit)
 
 private fun SessionState.isReaderViewActive() = (this as? TabSessionState)?.readerState?.active == true

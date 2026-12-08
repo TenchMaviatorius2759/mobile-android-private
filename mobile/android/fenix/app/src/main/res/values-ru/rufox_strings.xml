@@ -437,4 +437,7 @@
     <string name="rufox_menu_copy_link">Копировать ссылку</string>
     <string name="rufox_toolbar_copy_link">Копировать ссылку</string>
     <string name="rufox_toolbar_share_link">Поделиться ссылкой</string>
+    <string name="rufox_translate_never_site">Не переводить этот сайт</string>
+    <string name="rufox_translate_offer_again">Снова предлагать перевод</string>
+    <string name="rufox_translate_options">Настройки перевода</string>
 </resources>

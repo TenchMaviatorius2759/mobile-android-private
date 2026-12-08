@@ -8,6 +8,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.annotation.StringRes
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -311,6 +312,71 @@ class RufoxPageTranslator(
     /** Languages of recently opened pages, by address, as guessed on the device by the extension. */
     val pageLanguages: StateFlow<Map<String, String>> = _pageLanguages
 
+    private val _changes = MutableStateFlow(0)
+
+    /** Moves on whenever the provider or the sites never to translate change. */
+    val changes: StateFlow<Int> = _changes
+
+    /** Sites never offered for translation, subdomains included. */
+    val neverTranslated: Set<String>
+        get() = settings.rufoxTranslateNeverHosts
+
+    /** Whether [url] is on a site the user asked never to translate. */
+    fun isNeverTranslated(url: String?): Boolean {
+        val host = hostOf(url) ?: return false
+        return neverTranslated.any { host == it || host.endsWith(".$it") }
+    }
+
+    /** Stops or resumes offering to translate the site of [url]. */
+    fun setNeverTranslate(url: String?, never: Boolean) {
+        val host = hostOf(url) ?: return
+        settings.rufoxTranslateNeverHosts =
+            if (never) {
+                (neverTranslated + host).take(MAX_NEVER_HOSTS).toSet()
+            } else {
+                neverTranslated.filterNot { host == it || host.endsWith(".$it") }.toSet()
+            }
+        _changes.update { it + 1 }
+    }
+
+    /**
+     * The translator options for the page at [url]: which translator to use, and whether to offer
+     * translating this site at all. Opened from the gear next to "Translate" in the menu.
+     */
+    fun showOptions(context: Context, url: String?) {
+        val providers = RufoxTranslationProvider.entries
+        val names = providers.map { context.getString(it.title) }.toTypedArray()
+        val builder =
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.rufox_translate_options)
+                .setSingleChoiceItems(names, providers.indexOf(provider)) { dialog, which ->
+                    setProvider(providers[which])
+                    dialog.dismiss()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+        if (hostOf(url) != null) {
+            val never = isNeverTranslated(url)
+            val label = if (never) R.string.rufox_translate_offer_again else R.string.rufox_translate_never_site
+            builder.setNeutralButton(label) { _, _ -> setNeverTranslate(url, !never) }
+        }
+        builder.show()
+    }
+
+    /** Switches pages to be translated by [newProvider]. */
+    fun setProvider(newProvider: RufoxTranslationProvider) {
+        if (newProvider == provider) return
+        settings.rufoxTranslationProvider = newProvider.id
+        engine?.let { apply(it) }
+        _changes.update { it + 1 }
+    }
+
+    private fun hostOf(url: String?): String? =
+        url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?.let { runCatching { java.net.URI(it).host }.getOrNull() }
+            ?.lowercase()
+            ?.removePrefix("www.")
+            ?.takeIf { HOST.matches(it) }
+
     private val handler =
         object : MessageHandler {
             override fun onPortConnected(port: Port) {
@@ -351,7 +417,7 @@ class RufoxPageTranslator(
      * language pages are translated into. Pages whose language is unknown are offered.
      */
     fun shouldOffer(url: String?): Boolean {
-        if (!canTranslate(url)) return false
+        if (!canTranslate(url) || isNeverTranslated(url)) return false
         val language = _pageLanguages.value[url] ?: return true
         return language != targetLanguage()
     }
@@ -440,6 +506,8 @@ class RufoxPageTranslator(
         private const val NATIVE_APP = "rufox"
         private const val MAX_URL_LENGTH = 4096
         private const val MAX_REMEMBERED_PAGES = 64
+        private const val MAX_NEVER_HOSTS = 500
+        private val HOST = Regex("^[a-z0-9.-]{1,253}$")
         private val LANGUAGE_CODE = Regex("[a-z]{2,3}")
     }
 }

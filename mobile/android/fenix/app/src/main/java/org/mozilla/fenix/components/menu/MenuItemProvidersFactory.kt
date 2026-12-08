@@ -63,6 +63,7 @@ import org.mozilla.fenix.summarization.SummarizePageMenuItemProvider
 import org.mozilla.fenix.summarization.eligibility.SummarizationEligibilityChecker
 import org.mozilla.fenix.summarization.onboarding.FenixSummarizationFeatureConfiguration
 import org.mozilla.fenix.translations.RufoxExternalTranslation
+import org.mozilla.fenix.translations.RufoxTranslateOptions
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
 import org.mozilla.fenix.translations.TranslationsMenuItemProvider
 import org.mozilla.fenix.utils.Settings
@@ -177,6 +178,10 @@ class MenuItemProvidersFactory(
                     scope = menuViewScope,
                     externalTranslation =
                         RufoxExternalTranslation.from(context.components.core.rufoxPageTranslator),
+                    rufoxOptions =
+                        RufoxTranslateOptions { url ->
+                            context.components.core.rufoxPageTranslator.showOptions(context, url)
+                        },
                 )
 
             FenixMenuItem.SummarizePage ->

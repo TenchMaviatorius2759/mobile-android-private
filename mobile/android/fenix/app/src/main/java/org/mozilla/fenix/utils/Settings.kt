@@ -3204,6 +3204,13 @@ class Settings(
             default = "google",
         )
 
+    /** Rufox: sites the address bar never offers to translate, subdomains included. */
+    var rufoxTranslateNeverHosts by
+        stringSetPreference(
+            appContext.getPreferenceKey(R.string.pref_key_rufox_translate_never_hosts),
+            default = setOf(),
+        )
+
     var lastSavedInFolderGuid by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_last_folder_saved_in),

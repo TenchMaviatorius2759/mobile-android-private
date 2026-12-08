@@ -184,6 +184,7 @@
     <string name="pref_key_rufox_dark_mode" translatable="false">pref_key_rufox_dark_mode</string>
     <string name="pref_key_rufox_site_dark_mode" translatable="false">pref_key_rufox_site_dark_mode</string>
     <string name="pref_key_rufox_dark_mode_exceptions" translatable="false">pref_key_rufox_dark_mode_exceptions</string>
+    <string name="pref_key_rufox_translate_never_hosts" translatable="false">pref_key_rufox_translate_never_hosts</string>
     <string name="rufox_app_theme">App theme</string>
     <string name="rufox_site_theme">Site theme</string>
     <string name="rufox_site_theme_item">Dark theme</string>
@@ -429,4 +430,7 @@
     <string name="rufox_menu_copy_link">Copy link</string>
     <string name="rufox_toolbar_copy_link">Copy link</string>
     <string name="rufox_toolbar_share_link">Share link</string>
+    <string name="rufox_translate_never_site">Don\'t translate this site</string>
+    <string name="rufox_translate_offer_again">Offer to translate this site again</string>
+    <string name="rufox_translate_options">Translator options</string>
 </resources>
