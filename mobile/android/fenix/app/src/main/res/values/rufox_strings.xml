@@ -427,4 +427,6 @@
     <string name="rufox_menu_site_secure">Secure connection</string>
     <string name="rufox_menu_site_insecure">Connection is not secure</string>
     <string name="rufox_menu_copy_link">Copy link</string>
+    <string name="rufox_toolbar_copy_link">Copy link</string>
+    <string name="rufox_toolbar_share_link">Share link</string>
 </resources>

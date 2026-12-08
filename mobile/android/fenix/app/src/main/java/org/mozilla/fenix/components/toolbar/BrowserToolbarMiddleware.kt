@@ -837,6 +837,10 @@ class BrowserToolbarMiddleware(
         val shareShortcutEnabled = simpleShortcut == ShortcutType.SHARE
 
         return listOfNotNull(
+                // Rufox: while a page loads, a stop button sits in the address bar, as in Safari and Chrome.
+                ToolbarActionConfig(ToolbarAction.RufoxStop) {
+                    !isWideScreen && browserStore.state.selectedTab?.content?.loading == true
+                },
                 ToolbarActionConfig(ToolbarAction.RufoxTranslate) {
                     isRufoxTranslateAvailable() || browserScreenStore.state.pageTranslationStatus.isTranslated
                 },
@@ -850,7 +854,7 @@ class BrowserToolbarMiddleware(
             .map { config ->
                 val built = buildAction(config.action, Source.AddressBar.PageEnd)
                 when {
-                    built is ActionButtonRes && config.action != ToolbarAction.Share -> built.copy(emphasized = true)
+                    built is ActionButtonRes && config.action == ToolbarAction.RufoxTranslate -> built.copy(emphasized = true)
                     else -> built
                 }
             }
@@ -1241,7 +1245,10 @@ class BrowserToolbarMiddleware(
     private fun observePageRefreshUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         browserStore.observeWhileActive {
             distinctUntilChangedBy { it.selectedTab?.content?.loading == true }
-                .collect { updateStartBrowserActions(store) }
+                .collect {
+                    updateStartBrowserActions(store)
+                    updateEndPageActions(store)
+                }
         }
     }
 
@@ -1290,6 +1297,7 @@ class BrowserToolbarMiddleware(
         ReaderMode,
         Translate,
         RufoxTranslate,
+        RufoxStop,
         TabCounter,
         SiteInfo,
         Bookmark,
@@ -1434,6 +1442,13 @@ class BrowserToolbarMiddleware(
                             ActionButton.State.DEFAULT
                         },
                     onClick = PageEndActionsInteractions.RufoxTranslateClicked,
+                )
+
+            ToolbarAction.RufoxStop ->
+                ActionButtonRes(
+                    drawableResId = iconsR.drawable.mozac_ic_cross_24,
+                    contentDescription = R.string.browser_menu_stop,
+                    onClick = StopRefreshClicked,
                 )
 
             ToolbarAction.Translate ->

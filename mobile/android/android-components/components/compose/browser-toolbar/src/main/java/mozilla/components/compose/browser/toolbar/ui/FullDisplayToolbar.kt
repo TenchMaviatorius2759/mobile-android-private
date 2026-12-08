@@ -4,6 +4,9 @@
 
 package mozilla.components.compose.browser.toolbar.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -15,11 +18,19 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -74,6 +85,17 @@ internal fun FullDisplayToolbar(
     pageActionsEndModifier: Modifier = Modifier,
     browserActionsEndModifier: Modifier = Modifier,
 ) {
+    // Rufox: the page loads inside the address bar, as a tint that fills it from the start, instead of a line along
+    // the edge of the toolbar.
+    val loading = progressBarConfig?.progress?.takeIf { it in 1..99 }
+    val fill = remember { Animatable(0f) }
+    LaunchedEffect(loading) {
+        val target = (loading ?: if (fill.value > 0f) 100 else 0) / 100f
+        if (target < fill.value) fill.snapTo(target) else fill.animateTo(target, tween(durationMillis = 250))
+    }
+    val fillAlpha by animateFloatAsState(if (loading != null) 1f else 0f, tween(durationMillis = 400), label = "loadFill")
+    val fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+
     Surface(color = backgroundColor) {
         Box(modifier = modifier.semantics { testTagsAsResourceId = true }) {
             Row(
@@ -113,10 +135,19 @@ internal fun FullDisplayToolbar(
                                     }.dp,
                             )
                             .height(48.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                shape = CircleShape,
-                            )
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .drawBehind {
+                                if (fillAlpha > 0f && fill.value > 0f) {
+                                    drawRect(
+                                        color = fillColor.copy(alpha = fillColor.alpha * fillAlpha),
+                                        size = Size(size.width * fill.value, size.height),
+                                    )
+                                }
+                            }
+                            .semantics {
+                                loading?.let { progressBarRangeInfo = ProgressBarRangeInfo(it / 100f, 0f..1f) }
+                            }
                             .padding(
                                 start =
                                     when (pageActionsStart.isEmpty()) {
@@ -185,24 +216,6 @@ internal fun FullDisplayToolbar(
                                 }
                             ),
                     color = outlineColor,
-                )
-            }
-
-            if (progressBarConfig != null) {
-                AnimatedProgressBar(
-                    progress = progressBarConfig.progress,
-                    color = progressBarConfig.color,
-                    trackColor = Color.Transparent,
-                    modifier =
-                        Modifier.semantics {
-                                testTag = ADDRESSBAR_PROGRESSBAR
-                            }
-                            .align(
-                                when (gravity) {
-                                    Top -> Alignment.BottomCenter
-                                    Bottom -> Alignment.TopCenter
-                                }
-                            ),
                 )
             }
         }

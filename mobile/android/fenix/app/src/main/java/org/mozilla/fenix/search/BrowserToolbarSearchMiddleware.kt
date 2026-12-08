@@ -4,6 +4,8 @@
 
 package org.mozilla.fenix.search
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
@@ -31,6 +33,7 @@ import mozilla.components.browser.state.search.SearchEngine
 import mozilla.components.browser.state.search.SearchEngine.Type.APPLICATION
 import mozilla.components.browser.state.search.SearchEngine.Type.CUSTOM
 import mozilla.components.browser.state.selector.findTab
+import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.browser.toolbar.R as toolbarR
@@ -128,6 +131,10 @@ internal sealed class SearchSelectorEvents : BrowserToolbarEvent {
 @VisibleForTesting
 internal sealed class EditPageEndActionsInteractions : BrowserToolbarEvent {
     data object ClearSearchClicked : EditPageEndActionsInteractions()
+
+    data object RufoxCopyPageUrlClicked : EditPageEndActionsInteractions()
+
+    data object RufoxSharePageUrlClicked : EditPageEndActionsInteractions()
 
     data object QrScannerClicked : EditPageEndActionsInteractions()
 
@@ -282,6 +289,26 @@ class BrowserToolbarSearchMiddleware(
                 )
                 refreshConfigurationAfterSearchEngineChange(store, action.searchEngine)
                 updateSearchEndPageActions(store) // to update the visibility of the qr scanner button
+            }
+
+            is EditPageEndActionsInteractions.RufoxCopyPageUrlClicked -> {
+                currentPageUrl()?.let { url ->
+                    uiContext.getSystemService(ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText(url, url))
+                }
+                next(action)
+            }
+
+            is EditPageEndActionsInteractions.RufoxSharePageUrlClicked -> {
+                currentPageUrl()?.let { url ->
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
+                    runCatching {
+                        uiContext.startActivity(
+                            Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }
+                next(action)
             }
 
             is ClearSearchClicked -> {
@@ -512,6 +539,9 @@ class BrowserToolbarSearchMiddleware(
         }
     }
 
+    private fun currentPageUrl(): String? =
+        browserStore.state.selectedTab?.content?.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
     private fun reconcileSelectedEngine(): SearchEngine? =
         appStore.state.searchState.selectedSearchEngine?.searchEngine
             ?: browserStore.state.search.selectedOrDefaultSearchEngine(private = browsingModeManager.mode.isPrivate)
@@ -542,6 +572,23 @@ class BrowserToolbarSearchMiddleware(
                     contentDescription = R.string.voice_search_content_description,
                     onClick = VoiceSearchButtonClicked,
                 )
+            )
+        }
+        // Rufox: while the address of the open page is still untouched, copy or share it in one tap, as in Chrome.
+        if (queryText.isNotEmpty() && queryText == currentPageUrl()) {
+            add(
+                ActionButtonRes(
+                    drawableResId = iconsR.drawable.mozac_ic_copy_24,
+                    contentDescription = R.string.rufox_toolbar_copy_link,
+                    onClick = EditPageEndActionsInteractions.RufoxCopyPageUrlClicked,
+                ),
+            )
+            add(
+                ActionButtonRes(
+                    drawableResId = iconsR.drawable.mozac_ic_share_android_24,
+                    contentDescription = R.string.rufox_toolbar_share_link,
+                    onClick = EditPageEndActionsInteractions.RufoxSharePageUrlClicked,
+                ),
             )
         }
         if (queryText.isNotEmpty()) {
