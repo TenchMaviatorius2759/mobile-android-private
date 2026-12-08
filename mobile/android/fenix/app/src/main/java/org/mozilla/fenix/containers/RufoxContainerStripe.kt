@@ -16,10 +16,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
@@ -40,10 +41,13 @@ import org.mozilla.fenix.theme.FirefoxTheme
 internal fun rememberRufoxContainer(tabId: String): RufoxContainers.Container? {
     if (LocalInspectionMode.current) return null
     val context = LocalContext.current
-    return remember(tabId) {
+    val contextId = remember(tabId) {
         val store = (context.applicationContext as? FenixApplication)?.components?.core?.store
-        RufoxContainers.find(store?.state?.findTab(tabId)?.contextId)
-    }
+        store?.state?.findTab(tabId)?.contextId
+    } ?: return null
+    // Followed, so a renamed or recoloured container shows up on open tabs right away.
+    val containers by RufoxContainers.containers.collectAsState()
+    return containers.firstOrNull { it.contextId == contextId }
 }
 
 /**
@@ -73,16 +77,13 @@ internal fun RufoxContainerBadge(
     size: Dp = 18.dp,
 ) {
     Box(
-        modifier = modifier.size(size).background(container.color, CircleShape),
+        modifier = modifier.size(size).background(container.color.copy(alpha = BADGE_TINT_ALPHA), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(container.icon),
-            contentDescription = stringResource(
-                R.string.rufox_container_badge_description,
-                stringResource(container.nameRes),
-            ),
-            tint = Color.White,
+            contentDescription = stringResource(R.string.rufox_container_badge_description, container.displayName()),
+            tint = container.color,
             modifier = Modifier.size(size * ICON_SCALE),
         )
     }
@@ -102,7 +103,7 @@ internal fun RufoxContainerLabel(tabId: String, modifier: Modifier = Modifier) {
         RufoxContainerBadge(container = container, size = 16.dp)
         Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = stringResource(container.nameRes),
+            text = container.displayName(),
             color = container.color,
             style = FirefoxTheme.typography.caption,
             maxLines = 1,
@@ -112,3 +113,4 @@ internal fun RufoxContainerLabel(tabId: String, modifier: Modifier = Modifier) {
 }
 
 private const val ICON_SCALE = 0.62f
+private const val BADGE_TINT_ALPHA = 0.2f
