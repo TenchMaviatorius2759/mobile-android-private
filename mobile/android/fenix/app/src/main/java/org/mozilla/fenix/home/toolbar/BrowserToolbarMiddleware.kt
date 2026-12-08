@@ -27,6 +27,7 @@ import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.compose.browser.toolbar.concept.Action
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButton
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButtonRes
+import mozilla.components.compose.browser.toolbar.concept.Action.ButtonGroupAction
 import mozilla.components.compose.browser.toolbar.concept.Action.TabCounterAction
 import mozilla.components.compose.browser.toolbar.concept.PageOrigin
 import mozilla.components.compose.browser.toolbar.concept.PageOrigin.Companion.ContextualMenuOption.LoadFromClipboard
@@ -499,9 +500,20 @@ class BrowserToolbarMiddleware(
                 config.isVisible()
             }
             .map { config ->
-                buildHomeAction(config.action, Source.AddressBar.BrowserEnd)
+                val built = buildHomeAction(config.action, Source.AddressBar.BrowserEnd)
+                // Rufox: as on pages, the tab counter and "+" are one button group.
+                if (config.action == HomeToolbarAction.TabCounter && showsNewTabShortcut()) {
+                    ButtonGroupAction(
+                        listOf(built, buildHomeAction(HomeToolbarAction.NewTab, Source.AddressBar.BrowserEnd)),
+                    )
+                } else {
+                    built
+                }
             }
     }
+
+    private fun showsNewTabShortcut(): Boolean =
+        ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey) == ShortcutType.NEW_TAB
 
     private suspend fun updateNavigationActions(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         store.dispatch(NavigationActionsUpdated(buildNavigationActions()))
