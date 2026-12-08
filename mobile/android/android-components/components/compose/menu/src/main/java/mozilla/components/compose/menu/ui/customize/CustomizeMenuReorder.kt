@@ -42,7 +42,9 @@ internal const val HIDDEN_HEADER_KEY = "mozac.customize.hidden_sections_header"
 
 private const val DRAGGED_SCALE = 1.03f
 
-private val slideSpring = spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumHigh)
+// Between Spring.StiffnessMedium and StiffnessHigh: neighbours make room quickly, without a jump.
+private const val SLIDE_STIFFNESS = 3000f
+private val slideSpring = spring<Float>(dampingRatio = 0.85f, stiffness = SLIDE_STIFFNESS)
 private val settleSpring = spring<Float>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
 private const val PICK_UP_MS = 220L
 private val scaleSpring = spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium)
@@ -149,11 +151,18 @@ internal class SectionDragState {
  *
  * @param key The id of this element in [keys].
  * @param keys Every element of the list, in their current order.
+ * @param preview Every element of the list, in the order they would have if dropped now.
  * @param state The [SectionDragState] shared by the list.
  * @param gap The space between two elements of the list.
  */
 @Composable
-internal fun Modifier.reorderable(key: String, keys: List<String>, preview: List<String>, state: SectionDragState, gap: Dp): Modifier {
+internal fun Modifier.reorderable(
+    key: String,
+    keys: List<String>,
+    preview: List<String>,
+    state: SectionDragState,
+    gap: Dp,
+): Modifier {
     val isDragged = state.dragged == key
     val draggedHeight = state.dragged?.let { state.bounds[it]?.height } ?: 0f
     val gapPx = with(LocalDensity.current) { gap.toPx() }

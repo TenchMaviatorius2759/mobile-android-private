@@ -118,7 +118,9 @@ private const val ROW_REACH_ABOVE = 0.7f
 private const val ROW_REACH_BELOW = 0.45f
 
 private val settleSpring = spring<Float>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium)
-private val slideSpring = spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumHigh)
+// Between Spring.StiffnessMedium and StiffnessHigh: neighbours make room quickly, without a jump.
+private const val SLIDE_STIFFNESS = 3000f
+private val slideSpring = spring<Float>(dampingRatio = 0.85f, stiffness = SLIDE_STIFFNESS)
 
 /** Positions of everything in the editor and what is being dragged. Coordinates are in the root. */
 private class TilesDragState {
@@ -352,8 +354,8 @@ internal fun RufoxMenuTilesEditor(
             val draggedTile = (state.source as? DragSource.Tile)?.id
             val dragFrom = draggedTile?.let { tileIds.indexOf(it) } ?: -1
             val slotWidth = (draggedTile?.let { state.tileBounds[it]?.width } ?: 0f) + gapPx
+            val insert = target as? DropTarget.Insert
             val reordered =
-                val insert = target as? DropTarget.Insert
                 if (draggedTile != null && insert != null) {
                     (tileIds - draggedTile).toMutableList().also { it.add(insert.index.coerceIn(0, it.size), draggedTile) }
                 } else {
