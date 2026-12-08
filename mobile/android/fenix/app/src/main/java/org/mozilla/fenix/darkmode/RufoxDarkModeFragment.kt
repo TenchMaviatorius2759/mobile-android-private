@@ -238,6 +238,7 @@ private fun RufoxDarkModeScreen(
                         Icon(
                             painter = painterResource(iconsR.drawable.mozac_ic_edit_24),
                             contentDescription = stringResource(R.string.rufox_ministry_domain_edit, displayHost(host)),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     TextButton(onClick = { onRemoveException(host) }) {

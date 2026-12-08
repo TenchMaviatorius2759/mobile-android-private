@@ -7135,6 +7135,9 @@
     const MAX_HOST_LENGTH = 253;
     const MAX_HOSTS = 2000;
     const RETRY_MS = 3000;
+    const MAX_RETRY_MS = 30000;
+    const ANSWER_TIMEOUT_MS = 5000;
+    let retryMs = RETRY_MS;
     function sanitizeHosts(value) {
         if (!Array.isArray(value)) {
             return null;
@@ -7150,16 +7153,34 @@
             .filter((host) => /^[a-z0-9.*-]+$/.test(host))
             .slice(0, MAX_HOSTS);
     }
+    // Rufox: the app answers every connection with the list of exceptions. GeckoView can drop a
+    // connection made before the app is listening without reporting it, so a connection that stays
+    // silent is closed and made again, waiting longer each time.
     function connectRufoxBridge() {
         const runtime = chrome.runtime;
         if (typeof runtime.connectNative !== "function") {
             return;
         }
         let port;
+        let answered = false;
+        let closed = false;
+        const reconnect = () => {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            try {
+                port.disconnect();
+            } catch {}
+            setTimeout(connectRufoxBridge, retryMs);
+            retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
+        };
         try {
             port = runtime.connectNative(APP);
         } catch {
-            setTimeout(connectRufoxBridge, RETRY_MS);
+            closed = true;
+            setTimeout(connectRufoxBridge, retryMs);
+            retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
             return;
         }
         port.onMessage.addListener((message) => {
@@ -7168,15 +7189,20 @@
             }
             const hosts = sanitizeHosts(message.disabledFor);
             if (hosts) {
+                answered = true;
+                retryMs = RETRY_MS;
                 Extension.changeSettings({
                     disabledFor: hosts,
                     enabledByDefault: true
                 });
             }
         });
-        port.onDisconnect.addListener(() =>
-            setTimeout(connectRufoxBridge, RETRY_MS)
-        );
+        port.onDisconnect.addListener(reconnect);
+        setTimeout(() => {
+            if (!answered) {
+                reconnect();
+            }
+        }, ANSWER_TIMEOUT_MS);
     }
 
     // Rufox: settings are loaded from storage during start(); exceptions sent before that would be
