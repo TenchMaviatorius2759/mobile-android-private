@@ -10,24 +10,32 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -60,6 +69,9 @@ import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.theme.FirefoxTheme
 import mozilla.components.ui.icons.R as iconsR
+import org.mozilla.fenix.utils.RufoxMotion
+import org.mozilla.fenix.utils.rufoxListShape
+import org.mozilla.fenix.utils.rufoxPressScale
 
 /**
  * Settings → Privacy and security → Ministry certificates: for which sites Rufox trusts the Russian
@@ -149,7 +161,8 @@ private fun RufoxMinistryCertsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item(key = "status") {
             StatusCard(trust = trust, showDetails = showDetails, onToggleDetails = { showDetails = !showDetails })
@@ -159,34 +172,39 @@ private fun RufoxMinistryCertsScreen(
             item(key = "rules") {
                 Text(
                     text = stringResource(R.string.rufox_ministry_rules),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 8.dp).animateItem(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            items(certificates, key = { it.sha256 }) { cert -> CertificateRow(cert) }
+            itemsIndexed(certificates, key = { _, cert -> cert.sha256 }) { index, cert ->
+                CertificateRow(cert, shape = rufoxListShape(index, certificates.size), modifier = Modifier.animateItem())
+            }
         }
 
         item(key = "zones-header") { SectionHeader(R.string.rufox_ministry_zones) }
-        items(RufoxMinistryTrust.ZONES, key = { it.name }) { zone ->
+        itemsIndexed(RufoxMinistryTrust.ZONES, key = { _, zone -> zone.name }) { index, zone ->
             val enabled = zone.name in trust.zones
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onChange(trust.copy(zones = if (enabled) trust.zones - zone.name else trust.zones + zone.name))
-                        }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            val interaction = remember { MutableInteractionSource() }
+            Surface(
+                onClick = { onChange(trust.copy(zones = if (enabled) trust.zones - zone.name else trust.zones + zone.name)) },
+                shape = rufoxListShape(index, RufoxMinistryTrust.ZONES.size),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                interactionSource = interaction,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = stringResource(zone.label),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Switch(checked = enabled, onCheckedChange = null)
+                Row(
+                    modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(zone.label),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Switch(checked = enabled, onCheckedChange = null, interactionSource = interaction)
+                }
             }
         }
 
@@ -194,71 +212,98 @@ private fun RufoxMinistryCertsScreen(
             SectionHeader(R.string.rufox_ministry_domains)
             Text(
                 text = stringResource(R.string.rufox_ministry_domains_desc, RufoxMinistryTrust.MAX_DOMAINS),
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         item(key = "domains-add") {
             val errorRes = error
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+                shape = rufoxListShape(0, trust.domains.size + 1),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                OutlinedTextField(
-                    value = newDomain,
-                    onValueChange = {
-                        newDomain = it
-                        error = null
-                    },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    isError = errorRes != null,
-                    supportingText =
-                        if (errorRes != null) {
-                            { Text(text = stringResource(errorRes)) }
-                        } else {
-                            null
+                Row(
+                    modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = newDomain,
+                        onValueChange = {
+                            newDomain = it
+                            error = null
                         },
-                    placeholder = { Text(text = "bank.com") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { add() }),
-                )
-                TextButton(onClick = add, enabled = newDomain.isNotBlank()) {
-                    Text(text = stringResource(R.string.rufox_dark_mode_add))
-                }
-            }
-        }
-        items(trust.domains, key = { "domain-$it" }) { domain ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { editing = domain }.padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = RufoxMinistryTrust.displayDomain(domain),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        isError = errorRes != null,
+                        supportingText =
+                            if (errorRes != null) {
+                                { Text(text = stringResource(errorRes)) }
+                            } else {
+                                null
+                            },
+                        placeholder = { Text(text = "bank.com") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { add() }),
                     )
-                    if (trust.coversByZone(domain)) {
-                        Text(
-                            text = stringResource(R.string.rufox_ministry_domain_covered),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    val addInteraction = remember { MutableInteractionSource() }
+                    FilledTonalIconButton(
+                        onClick = add,
+                        enabled = newDomain.isNotBlank(),
+                        interactionSource = addInteraction,
+                        modifier = Modifier.rufoxPressScale(addInteraction, pressedScale = 0.88f),
+                    ) {
+                        Icon(
+                            painter = painterResource(iconsR.drawable.mozac_ic_plus_24),
+                            contentDescription = stringResource(R.string.rufox_dark_mode_add),
                         )
                     }
                 }
-                IconButton(onClick = { editing = domain }) {
-                    Icon(
-                        painter = painterResource(iconsR.drawable.mozac_ic_edit_24),
-                        contentDescription =
-                            stringResource(R.string.rufox_ministry_domain_edit, RufoxMinistryTrust.displayDomain(domain)),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(onClick = { onChange(trust.copy(domains = trust.domains - domain)) }) {
-                    Text(text = stringResource(R.string.rufox_dark_mode_remove))
+            }
+        }
+        itemsIndexed(trust.domains, key = { _, domain -> "domain-$domain" }) { index, domain ->
+            Surface(
+                onClick = { editing = domain },
+                shape = rufoxListShape(index + 1, trust.domains.size + 1),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth().animateItem(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
+                        Text(
+                            text = RufoxMinistryTrust.displayDomain(domain),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (trust.coversByZone(domain)) {
+                            Text(
+                                text = stringResource(R.string.rufox_ministry_domain_covered),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    IconButton(onClick = { editing = domain }) {
+                        Icon(
+                            painter = painterResource(iconsR.drawable.mozac_ic_edit_24),
+                            contentDescription =
+                                stringResource(R.string.rufox_ministry_domain_edit, RufoxMinistryTrust.displayDomain(domain)),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = { onChange(trust.copy(domains = trust.domains - domain)) }) {
+                        Icon(
+                            painter = painterResource(iconsR.drawable.mozac_ic_delete_24),
+                            contentDescription = stringResource(R.string.rufox_dark_mode_remove),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         }
@@ -296,29 +341,53 @@ private fun StatusCard(trust: RufoxMinistryTrust, showDetails: Boolean, onToggle
             stringResource(R.string.rufox_ministry_status_zones, zoneLabels.joinToString(", ")) + " · " +
                 pluralStringResource(R.plurals.rufox_ministry_status_domains, trust.domains.size, trust.domains.size)
     }
-    Column(
-        modifier =
-            Modifier
-                .padding(16.dp)
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
-                .padding(16.dp),
-    ) {
-        Text(
-            text = status,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(R.string.rufox_ministry_status_note),
-            modifier = Modifier.padding(top = 4.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(onClick = onToggleDetails) {
+    val active = !trust.isDisabled
+    val colors = MaterialTheme.colorScheme
+    val container by animateColorAsState(
+        if (active) colors.primaryContainer else colors.surfaceContainerHigh,
+        RufoxMotion.effects(),
+        label = "statusColor",
+    )
+    val content = if (active) colors.onPrimaryContainer else colors.onSurface
+    Surface(shape = RoundedCornerShape(28.dp), color = container, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .background(if (active) colors.primary else colors.surfaceContainerHighest, RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(if (active) iconsR.drawable.mozac_ic_shield_checkmark_24 else iconsR.drawable.mozac_ic_shield_slash_24),
+                        contentDescription = null,
+                        tint = if (active) colors.onPrimary else colors.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = status,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = content,
+                )
+            }
             Text(
-                text = stringResource(if (showDetails) R.string.rufox_tracking_check_hide else R.string.rufox_ministry_details),
+                text = stringResource(R.string.rufox_ministry_status_note),
+                modifier = Modifier.padding(top = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = content.copy(alpha = 0.8f),
             )
+            val interaction = remember { MutableInteractionSource() }
+            FilledTonalButton(
+                onClick = onToggleDetails,
+                interactionSource = interaction,
+                modifier = Modifier.padding(top = 12.dp).rufoxPressScale(interaction),
+            ) {
+                Text(
+                    text = stringResource(if (showDetails) R.string.rufox_tracking_check_hide else R.string.rufox_ministry_details),
+                )
+            }
         }
     }
 }
@@ -327,36 +396,38 @@ private fun StatusCard(trust: RufoxMinistryTrust, showDetails: Boolean, onToggle
 private fun SectionHeader(title: Int) {
     Text(
         text = stringResource(title),
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 24.dp, bottom = 8.dp),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
     )
 }
 
 @Composable
-private fun CertificateRow(cert: RufoxMinistryCertInfo) {
+private fun CertificateRow(cert: RufoxMinistryCertInfo, shape: Shape, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(
-            text = "${stringResource(cert.role)}: ${cert.subject}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text =
-                stringResource(
-                    R.string.rufox_ministry_cert_meta,
-                    cert.issuer,
-                    DateFormat.getDateFormat(context).format(cert.notAfter),
-                ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = cert.sha256,
-            style = MaterialTheme.typography.labelSmall,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.outline,
-        )
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Text(
+                text = "${stringResource(cert.role)}: ${cert.subject}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text =
+                    stringResource(
+                        R.string.rufox_ministry_cert_meta,
+                        cert.issuer,
+                        DateFormat.getDateFormat(context).format(cert.notAfter),
+                    ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = cert.sha256,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.outline,
+            )
+        }
     }
 }

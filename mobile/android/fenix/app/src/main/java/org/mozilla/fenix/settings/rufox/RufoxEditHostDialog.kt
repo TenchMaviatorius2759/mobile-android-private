@@ -4,9 +4,12 @@
 
 package org.mozilla.fenix.settings.rufox
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,9 +18,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 
 /**
@@ -48,6 +54,7 @@ internal fun RufoxEditHostDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(painter = painterResource(iconsR.drawable.mozac_ic_globe_24), contentDescription = null) },
         title = { Text(text = stringResource(R.string.rufox_ministry_domain_edit_title)) },
         text = {
             OutlinedTextField(
@@ -57,6 +64,7 @@ internal fun RufoxEditHostDialog(
                     invalid = false
                 },
                 singleLine = true,
+                shape = RoundedCornerShape(16.dp),
                 isError = invalid,
                 supportingText =
                     if (invalid) {
@@ -69,7 +77,7 @@ internal fun RufoxEditHostDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = save, enabled = text.isNotBlank()) {
+            FilledTonalButton(onClick = save, enabled = text.isNotBlank()) {
                 Text(text = stringResource(R.string.rufox_cookies_save))
             }
         },
