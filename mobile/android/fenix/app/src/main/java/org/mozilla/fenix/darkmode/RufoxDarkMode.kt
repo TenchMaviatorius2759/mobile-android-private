@@ -13,6 +13,7 @@ import mozilla.components.ExperimentalAndroidComponentsApi
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.Engine
+import mozilla.components.concept.engine.mediaquery.PreferredColorScheme
 import mozilla.components.concept.engine.preferences.Branch
 import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.Port
@@ -136,17 +137,32 @@ class RufoxDarkModeController(private val settings: Settings) {
         engine?.let { applyColorScheme(it) }
     }
 
-    // The app theme reaches sites through the "system" theme GeckoView reports, which other
-    // settings can override. In the dark modes the content theme is set directly instead.
+    /**
+     * The theme sites should be told about right now, or null in [RufoxSiteDarkMode.APP], where it
+     * follows the app. Light while an excluded site is on screen.
+     */
+    fun preferredColorScheme(): PreferredColorScheme? = when {
+        mode == RufoxSiteDarkMode.APP -> null
+        activeHost?.let { isExcluded(it) } == true -> PreferredColorScheme.Light
+        else -> PreferredColorScheme.Dark
+    }
+
+    // Sites with a dark theme of their own (ozon.ru and many others) pick it from the theme
+    // GeckoView reports, so that theme is switched with the site on screen. The content override
+    // pref is set as well, for pages that read it.
     private fun applyColorScheme(engine: Engine) {
         val onError: (Throwable) -> Unit = { logger.warn("Could not set the theme of sites", it) }
-        val scheme = when {
-            mode == RufoxSiteDarkMode.APP -> null
-            activeHost?.let { isExcluded(it) } == true -> CONTENT_LIGHT
+        val preferred = preferredColorScheme()
+        val scheme = when (preferred) {
+            null -> null
+            PreferredColorScheme.Light -> CONTENT_LIGHT
             else -> CONTENT_DARK
         }
         if (scheme == appliedScheme) return
         appliedScheme = scheme
+        if (preferred != null && engine.settings.preferredColorScheme != preferred) {
+            engine.settings.preferredColorScheme = preferred
+        }
         if (scheme == null) {
             engine.clearBrowserUserPref(CONTENT_COLOR_SCHEME, onSuccess = {}, onError = onError)
         } else {

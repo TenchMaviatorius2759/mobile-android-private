@@ -757,7 +757,8 @@ class Core(
                 Configuration.UI_MODE_NIGHT_YES
         val settings = context.components.settings
         return when {
-            RufoxSiteDarkMode.fromId(settings.rufoxSiteDarkMode) != RufoxSiteDarkMode.APP -> PreferredColorScheme.Dark
+            RufoxSiteDarkMode.fromId(settings.rufoxSiteDarkMode) != RufoxSiteDarkMode.APP ->
+                rufoxDarkMode.preferredColorScheme() ?: PreferredColorScheme.Dark
             settings.shouldUseDarkTheme || settings.shouldUseOledTheme -> PreferredColorScheme.Dark
             settings.shouldUseLightTheme -> PreferredColorScheme.Light
             inDark -> PreferredColorScheme.Dark
