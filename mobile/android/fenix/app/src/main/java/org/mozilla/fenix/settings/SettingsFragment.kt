@@ -343,7 +343,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
             }
 
         val tabSettingsPreference = requirePreference<Preference>(R.string.pref_key_tabs)
-        tabSettingsPreference.summary = settings.getTabTimeoutString()
+        tabSettingsPreference.summary = getString(R.string.rufox_summary_tabs, settings.getTabTimeoutString())
 
         val autofillPreference = requirePreference<Preference>(R.string.pref_key_credit_cards)
         autofillPreference.title =
@@ -864,7 +864,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
     @VisibleForTesting
     internal fun setupHomepagePreference(settings: Settings) {
         with(requirePreference<Preference>(R.string.pref_key_home)) {
-            summary =
+            val openingScreen =
                 when {
                     settings.alwaysOpenTheHomepageWhenOpeningTheApp ->
                         getString(R.string.opening_screen_homepage_summary)
@@ -877,20 +877,23 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
 
                     else -> null
                 }
+            summary =
+                openingScreen?.let { getString(R.string.rufox_summary_home, it) }
+                    ?: getString(R.string.rufox_summary_home_plain)
         }
     }
 
     @VisibleForTesting
     internal fun setupSearchPreference(selectedOrDefaultSearchEngineName: String?) {
         with(requirePreference<Preference>(R.string.pref_key_search_settings)) {
-            summary = selectedOrDefaultSearchEngineName
+            summary = selectedOrDefaultSearchEngineName?.let { getString(R.string.rufox_summary_search, it) }
         }
     }
 
     @VisibleForTesting
     internal fun setupTrackingProtectionPreference(settings: Settings) {
         with(requirePreference<Preference>(R.string.pref_key_tracking_protection_settings)) {
-            summary =
+            val mode =
                 when {
                     !settings.shouldUseTrackingProtection -> getString(R.string.tracking_protection_off)
                     settings.useStandardTrackingProtection -> getString(R.string.tracking_protection_standard)
@@ -898,6 +901,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
                     settings.useCustomTrackingProtection -> getString(R.string.tracking_protection_custom)
                     else -> null
                 }
+            summary = mode?.let { getString(R.string.rufox_summary_tracking, it) }
         }
     }
 
