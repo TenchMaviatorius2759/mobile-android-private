@@ -135,19 +135,24 @@ private class TilesDragState {
     val settleFrom = mutableStateMapOf<String, Offset>()
     val settleProgress = mutableStateMapOf<String, Float>()
 
-    fun dragCenter(): Offset? {
-        val start =
-            when (val s = source) {
-                is DragSource.Tile -> tileBounds[s.id]
-                is DragSource.Candidate -> candidateBounds[s.id]
-                null -> null
-            } ?: return null
-        return start.center + offset
-    }
+    // Where the finger first touched the dragged cell, in the cell's own coordinates.
+    var grab by mutableStateOf(Offset.Zero)
+
+    private fun startBounds(): Rect? =
+        when (val s = source) {
+            is DragSource.Tile -> tileBounds[s.id]
+            is DragSource.Candidate -> candidateBounds[s.id]
+            null -> null
+        }
+
+    fun dragCenter(): Offset? = startBounds()?.let { it.center + offset }
+
+    /** Where the finger is now. The drop place follows the finger, not the middle of the cell it holds. */
+    fun finger(): Offset? = startBounds()?.let { it.topLeft + grab + offset }
 
     fun target(ids: List<String>): DropTarget {
         val s = source ?: return DropTarget.None
-        val p = dragCenter() ?: return DropTarget.None
+        val p = finger() ?: return DropTarget.None
         val row = rowBounds ?: return DropTarget.None
         val inRow = p.y in (row.top - row.height * ROW_REACH_ABOVE)..(row.bottom + row.height * ROW_REACH_BELOW)
         val others = if (s is DragSource.Tile) ids - s.id else ids
@@ -266,10 +271,11 @@ internal fun RufoxMenuTilesEditor(
         if (s != null && from != null) settle(s.id, from)
     }
 
-    fun begin(from: DragSource) {
+    fun begin(from: DragSource, grab: Offset) {
         menuFor = null
         addMenuOpen = false
         state.source = from
+        state.grab = grab
         state.offset = Offset.Zero
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
@@ -372,7 +378,7 @@ internal fun RufoxMenuTilesEditor(
                                 .onGloballyPositioned { state.tileBounds[id] = it.boundsInRoot() }
                                 .pointerInput(id) {
                                     detectDragGestures(
-                                        onDragStart = { begin(DragSource.Tile(id)) },
+                                        onDragStart = { begin(DragSource.Tile(id), it) },
                                         onDrag = { change, amount ->
                                             change.consume()
                                             state.offset += amount
@@ -506,7 +512,7 @@ internal fun RufoxMenuTilesEditor(
                                         .pointerInput(id) {
                                             // A long press first, so a swipe over the list still scrolls the screen.
                                             detectDragGesturesAfterLongPress(
-                                                onDragStart = { begin(DragSource.Candidate(id)) },
+                                                onDragStart = { begin(DragSource.Candidate(id), it) },
                                                 onDrag = { change, amount ->
                                                     change.consume()
                                                     state.offset += amount
