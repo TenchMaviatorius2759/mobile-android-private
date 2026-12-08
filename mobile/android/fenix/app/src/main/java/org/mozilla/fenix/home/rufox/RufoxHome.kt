@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -92,6 +93,9 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.key
 import mozilla.components.ui.icons.R as iconsR
+import org.mozilla.fenix.utils.RufoxMotion
+import org.mozilla.fenix.utils.observePress
+import org.mozilla.fenix.utils.rememberPressScale
 
 private const val MAX_FAVORITES = 24
 private const val ADD_TILE_KEY = "add"
@@ -590,11 +594,15 @@ private fun TileFrame(
     iconSize: Dp = 52.dp,
     icon: @Composable () -> Unit,
 ) {
+    val pressed = remember { mutableStateOf(false) }
+    val scale by rememberPressScale(pressed.value, pressedScale = TILE_PRESSED_SCALE)
+    val corner by animateDpAsState(if (pressed.value) 26.dp else 16.dp, RufoxMotion.fastSpatial(), label = "tileCorner")
     Column(
         modifier =
             Modifier
                 .width(TileWidth)
                 .clip(RoundedCornerShape(12.dp))
+                .observePress(pressed)
                 .then(gestures ?: Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick))
                 .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -603,9 +611,13 @@ private fun TileFrame(
             modifier =
                 Modifier
                     .size(iconSize)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
                     .background(
                         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (onWallpaper) 0.92f else 1f),
-                        RoundedCornerShape(16.dp),
+                        RoundedCornerShape(corner),
                     ),
             contentAlignment = Alignment.Center,
         ) {
@@ -622,6 +634,8 @@ private fun TileFrame(
         )
     }
 }
+
+private const val TILE_PRESSED_SCALE = 0.9f
 
 private fun TextStyle.withShadow(enabled: Boolean): TextStyle =
     if (enabled) copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.6f), blurRadius = 6f)) else this

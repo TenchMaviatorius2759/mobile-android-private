@@ -72,44 +72,84 @@
 
     <action
         android:id="@+id/action_global_wallpaperSettingsFragment"
-        app:destination="@id/wallpaperSettingsFragment" />
+        app:destination="@id/wallpaperSettingsFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
 
     <action
         android:id="@+id/action_global_shareFragment"
         app:destination="@id/shareFragment" />
     <action
         android:id="@+id/action_global_turn_on_sync"
-        app:destination="@id/turnOnSyncFragment" />
+        app:destination="@id/turnOnSyncFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_customizationFragment"
-        app:destination="@id/customizationFragment" />
+        app:destination="@id/customizationFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_searchEngineFragment"
         app:destination="@id/search_engine_graph" />
     <action
         android:id="@+id/action_global_accessibilityFragment"
-        app:destination="@id/accessibilityFragment" />
+        app:destination="@id/accessibilityFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_deleteBrowsingDataFragment"
-        app:destination="@id/deleteBrowsingDataFragment" />
+        app:destination="@id/deleteBrowsingDataFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_webExtensionActionPopupFragment"
-        app:destination="@id/webExtensionActionPopupFragment" />
+        app:destination="@id/webExtensionActionPopupFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_webExtensionActionOptionsPageFragment"
-        app:destination="@id/addonInternalSettingsFragment" />
+        app:destination="@id/addonInternalSettingsFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_settingsFragment"
-        app:destination="@id/settingsFragment" />
+        app:destination="@id/settingsFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_appIconSelectionFragment"
         app:destination="@id/appIconSelectionFragment" />
     <action
         android:id="@+id/action_global_homeSettingsFragment"
-        app:destination="@id/homeSettingsFragment" />
+        app:destination="@id/homeSettingsFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_privateBrowsingFragment"
-        app:destination="@id/privateBrowsingFragment" />
+        app:destination="@id/privateBrowsingFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_bookmarkFragment"
         app:destination="@id/bookmarkFragment" />
@@ -128,13 +168,25 @@
         app:destination="@id/downloadsFragment" />
     <action
       android:id="@+id/action_global_IpProtectionFragment"
-      app:destination="@id/ipProtectionFragment" />
+      app:destination="@id/ipProtectionFragment"
+      app:enterAnim="@anim/slide_in_right"
+      app:exitAnim="@anim/slide_out_left"
+      app:popEnterAnim="@anim/slide_in_left"
+      app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_accountProblemFragment"
-        app:destination="@id/accountProblemFragment" />
+        app:destination="@id/accountProblemFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_SitePermissionsManagePhoneFeature"
-        app:destination="@id/SitePermissionsManagePhoneFeature" />
+        app:destination="@id/SitePermissionsManagePhoneFeature"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_collectionCreationFragment"
         app:destination="@id/collectionCreationFragment" />
@@ -147,6 +199,10 @@
     <action
         android:id="@+id/action_global_LinkSharingFragment"
         app:destination="@id/linkSharingFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right"
         app:popUpToInclusive="true"/>
     <action
         android:id="@+id/action_loginsListFragment"
@@ -158,7 +214,11 @@
 
     <action
         android:id="@+id/action_global_trackingProtectionFragment"
-        app:destination="@id/trackingProtectionFragment" />
+        app:destination="@id/trackingProtectionFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_trackingProtectionExceptionsFragment"
         app:destination="@id/trackingProtectionExceptionsFragment" />
@@ -174,7 +234,11 @@
         app:destination="@id/tabManagementFragment" />
     <action
         android:id="@+id/action_global_savedLoginsAuthFragment"
-        app:destination="@id/savedLoginsAuthFragment" />
+        app:destination="@id/savedLoginsAuthFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_autofillSettingFragment"
         app:destination="@id/autofill_graph" />
@@ -183,7 +247,11 @@
         app:destination="@id/tabHistoryDialogFragment" />
     <action
         android:id="@+id/action_global_tabSettingsFragment"
-        app:destination="@id/tabsSettingsFragment" />
+        app:destination="@id/tabsSettingsFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_menuDialogFragment"
         app:destination="@id/menu_dialog_graph" />
@@ -197,10 +265,18 @@
         app:destination="@+id/unlockPrivateTabsFragment"/>
     <action
         android:id="@+id/action_global_to_installedAddonDetailsFragment"
-        app:destination="@id/installedAddonDetailsFragment" />
+        app:destination="@id/installedAddonDetailsFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_addonDetailsFragment"
-        app:destination="@id/addonDetailsFragment" />
+        app:destination="@id/addonDetailsFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     <action
         android:id="@+id/action_global_to_downloadAddonDialogFragment"
         app:destination="@id/downloadAddonDialogFragment" />
@@ -413,7 +489,11 @@
             app:nullable="true" />
         <action
             android:id="@+id/action_browserFragment_to_settingsFragment"
-            app:destination="@id/settingsFragment" />
+            app:destination="@id/settingsFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
         <action
             android:id="@+id/action_browserFragment_to_createShortcutFragment"
             app:destination="@id/createShortcutFragment" />
@@ -606,6 +686,10 @@
         <action
             android:id="@+id/action_settingsFragment_to_settingsSearchFragment"
             app:destination="@id/settingsSearchFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right"
             app:popUpTo="@id/settingsFragment" />
         <action
             android:id="@+id/action_settingsFragment_to_rufoxGeneralSettingsFragment"
@@ -1119,7 +1203,11 @@
         tools:layout="@layout/fragment_turn_on_sync">
         <action
             android:id="@+id/action_turnOnSyncFragment_to_pairFragment"
-            app:destination="@id/pairFragment" />
+            app:destination="@id/pairFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
         <argument
             android:name="entrypoint"
             app:argType="org.mozilla.fenix.components.accounts.FenixFxAEntryPoint" />
@@ -1170,6 +1258,10 @@
         <action
             android:id="@+id/action_secretSettingsFragment_to_secretSettingsSearchFragment"
             app:destination="@id/secretSettingsSearchFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right"
             app:popUpTo="@id/secretSettingsPreference" />
         <action
             android:id="@+id/action_secretSettingsFragment_to_remoteSettingsServerFragment"
@@ -1506,6 +1598,10 @@
             <action
                 android:id="@+id/action_site_permissions_to_exceptions_to_site_permissions_details"
                 app:destination="@id/sitePermissionsDetailsExceptionsFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/slide_out_left"
+                app:popEnterAnim="@anim/slide_in_left"
+                app:popExitAnim="@anim/slide_out_right"
                 app:popUpTo="@+id/sitePermissionsExceptionsFragment" />
         </fragment>
 
@@ -1527,6 +1623,10 @@
             <action
                 android:id="@+id/action_site_permissions_to_exceptions_to_manage_phone_feature"
                 app:destination="@id/sitePermissionsManageExceptionsPhoneFeatureFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/slide_out_left"
+                app:popEnterAnim="@anim/slide_in_left"
+                app:popExitAnim="@anim/slide_out_right"
                 app:popUpTo="@+id/sitePermissionsDetailsExceptionsFragment" />
             <argument
                 android:name="sitePermissions"
@@ -1540,13 +1640,25 @@
         tools:layout="@layout/fragment_installed_add_on_details">
         <action
             android:id="@+id/action_installedAddonFragment_to_addonInternalSettingsFragment"
-            app:destination="@id/addonInternalSettingsFragment" />
+            app:destination="@id/addonInternalSettingsFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
         <action
             android:id="@+id/action_installedAddonFragment_to_addonDetailsFragment"
-            app:destination="@id/addonDetailsFragment" />
+            app:destination="@id/addonDetailsFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
         <action
             android:id="@+id/action_installedAddonFragment_to_addonPermissionsDetailsFragment"
-            app:destination="@id/addonPermissionsDetailFragment" />
+            app:destination="@id/addonPermissionsDetailFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
         <argument
             android:name="addon"
             app:argType="mozilla.components.feature.addons.Addon" />
@@ -1613,13 +1725,25 @@
             tools:layout="@layout/fragment_add_ons_management">
             <action
                 android:id="@+id/action_addonsManagementFragment_to_addonDetailsFragment"
-                app:destination="@id/addonDetailsFragment" />
+                app:destination="@id/addonDetailsFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/slide_out_left"
+                app:popEnterAnim="@anim/slide_in_left"
+                app:popExitAnim="@anim/slide_out_right" />
             <action
                 android:id="@+id/action_addonsManagementFragment_to_installedAddonDetails"
-                app:destination="@id/installedAddonDetailsFragment" />
+                app:destination="@id/installedAddonDetailsFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/slide_out_left"
+                app:popEnterAnim="@anim/slide_in_left"
+                app:popExitAnim="@anim/slide_out_right" />
             <action
                 android:id="@+id/action_addonsManagementFragment_to_notYetSupportedAddonFragment"
-                app:destination="@id/notYetSupportedAddonFragment" />
+                app:destination="@id/notYetSupportedAddonFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/slide_out_left"
+                app:popEnterAnim="@anim/slide_in_left"
+                app:popExitAnim="@anim/slide_out_right" />
             <argument
                 android:name="installAddonId"
                 android:defaultValue="@null"
@@ -1777,7 +1901,11 @@
             android:label="@string/addresses_manage_addresses">
             <action
                 android:id="@+id/action_addressManagementFragment_to_addressEditorFragment"
-                app:destination="@id/addressEditorFragment" />
+                app:destination="@id/addressEditorFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/slide_out_left"
+                app:popEnterAnim="@anim/slide_in_left"
+                app:popExitAnim="@anim/slide_out_right" />
         </fragment>
     </navigation>
     <navigation
@@ -1826,7 +1954,11 @@
             app:argType="boolean" />
         <action
             android:id="@+id/action_summarizationFragment_to_turnOnSyncFragment"
-            app:destination="@id/turnOnSyncFragment" />
+            app:destination="@id/turnOnSyncFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
     </dialog>
 
     <fragment
@@ -1963,7 +2095,11 @@
                 app:destination="@id/createShortcutFragment" />
             <action
                 android:id="@+id/action_menuDialogFragmen_to_addonDetailsFragment"
-                app:destination="@id/addonDetailsFragment" />
+                app:destination="@id/addonDetailsFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/slide_out_left"
+                app:popEnterAnim="@anim/slide_in_left"
+                app:popExitAnim="@anim/slide_out_right" />
             <action
                 android:id="@+id/action_menuDialogFragment_to_loginsListFragment"
                 app:destination="@id/savedLogins" />
@@ -1972,10 +2108,18 @@
                 app:destination="@id/webCompatReporterFragment" />
             <action
                 android:id="@+id/action_menuDialogFragment_to_installedAddonDetailsFragment"
-                app:destination="@id/installedAddonDetailsFragment" />
+                app:destination="@id/installedAddonDetailsFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/slide_out_left"
+                app:popEnterAnim="@anim/slide_in_left"
+                app:popExitAnim="@anim/slide_out_right" />
             <action
                 android:id="@+id/action_menuDialogFragment_to_ipProtectionFragment"
-                app:destination="@id/ipProtectionFragment" />
+                app:destination="@id/ipProtectionFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/slide_out_left"
+                app:popEnterAnim="@anim/slide_in_left"
+                app:popExitAnim="@anim/slide_out_right" />
             <action
                 android:id="@+id/action_menuDialogFragment_to_tabGroupFlowFragment"
                 app:destination="@id/tabGroupFlowFragment" />
@@ -2043,7 +2187,11 @@
 
       <action
         android:id="@+id/action_menuFragment_to_customizeMenuFragment"
-        app:destination="@id/customizeMenuFragment" />
+        app:destination="@id/customizeMenuFragment"
+        app:enterAnim="@anim/slide_in_right"
+        app:exitAnim="@anim/slide_out_left"
+        app:popEnterAnim="@anim/slide_in_left"
+        app:popExitAnim="@anim/slide_out_right" />
     </dialog>
   </navigation>
 
@@ -2118,7 +2266,11 @@
                 app:argType="boolean" />
             <action
                 android:id="@+id/action_trustPanelFragment_to_ipProtectionFragment"
-                app:destination="@id/ipProtectionFragment" />
+                app:destination="@id/ipProtectionFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/slide_out_left"
+                app:popEnterAnim="@anim/slide_in_left"
+                app:popExitAnim="@anim/slide_out_right" />
         </dialog>
     </navigation>
 
