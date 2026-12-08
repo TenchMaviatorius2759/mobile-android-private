@@ -8,7 +8,12 @@ import android.graphics.drawable.Drawable
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -16,15 +21,19 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.browser.toolbar.concept.Action
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButton
+import mozilla.components.compose.browser.toolbar.concept.Action.ActionButton.State
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButtonRes
 import mozilla.components.compose.browser.toolbar.concept.Action.AnimatedPillActionRes
+import mozilla.components.compose.browser.toolbar.concept.Action.ButtonGroupAction
 import mozilla.components.compose.browser.toolbar.concept.Action.SearchSelectorAction
 import mozilla.components.compose.browser.toolbar.concept.Action.SearchSelectorAction.ContentDescription.StringContentDescription
 import mozilla.components.compose.browser.toolbar.concept.Action.SearchSelectorAction.ContentDescription.StringResContentDescription
@@ -65,13 +74,83 @@ fun ActionContainer(
                 is SearchSelectorAction -> SearchSelectorItem(action, onInteraction)
                 is TabCounterAction -> TabCounterItem(action, onInteraction)
                 is AnimatedPillActionRes -> AnimatedPillItem(action, onInteraction)
+                is ButtonGroupAction -> ButtonGroupItem(action, onInteraction)
             }
         }
     }
 }
 
 @Composable
+private fun ButtonGroupItem(
+    action: ButtonGroupAction,
+    onInteraction: (BrowserToolbarEvent) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(GROUP_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        action.actions.forEachIndexed { index, child ->
+            val first = index == 0
+            val last = index == action.actions.lastIndex
+            val emphasized = last && action.emphasizeLast
+            val shape =
+                RoundedCornerShape(
+                    topStart = if (first) GROUP_OUTER else GROUP_INNER,
+                    bottomStart = if (first) GROUP_OUTER else GROUP_INNER,
+                    topEnd = if (last) GROUP_OUTER else GROUP_INNER,
+                    bottomEnd = if (last) GROUP_OUTER else GROUP_INNER,
+                )
+            Box(
+                modifier =
+                    Modifier.size(width = GROUP_ITEM_WIDTH, height = GROUP_ITEM_HEIGHT)
+                        .clip(shape)
+                        .background(if (emphasized) colors.primary else colors.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                MaterialTheme(colorScheme = if (emphasized) colors.copy(onSurface = colors.onPrimary) else colors) {
+                    ActionContainer(actions = listOf(child), onInteraction = onInteraction)
+                }
+            }
+        }
+    }
+}
+
+private val GROUP_GAP = 3.dp
+private val GROUP_OUTER = 24.dp
+private val GROUP_INNER = 8.dp
+private val GROUP_ITEM_WIDTH = 46.dp
+private val GROUP_ITEM_HEIGHT = 48.dp
+private val EMPHASIZED_SIZE = 40.dp
+
+@Composable
 private fun ActionButtonResItem(
+    action: ActionButtonRes,
+    onInteraction: (BrowserToolbarEvent) -> Unit,
+) {
+    if (action.emphasized) {
+        val colors = MaterialTheme.colorScheme
+        Box(
+            modifier =
+                Modifier.padding(horizontal = 4.dp)
+                    .size(EMPHASIZED_SIZE)
+                    .clip(CircleShape)
+                    .background(if (action.state == State.ACTIVE) colors.primary else colors.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            val content = if (action.state == State.ACTIVE) colors.onPrimary else colors.onPrimaryContainer
+            MaterialTheme(colorScheme = colors.copy(onSurface = content, tertiary = content)) {
+                ActionButtonResContent(action, onInteraction)
+            }
+        }
+    } else {
+        ActionButtonResContent(action, onInteraction)
+    }
+}
+
+@Composable
+private fun ActionButtonResContent(
     action: ActionButtonRes,
     onInteraction: (BrowserToolbarEvent) -> Unit,
 ) {

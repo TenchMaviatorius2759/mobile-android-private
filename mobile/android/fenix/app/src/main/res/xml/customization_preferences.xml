@@ -100,6 +100,11 @@
         <org.mozilla.fenix.settings.RadioButtonPreference
             android:key="@string/pref_key_toolbar_bottom"
             android:title="@string/preference_bottom_toolbar" />
+        <androidx.preference.SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="@string/pref_key_rufox_toolbar_domain_only"
+            android:summary="@string/rufox_toolbar_domain_only_summary"
+            android:title="@string/rufox_toolbar_domain_only_title" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory

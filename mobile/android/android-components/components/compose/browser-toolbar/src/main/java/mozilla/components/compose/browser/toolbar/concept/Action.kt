@@ -24,6 +24,8 @@ sealed class Action {
      * @property onLongClick Optional [BrowserToolbarInteraction] describing how to handle this button being long
      *   clicked.
      * @property testTag Optional test tag for this button.
+     * @property emphasized Whether to draw the button on a tonal circle, for the one action that matters most on
+     *   the current page.
      */
     data class ActionButtonRes(
         @param:DrawableRes val drawableResId: Int,
@@ -33,6 +35,19 @@ sealed class Action {
         val onClick: BrowserToolbarInteraction,
         val onLongClick: BrowserToolbarInteraction? = null,
         val testTag: String? = null,
+        val emphasized: Boolean = false,
+    ) : Action()
+
+    /**
+     * Several actions joined into one button group, as in Material 3 Expressive: the outer corners round, the inner
+     * ones nearly square.
+     *
+     * @property actions The actions of the group, in order.
+     * @property emphasizeLast Whether the last action is drawn in the primary colour.
+     */
+    data class ButtonGroupAction(
+        val actions: List<Action>,
+        val emphasizeLast: Boolean = true,
     ) : Action()
 
     /**

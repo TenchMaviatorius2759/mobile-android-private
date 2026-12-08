@@ -124,6 +124,10 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
         setupRadioGroups()
         bindHomepageSearchPosition()
         setupToolbarCategory()
+        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_rufox_toolbar_domain_only).also {
+            it.isChecked = requireComponents.settings.rufoxToolbarDomainOnly
+            it.onPreferenceChangeListener = SharedPreferenceUpdater()
+        }
         updateHomepageSearchPositionVisibility()
         setupTabStripDisplayCategory()
         setupTabStripLocationCategory()

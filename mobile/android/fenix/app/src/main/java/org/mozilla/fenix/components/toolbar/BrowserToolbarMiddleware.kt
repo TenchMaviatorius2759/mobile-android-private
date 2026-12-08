@@ -37,6 +37,7 @@ import mozilla.components.compose.browser.toolbar.concept.Action.ActionButton
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButton.State.DEFAULT
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButton.State.DISABLED
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButtonRes
+import mozilla.components.compose.browser.toolbar.concept.Action.ButtonGroupAction
 import mozilla.components.compose.browser.toolbar.concept.Action.TabCounterAction
 import mozilla.components.compose.browser.toolbar.concept.PageOrigin
 import mozilla.components.compose.browser.toolbar.concept.PageOrigin.Companion.ContextualMenuOption
@@ -151,6 +152,7 @@ import org.mozilla.fenix.components.toolbar.TabCounterInteractions.CloseCurrentT
 import org.mozilla.fenix.components.toolbar.TabCounterInteractions.TabCounterClicked
 import org.mozilla.fenix.components.toolbar.TabCounterInteractions.TabCounterLongClicked
 import org.mozilla.fenix.components.usecases.ShareUseCases
+import org.mozilla.fenix.darkmode.RufoxSiteDarkMode
 import org.mozilla.fenix.ext.canGoBackInHistoryOrToStories
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.nav
@@ -230,6 +232,7 @@ internal sealed class PageOriginInteractions : BrowserToolbarEvent {
 internal sealed class PageEndActionsInteractions(override val source: Source) : BrowserToolbarEvent {
     data class ReaderModeClicked(val isActive: Boolean) : PageEndActionsInteractions(Source.AddressBar.PageEnd)
     data object RufoxTranslateClicked : PageEndActionsInteractions(Source.AddressBar.PageEnd)
+    data object RufoxSiteDarkModeClicked : PageEndActionsInteractions(Source.AddressBar.PageEnd)
 }
 
 internal object BrowserToolbarTestTags {
@@ -334,6 +337,7 @@ class BrowserToolbarMiddleware(
                 observeSelectedTabBookmarkedUpdates(store)
                 observeReaderModeUpdates(store)
                 observeRufoxTranslateAvailability(store)
+                observeRufoxPageHost(store)
                 observePageTranslationsUpdates(store)
                 observeTranslationsFeatureAvailabilityUpdates(store)
                 observePageRefreshUpdates(store)
@@ -593,6 +597,15 @@ class BrowserToolbarMiddleware(
                 next(action)
             }
 
+            is PageEndActionsInteractions.RufoxSiteDarkModeClicked -> {
+                currentHost()?.let { host ->
+                    val darkMode = uiContext.components.core.rufoxDarkMode
+                    darkMode.setExcluded(host, !darkMode.isExcluded(host))
+                }
+                updateEndPageActions(store)
+                next(action)
+            }
+
             is TranslateClicked -> {
                 Translations.action.record(Translations.ActionExtra("main_flow_toolbar"))
 
@@ -835,10 +848,8 @@ class BrowserToolbarMiddleware(
         val simpleShortcut = ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey)
         val shareShortcutEnabled = simpleShortcut == ShortcutType.SHARE
 
-        return listOf(
-                ToolbarActionConfig(ToolbarAction.RufoxTranslate) {
-                    isRufoxTranslateAvailable()
-                },
+        return listOfNotNull(
+                rufoxPageAction()?.let { ToolbarActionConfig(it) },
                 ToolbarActionConfig(ToolbarAction.Share) {
                     isWideScreen && !tabStripEnabled && !shareShortcutEnabled
                 },
@@ -847,7 +858,11 @@ class BrowserToolbarMiddleware(
                 config.isVisible()
             }
             .map { config ->
-                buildAction(config.action, Source.AddressBar.PageEnd)
+                val built = buildAction(config.action, Source.AddressBar.PageEnd)
+                when {
+                    built is ActionButtonRes && config.action != ToolbarAction.Share -> built.copy(emphasized = true)
+                    else -> built
+                }
             }
     }
 
@@ -872,17 +887,23 @@ class BrowserToolbarMiddleware(
                 },
             )
 
-        return configs.mapNotNull { config ->
-            config
-                .takeIf { it.isVisible() }
-                ?.let {
-                    buildAction(
-                        toolbarAction = it.action,
-                        source = Source.AddressBar.BrowserEnd,
-                        isShortcut = it.isShortcut,
-                    )
-                }
-        }
+        val visible = configs.filter { it.isVisible() }
+        val built =
+            visible.map {
+                buildAction(
+                    toolbarAction = it.action,
+                    source = Source.AddressBar.BrowserEnd,
+                    isShortcut = it.isShortcut,
+                )
+            }
+        // Rufox: the tab counter and "+" become one button group, the counter first.
+        val plus = visible.indexOfFirst { it.action == ToolbarAction.NewTab }
+        val counter = visible.indexOfFirst { it.action == ToolbarAction.TabCounter }
+        if (plus == -1 || counter == -1) return built
+        val group = ButtonGroupAction(listOf(built[counter], built[plus]))
+        return built.filterIndexed { index, _ -> index != plus && index != counter }
+            .toMutableList()
+            .also { it.add(minOf(plus, counter), group) }
     }
 
     /**
@@ -1066,6 +1087,15 @@ class BrowserToolbarMiddleware(
         }
     }
 
+    // Rufox: "site.ru" in place of "https://www.site.ru/long/path?query", the registrable domain still highlighted.
+    private fun rufoxDisplayHost(url: CharSequence): CharSequence? {
+        val text = url.toString()
+        val host = hostOf(text) ?: return null
+        val start = text.indexOf(host).takeIf { it >= 0 } ?: return null
+        val hostStart = if (host.startsWith("www.")) start + "www.".length else start
+        return url.subSequence(hostStart, start + host.length)
+    }
+
     private fun updateCurrentPageOrigin(store: Store<BrowserToolbarState, BrowserToolbarAction>) = scope.launch {
         val url =
             browserStore.state.selectedTab?.content?.url?.let {
@@ -1079,6 +1109,8 @@ class BrowserToolbarMiddleware(
                 ""
             } else if (searchTerms.isNotBlank()) {
                 searchTerms
+            } else if (settings.rufoxToolbarDomainOnly) {
+                rufoxDisplayHost(originalUrl) ?: URLStringUtils.toDisplayUrl(originalUrl)
             } else {
                 URLStringUtils.toDisplayUrl(originalUrl)
             }
@@ -1124,6 +1156,40 @@ class BrowserToolbarMiddleware(
                         store.dispatch(CloseCurrentTab)
                     }
                 }
+        }
+    }
+
+    /**
+     * Rufox: the one page action shown in the address bar, picked for the page on screen. What is already on (reader
+     * view, a translation) comes first, so it can be turned off; then a translation, reader view, and the site's
+     * dark theme when sites are darkened.
+     */
+    private fun rufoxPageAction(): ToolbarAction? {
+        val reader = browserScreenStore.state.readerModeStatus
+        return when {
+            reader.isActive -> ToolbarAction.ReaderMode
+            browserScreenStore.state.pageTranslationStatus.isTranslated -> ToolbarAction.RufoxTranslate
+            isRufoxTranslateAvailable() -> ToolbarAction.RufoxTranslate
+            reader.isAvailable -> ToolbarAction.ReaderMode
+            canToggleSiteDarkMode() -> ToolbarAction.RufoxSiteDarkMode
+            else -> null
+        }
+    }
+
+    private fun currentHost(): String? = hostOf(browserStore.state.selectedTab?.content?.url)
+
+    private fun hostOf(url: String?): String? =
+        url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?.let { runCatching { java.net.URI(it).host }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() }
+
+    private fun canToggleSiteDarkMode(): Boolean =
+        uiContext.components.core.rufoxDarkMode.mode != RufoxSiteDarkMode.APP && currentHost() != null
+
+    private fun observeRufoxPageHost(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
+        browserStore.observeWhileActive {
+            distinctUntilChangedBy { hostOf(it.selectedTab?.content?.url) }
+                .collect { updateEndPageActions(store) }
         }
     }
 
@@ -1263,6 +1329,7 @@ class BrowserToolbarMiddleware(
         ReaderMode,
         Translate,
         RufoxTranslate,
+        RufoxSiteDarkMode,
         TabCounter,
         SiteInfo,
         Bookmark,
@@ -1408,6 +1475,17 @@ class BrowserToolbarMiddleware(
                         },
                     onClick = PageEndActionsInteractions.RufoxTranslateClicked,
                 )
+
+            ToolbarAction.RufoxSiteDarkMode -> {
+                val excluded = currentHost()?.let { uiContext.components.core.rufoxDarkMode.isExcluded(it) } == true
+                ActionButtonRes(
+                    drawableResId = R.drawable.rufox_ic_moon_24,
+                    contentDescription =
+                        if (excluded) R.string.rufox_toolbar_site_dark else R.string.rufox_toolbar_site_light,
+                    state = if (excluded) ActionButton.State.DEFAULT else ActionButton.State.ACTIVE,
+                    onClick = PageEndActionsInteractions.RufoxSiteDarkModeClicked,
+                )
+            }
 
             ToolbarAction.Translate ->
                 ActionButtonRes(

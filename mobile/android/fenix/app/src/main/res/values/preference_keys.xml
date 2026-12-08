@@ -648,6 +648,7 @@
     <string name="pref_key_tab_groups_onboarding" translatable="false">pref_key_tab_groups_onboarding</string>
     <string name="pref_key_tab_groups_strip" translatable="false">pref_key_tab_groups_strip</string>
     <string name="pref_key_rufox_auto_group_linked_tabs" translatable="false">pref_key_rufox_auto_group_linked_tabs</string>
+    <string name="pref_key_rufox_toolbar_domain_only" translatable="false">pref_key_rufox_toolbar_domain_only</string>
     <string name="pref_key_show_tab_groups_in_menu" translatable="false">pref_key_show_tab_groups_in_menu</string>
 
     <!-- Native Share Sheet -->

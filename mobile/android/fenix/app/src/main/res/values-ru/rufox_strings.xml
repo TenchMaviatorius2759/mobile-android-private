@@ -430,4 +430,8 @@
     <string name="rufox_summary_home">%1$s · обои, ярлыки и разделы</string>
     <string name="rufox_summary_home_plain">Обои, ярлыки и разделы</string>
     <string name="rufox_summary_tracking">%1$s · трекеры и cookie</string>
+    <string name="rufox_toolbar_domain_only_title">Только сайт в адресной строке</string>
+    <string name="rufox_toolbar_domain_only_summary">Полная ссылка видна, когда нажимаете на строку</string>
+    <string name="rufox_toolbar_site_dark">Тёмная тема на этом сайте</string>
+    <string name="rufox_toolbar_site_light">Светлая тема на этом сайте</string>
 </resources>
