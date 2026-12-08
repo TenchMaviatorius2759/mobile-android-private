@@ -36,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -116,8 +117,8 @@ private const val REMOVING_ALPHA = 0.45f
 private const val ROW_REACH_ABOVE = 0.7f
 private const val ROW_REACH_BELOW = 0.45f
 
-private val settleSpring = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
-private val slideSpring = spring<Float>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
+private val settleSpring = spring<Float>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium)
+private val slideSpring = spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumHigh)
 
 /** Positions of everything in the editor and what is being dragged. Coordinates are in the root. */
 private class TilesDragState {
@@ -223,7 +224,8 @@ internal fun RufoxMenuTilesEditor(
     var addMenuOpen by remember { mutableStateOf(false) }
     var rowFullNotice by remember { mutableStateOf(false) }
 
-    val target = state.target(tileIds)
+    // Derived, so the editor recomposes only when the drop place changes, not on every frame of the drag.
+    val target by remember(tileIds) { derivedStateOf { state.target(tileIds) } }
     LaunchedEffect(target) {
         if (state.source != null && target != DropTarget.None) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -351,8 +353,9 @@ internal fun RufoxMenuTilesEditor(
             val dragFrom = draggedTile?.let { tileIds.indexOf(it) } ?: -1
             val slotWidth = (draggedTile?.let { state.tileBounds[it]?.width } ?: 0f) + gapPx
             val reordered =
-                if (draggedTile != null && target is DropTarget.Insert) {
-                    (tileIds - draggedTile).toMutableList().also { it.add(target.index.coerceIn(0, it.size), draggedTile) }
+                val insert = target as? DropTarget.Insert
+                if (draggedTile != null && insert != null) {
+                    (tileIds - draggedTile).toMutableList().also { it.add(insert.index.coerceIn(0, it.size), draggedTile) }
                 } else {
                     tileIds
                 }

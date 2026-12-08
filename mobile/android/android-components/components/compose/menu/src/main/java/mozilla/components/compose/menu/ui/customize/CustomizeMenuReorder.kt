@@ -11,7 +11,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.runtime.Composable
@@ -27,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -41,8 +42,9 @@ internal const val HIDDEN_HEADER_KEY = "mozac.customize.hidden_sections_header"
 
 private const val DRAGGED_SCALE = 1.03f
 
-private val slideSpring = spring<Float>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
-private val settleSpring = spring<Float>(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
+private val slideSpring = spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumHigh)
+private val settleSpring = spring<Float>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
+private const val PICK_UP_MS = 220L
 private val scaleSpring = spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium)
 
 /**
@@ -151,11 +153,14 @@ internal class SectionDragState {
  * @param gap The space between two elements of the list.
  */
 @Composable
-internal fun Modifier.reorderable(key: String, keys: List<String>, state: SectionDragState, gap: Dp): Modifier {
+internal fun Modifier.reorderable(key: String, keys: List<String>, preview: List<String>, state: SectionDragState, gap: Dp): Modifier {
     val isDragged = state.dragged == key
     val draggedHeight = state.dragged?.let { state.bounds[it]?.height } ?: 0f
     val gapPx = with(LocalDensity.current) { gap.toPx() }
-    val target = state.slotShift(key, keys) * (draggedHeight + gapPx)
+    val from = keys.indexOf(key)
+    val to = preview.indexOf(key)
+    val slots = if (isDragged || from == -1 || to == -1) 0 else to - from
+    val target = slots * (draggedHeight + gapPx)
 
     val shift = remember { Animatable(0f) }
     LaunchedEffect(target, state.dragged) {
@@ -180,6 +185,29 @@ internal fun Modifier.reorderable(key: String, keys: List<String>, state: Sectio
             scaleX = scale
             scaleY = scale
         }
+}
+
+/**
+ * Waits for the finger to rest on the section for [PICK_UP_MS], shorter than a system long press so picking a section
+ * up doesn't feel sluggish. Returns null if the finger moved first, so the list scrolls instead, or was lifted.
+ */
+private suspend fun AwaitPointerEventScope.awaitShortPress(down: PointerInputChange): PointerInputChange? {
+    var current = down
+    val interrupted =
+        withTimeoutOrNull(PICK_UP_MS) {
+            var moved = false
+            while (!moved) {
+                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                if (change != null) current = change
+                moved =
+                    change == null ||
+                    !change.pressed ||
+                    change.isConsumed ||
+                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+            }
+            true
+        }
+    return current.takeIf { interrupted == null }
 }
 
 /**
@@ -213,7 +241,7 @@ internal fun Modifier.dragSection(key: String, state: SectionDragState, onDrop: 
                 if (onHandle) {
                     awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
                 } else {
-                    awaitLongPressOrCancellation(down.id)
+                    awaitShortPress(down)
                 } ?: return@awaitEachGesture
 
             state.dragged = key

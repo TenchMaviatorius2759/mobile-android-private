@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -109,7 +110,9 @@ fun CustomizeMenuContent(
             val keys = shownGroups.map { it.id } + HIDDEN_HEADER_KEY + hiddenGroups.map { it.id }
             val gap = AcornTheme.layout.space.static150
             val haptics = LocalHapticFeedback.current
-            val target = dragState.targetIndex(keys)
+            // Derived, so the list recomposes only when the drop place changes, not on every frame of the drag.
+            val target by remember(keys) { derivedStateOf { dragState.targetIndex(keys) } }
+            val preview by remember(keys) { derivedStateOf { dragState.reordered(keys) } }
             LaunchedEffect(target) {
                 if (target != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             }
@@ -135,6 +138,7 @@ fun CustomizeMenuContent(
             ReorderableSections(
                 groups = shownGroups,
                 keys = keys,
+                preview = preview,
                 dragState = dragState,
                 gap = gap,
                 mandatoryGroupIds = menuState.mandatoryGroupIds,
@@ -144,13 +148,14 @@ fun CustomizeMenuContent(
 
             CustomizeMenuHiddenSections(
                 hasHiddenItems = hiddenGroups.isNotEmpty(),
-                modifier = Modifier.reorderable(HIDDEN_HEADER_KEY, keys, dragState, gap),
+                modifier = Modifier.reorderable(HIDDEN_HEADER_KEY, keys, preview, dragState, gap),
             )
 
             if (hiddenGroups.isNotEmpty()) {
                 ReorderableSections(
                     groups = hiddenGroups,
                     keys = keys,
+                    preview = preview,
                     dragState = dragState,
                     gap = gap,
                     mandatoryGroupIds = emptySet(),
@@ -173,6 +178,7 @@ private val AUTO_SCROLL_MAX_STEP = 14.dp
 private fun ReorderableSections(
     groups: List<MenuItemsGroup>,
     keys: List<String>,
+    preview: List<String>,
     dragState: SectionDragState,
     gap: Dp,
     mandatoryGroupIds: Set<String>,
@@ -205,7 +211,7 @@ private fun ReorderableSections(
                     modifier =
                         Modifier
                             .dragSection(group.id, dragState, onDrop = onDrop)
-                            .reorderable(group.id, keys, dragState, gap),
+                            .reorderable(group.id, keys, preview, dragState, gap),
                     handleModifier = Modifier.sectionHandle(group.id, dragState),
                 )
             }
