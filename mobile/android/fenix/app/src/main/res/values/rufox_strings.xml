@@ -424,6 +424,7 @@
     <string name="rufox_summary_tracking">%1$s · trackers and cookies</string>
     <string name="rufox_toolbar_domain_only_title">Show only the site in the address bar</string>
     <string name="rufox_toolbar_domain_only_summary">The full link appears when you tap the address bar</string>
-    <string name="rufox_toolbar_site_dark">Dark theme on this site</string>
-    <string name="rufox_toolbar_site_light">Light theme on this site</string>
+    <string name="rufox_menu_site_secure">Secure connection</string>
+    <string name="rufox_menu_site_insecure">Connection is not secure</string>
+    <string name="rufox_menu_copy_link">Copy link</string>
 </resources>
