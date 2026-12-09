@@ -94,12 +94,35 @@ import org.mozilla.fenix.ipprotection.ui.IPProtectionSnackbarBinding
 import org.mozilla.fenix.snackbar.FenixSnackbarDelegate
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text as M3Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
+import org.mozilla.fenix.components.menu.compose.RufoxMenuSiteToggles
+import org.mozilla.fenix.components.menu.compose.customize.RufoxMenuEditor
+import org.mozilla.fenix.components.menu.compose.customize.RufoxMenuEditorContent
+import org.mozilla.fenix.translations.RufoxTranslationProvider
+import org.mozilla.fenix.utils.RufoxMotion
 
 private const val EXPANDED_OFFSET = 56
 private const val HIDING_FRICTION = 0.9f
 private const val MENU_ANIMATION_DURATION = 300L
 private const val MENU_ANIMATION_START_OFFSET_RATIO = 0.2f
 private const val PRIVATE_HOME_MENU_BACKGROUND_ALPHA = 100
+private const val COLLAPSED_HEIGHT_RATIO = 0.62f
+private const val EDITOR_HEIGHT_RATIO = 0.8f
 
 /** A bottom sheet fragment hosting the customizable menu. */
 class MenuFragment : BottomSheetDialogFragment() {
@@ -217,8 +240,11 @@ class MenuFragment : BottomSheetDialogFragment() {
                 buildMenuStore(it)
             }
 
-        MenuFragmentContent(menuStore = menuStore)
+        MenuFragmentContent(menuStore = rebuiltMenuStore ?: menuStore)
     }
+
+    // Rufox: rebuilt after the menu was edited in place, so it shows the new tiles and sections at once.
+    private var rebuiltMenuStore by mutableStateOf<MenuStore?>(null)
 
     @Composable
     private fun MenuFragmentContent(menuStore: MenuStore) {
@@ -234,18 +260,29 @@ class MenuFragment : BottomSheetDialogFragment() {
             BackHandler { dismissAllowingStateLoss() }
 
             var isHeaderDark by remember { mutableStateOf(false) }
-            var showCustomizeMenuPopup by remember { mutableStateOf(false) }
-            var popupOffset by remember { mutableStateOf<Offset?>(null) }
+            var editing by rememberSaveable { mutableStateOf(false) }
+            val expanded = rememberSaveable { mutableStateOf(false) }
+            val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+            // Rufox: the menu opens on half the screen; scrolling it up pulls the rest of it in.
+            val expandOnScroll =
+                remember {
+                    object : NestedScrollConnection {
+                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                            if (expanded.value || available.y >= 0f) return Offset.Zero
+                            expanded.value = true
+                            return available
+                        }
+                    }
+                }
+            LaunchedEffect(editing) { bottomSheetBehavior?.isDraggable = !editing }
+            if (editing) BackHandler { editing = false }
 
             Box(
                 modifier =
                     Modifier.then(
-                        if (isMenuCustomizationAllowed) {
+                        if (isMenuCustomizationAllowed && !editing) {
                             Modifier.pointerInput(Unit) {
-                                detectLongPress(haptics) { offset ->
-                                    popupOffset = offset
-                                    showCustomizeMenuPopup = true
-                                }
+                                detectLongPress(haptics) { editing = true }
                             }
                         } else {
                             Modifier
@@ -276,42 +313,113 @@ class MenuFragment : BottomSheetDialogFragment() {
                             bottomEnd = CornerSize(0.dp),
                         ),
                 ) {
-                    Column {
-                        // Rufox: the page the menu belongs to, on top, as in the new menu design.
-                        if (args.accessPoint == MenuAccessPoint.Browser) {
-                            val tab by requireComponents.core.store.observeAsComposableState { it.selectedTab }
-                            tab?.takeIf { t -> t.content.url.startsWith("https://") || t.content.url.startsWith("http://") }
-                                ?.let { t ->
-                                    RufoxMenuSiteCard(
-                                        url = t.content.url,
-                                        isSecure = t.content.securityInfo.isSecure,
-                                        contextId = t.contextId,
-                                        isPrivate = t.content.private,
-                                    )
-                                }
-                        }
-                        Menu(
-                            store = menuStore,
-                            modifier = Modifier.testTag(MenuTestTag.MAIN_MENU),
-                            onHeaderDarkBackgroundChanged = { isHeaderDark = it },
+                    if (editing) {
+                        RufoxMenuEditInPlace(
+                            height = screenHeight * EDITOR_HEIGHT_RATIO,
+                            onDone = {
+                                editing = false
+                                rebuiltMenuStore = buildMenuStore(MenuState(menuGroups = emptyList()))
+                            },
                         )
+                    } else {
+                        val tab by requireComponents.core.store.observeAsComposableState { it.selectedTab }
+                        val page =
+                            tab?.takeIf { t ->
+                                args.accessPoint == MenuAccessPoint.Browser &&
+                                    (t.content.url.startsWith("https://") || t.content.url.startsWith("http://"))
+                            }
+                        Box(
+                            modifier =
+                                Modifier.animateContentSize(RufoxMotion.defaultSpatial())
+                                    .then(
+                                        if (expanded.value || args.accessPoint == MenuAccessPoint.External) {
+                                            Modifier
+                                        } else {
+                                            Modifier.heightIn(max = screenHeight * COLLAPSED_HEIGHT_RATIO)
+                                        }
+                                    )
+                                    .nestedScroll(expandOnScroll)
+                        ) {
+                            Menu(
+                                store = menuStore,
+                                modifier = Modifier.testTag(MenuTestTag.MAIN_MENU),
+                                onHeaderDarkBackgroundChanged = { isHeaderDark = it },
+                                header =
+                                    page?.let { t ->
+                                        @Composable {
+                                            // Rufox: the page the menu belongs to and its switches, as in the new
+                                            // menu design.
+                                            Column {
+                                                RufoxMenuSiteCard(
+                                                    url = t.content.url,
+                                                    isSecure = t.content.securityInfo.isSecure,
+                                                    contextId = t.contextId,
+                                                    isPrivate = t.content.private,
+                                                )
+                                                RufoxMenuSiteToggles(tab = t, onTranslate = { translate(t.id) })
+                                            }
+                                        }
+                                    },
+                            )
+                        }
                     }
                 }
+            }
+        }
+    }
 
-                CustomizeMenuPopupContainer(
-                    popupOffset = popupOffset,
-                    showPopup = showCustomizeMenuPopup,
-                    onDismiss = { showCustomizeMenuPopup = false },
-                    onCustomizeMenuClick = {
-                        showCustomizeMenuPopup = false
-                        nav(
-                            id = R.id.menuFragment,
-                            directions = MenuFragmentDirections.actionMenuFragmentToCustomizeMenuFragment(),
-                            options = NavOptions.Builder().setPopUpTo(R.id.menuFragment, true).build(),
-                        )
-                    },
+    /** Translates the page of [tabId] with the translator chosen in settings, or shows it untranslated. */
+    private fun translate(tabId: String) {
+        val translator = requireComponents.core.rufoxPageTranslator
+        if (translator.provider == RufoxTranslationProvider.FIREFOX) {
+            nav(
+                id = R.id.menuFragment,
+                directions = MenuFragmentDirections.actionMenuFragmentToTranslationsDialogFragment(sessionId = tabId),
+            )
+        } else {
+            dismiss()
+            translator.toggle()
+        }
+    }
+
+    /**
+     * Rufox: the menu editor inside the menu, opened by a long press: the tiles and sections can be changed without
+     * leaving the page, and "Done" shows the menu with the changes.
+     */
+    @Composable
+    private fun RufoxMenuEditInPlace(height: Dp, onDone: () -> Unit) {
+        val components = requireComponents
+        val scope = viewLifecycleOwner.lifecycle.coroutineScope
+        val editor =
+            remember {
+                RufoxMenuEditor(
+                    factory = buildMenuItemProvidersFactory(target = MenuTarget.CustomizeMenu),
+                    repository = components.menuCustomizationRepository,
+                    settings = components.settings,
+                    isToolbarAtBottom = requireContext().isToolbarAtBottom(),
+                    scope = scope,
                 )
             }
+        Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    M3Text(
+                        text = stringResource(R.string.rufox_menu_edit_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    M3Text(
+                        text = stringResource(R.string.rufox_menu_edit_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Button(onClick = onDone) { M3Text(text = stringResource(R.string.rufox_menu_edit_done)) }
+            }
+            RufoxMenuEditorContent(editor = editor, modifier = Modifier.fillMaxWidth().height(height))
         }
     }
 
@@ -366,7 +474,7 @@ class MenuFragment : BottomSheetDialogFragment() {
         return orientationMaxHeight - topBarHeight
     }
 
-    private fun buildMenuItemProvidersFactory(): MenuItemProvidersFactory {
+    private fun buildMenuItemProvidersFactory(target: MenuTarget? = null): MenuItemProvidersFactory {
         val components = requireComponents
         val context = requireContext()
         val activity = requireActivity()
@@ -375,7 +483,7 @@ class MenuFragment : BottomSheetDialogFragment() {
             context = context,
             accessPoint = args.accessPoint,
             target =
-                when (args.accessPoint) {
+                target ?: when (args.accessPoint) {
                     MenuAccessPoint.Home -> MenuTarget.Home
                     MenuAccessPoint.Browser -> MenuTarget.BrowserTab
                     MenuAccessPoint.External ->

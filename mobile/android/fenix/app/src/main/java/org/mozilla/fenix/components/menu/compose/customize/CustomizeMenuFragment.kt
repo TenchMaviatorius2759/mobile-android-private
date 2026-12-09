@@ -45,37 +45,19 @@ import org.mozilla.fenix.translations.TranslationsEnabledSettings
 
 /** Screen allowing the user to customize the order of and what menu items or menu sections are to be shown. */
 class CustomizeMenuFragment : Fragment(), SystemInsetsPaddedFragment {
-    private val initialMenuStore: CustomizableMenuStore by
-        fragmentStore(CustomizableMenuState(emptyList())) { restoredState -> buildMenuStore(restoredState) }
-
-    // Replaced when the tiles change, since the sections are built around them.
-    private var rebuiltMenuStore by mutableStateOf<CustomizableMenuStore?>(null)
-
-    private val menuStore: CustomizableMenuStore
-        get() = rebuiltMenuStore ?: initialMenuStore
-
-    private fun buildMenuStore(initialState: CustomizableMenuState): CustomizableMenuStore {
+    private val editor by lazy {
         val components = requireComponents
-        val menuItemsRegistry =
-            MenuItemsRegistry(
-                configuration = BrowserMenuConfiguration.allSections(),
-                resolver = buildMenuItemProvidersFactory()::buildProviderFor,
-            )
-
-        return CustomizableMenuStore(
-            initialState = initialState,
-            middleware =
-                listOf(
-                    CustomizeMenuMiddleware(
-                        repository = components.menuCustomizationRepository,
-                        menuBuilder = MenuBuilder(menuItemsRegistry),
-                        isToolbarAtBottom = requireContext().isToolbarAtBottom(),
-                        isExpandedToolbarEnabled = components.settings.shouldUseExpandedToolbar,
-                        scope = viewLifecycleOwner.lifecycle.coroutineScope,
-                    )
-                ),
+        RufoxMenuEditor(
+            factory = buildMenuItemProvidersFactory(),
+            repository = components.menuCustomizationRepository,
+            settings = components.settings,
+            isToolbarAtBottom = requireContext().isToolbarAtBottom(),
+            scope = viewLifecycleOwner.lifecycle.coroutineScope,
         )
     }
+
+    private val initialMenuStore: CustomizableMenuStore by
+        fragmentStore(CustomizableMenuState(emptyList())) { restoredState -> editor.buildStore(restoredState) }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -83,54 +65,12 @@ class CustomizeMenuFragment : Fragment(), SystemInsetsPaddedFragment {
         savedInstanceState: Bundle?,
     ): View = content {
         FirefoxTheme {
-            val tileIds by RufoxMenuTiles.ids.collectAsState()
-            val previews = remember { buildTilePreviews() }
-            CustomizeMenuContent(
-                store = menuStore,
+            RufoxMenuEditorContent(
+                editor = editor,
+                initialStore = initialMenuStore,
                 modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer),
-                onResetToDefault = ::resetSections,
-                header = {
-                    RufoxMenuTilesEditor(
-                        tileIds = tileIds,
-                        previews = previews,
-                        onTilesChange = ::onTilesChange,
-                    )
-                },
             )
         }
-    }
-
-    /** The title and icon of every tile that can be picked, taken from the provider of its menu item. */
-    private fun buildTilePreviews(): List<RufoxTilePreview> {
-        val factory = buildMenuItemProvidersFactory()
-        return RufoxMenuTiles.candidates.map { (id, item) ->
-            RufoxTilePreview(
-                id = id,
-                item = runCatching { factory.buildProviderFor(item).itemsFlow.value.firstOrNull() }.getOrNull(),
-            )
-        }
-    }
-
-    /** Puts the sections back in the order Firefox shows them, with none hidden. */
-    private fun resetSections() {
-        val default =
-            BrowserMenuConfiguration.defaultMenuInfo(
-                isToolbarAtBottom = requireContext().isToolbarAtBottom(),
-                isExpandedToolbarEnabled = requireComponents.settings.shouldUseExpandedToolbar,
-            )
-        val groups = menuStore.state.menuGroups.associateBy { it.id }
-        menuStore.dispatch(
-            MenuStructureChanged(
-                items = (default.visibleSectionIds + default.hiddenSectionIds).mapNotNull { groups[it] },
-                hiddenGroupIds = default.hiddenSectionIds.toSet(),
-            ),
-        )
-    }
-
-    /** Stores the new tiles and rebuilds the sections below around them, without leaving the screen. */
-    private fun onTilesChange(ids: List<String>) {
-        RufoxMenuTiles.save(ids)
-        rebuiltMenuStore = buildMenuStore(menuStore.state)
     }
 
     override fun onResume() {

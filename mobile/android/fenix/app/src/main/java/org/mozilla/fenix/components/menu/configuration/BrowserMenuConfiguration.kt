@@ -127,28 +127,24 @@ object BrowserMenuConfiguration {
                 MenuSectionConfiguration(
                     id = GROUP_3_ID,
                     presentationMode = Row,
+                    // Rufox: no "More": pulling the menu up shows every item. The dark theme and the desktop site
+                    // are switches of the "For this site" tiles above.
                     items =
                         listOf(
                             Bookmark,
                             FindInPage,
-                            DesktopSite,
-                            SiteDarkMode,
                             Extensions,
-                            More(
-                                listOf(
-                                    Translate,
-                                    SummarizePage,
-                                    MoveToNormalTabs,
-                                    ReportBrokenSite,
-                                    Shortcut,
-                                    AddToHomeScreen,
-                                    SaveToCollection,
-                                    OpenInApp,
-                                    SaveAsPdf,
-                                    Print,
-                                    ViewSource,
-                                ) - tiles.toSet()
-                            ),
+                            Translate,
+                            SummarizePage,
+                            MoveToNormalTabs,
+                            ReportBrokenSite,
+                            Shortcut,
+                            AddToHomeScreen,
+                            SaveToCollection,
+                            OpenInApp,
+                            SaveAsPdf,
+                            Print,
+                            ViewSource,
                         ) - tiles.toSet(),
                 ),
                 MenuSectionConfiguration(

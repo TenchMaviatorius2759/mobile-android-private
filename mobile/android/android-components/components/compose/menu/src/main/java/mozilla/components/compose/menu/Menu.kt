@@ -47,6 +47,7 @@ import mozilla.components.ui.icons.R as iconsR
  * @param modifier [Modifier] to be applied to the menu container.
  * @param onHeaderDarkBackgroundChanged Optional callback invoked when the sticky header's dark background state
  *   changes.
+ * @param header Shown above the menu items and scrolled with them.
  */
 @Suppress("CognitiveComplexMethod")
 @Composable
@@ -54,6 +55,7 @@ fun Menu(
     store: MenuStore,
     modifier: Modifier = Modifier,
     onHeaderDarkBackgroundChanged: ((Boolean) -> Unit)? = null,
+    header: (@Composable () -> Unit)? = null,
 ) {
     Surface(
         modifier = modifier,
@@ -103,6 +105,7 @@ fun Menu(
                 listState = listState,
                 scrollableGroups = scrollableGroups,
                 onInteraction = onInteraction,
+                header = header,
                 topPadding =
                     if (headerGroup != null) {
                         AcornTheme.layout.space.static150
@@ -135,6 +138,7 @@ private fun MenuContent(
     onInteraction: (MenuEvent) -> Unit,
     topPadding: Dp,
     modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         state = listState,
@@ -146,6 +150,9 @@ private fun MenuContent(
             ),
         verticalArrangement = Arrangement.spacedBy(AcornTheme.layout.space.static150),
     ) {
+        if (header != null) {
+            item(key = MENU_HEADER_KEY) { header() }
+        }
         scrollableGroups.forEach { group ->
             item(key = group.id) {
                 MenuGroupContent(
@@ -242,3 +249,5 @@ private fun MenuPreview(@PreviewParameter(MenuPreviewParameterProvider::class) m
         )
     }
 }
+
+private const val MENU_HEADER_KEY = "mozac.menu.header"

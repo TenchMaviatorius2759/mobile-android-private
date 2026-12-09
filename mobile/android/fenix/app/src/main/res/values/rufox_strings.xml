@@ -433,4 +433,18 @@
     <string name="rufox_translate_never_site">Don\'t translate this site</string>
     <string name="rufox_translate_offer_again">Offer to translate this site again</string>
     <string name="rufox_translate_options">Translator options</string>
+    <string name="rufox_site_toggles_title">For this site</string>
+    <string name="rufox_site_toggle_dark">Dark theme</string>
+    <string name="rufox_site_toggle_desktop">Desktop site</string>
+    <string name="rufox_site_toggle_protection">Protection</string>
+    <string name="rufox_site_toggle_translate">Translation</string>
+    <string name="rufox_site_toggle_on">On</string>
+    <string name="rufox_site_toggle_off">Off</string>
+    <string name="rufox_site_toggle_trackers">Trackers blocked: %1$d</string>
+    <string name="rufox_site_toggle_translate_on">On</string>
+    <string name="rufox_site_toggle_translate_offer">Translate the page</string>
+    <string name="rufox_site_toggle_translate_not_needed">Not needed</string>
+    <string name="rufox_menu_edit_title">Edit menu</string>
+    <string name="rufox_menu_edit_done">Done</string>
+    <string name="rufox_menu_edit_hint">Drag tiles and sections, hide what you don\'t need</string>
 </resources>

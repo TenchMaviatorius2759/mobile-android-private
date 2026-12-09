@@ -440,4 +440,18 @@
     <string name="rufox_translate_never_site">Не переводить этот сайт</string>
     <string name="rufox_translate_offer_again">Снова предлагать перевод</string>
     <string name="rufox_translate_options">Настройки перевода</string>
+    <string name="rufox_site_toggles_title">Для этого сайта</string>
+    <string name="rufox_site_toggle_dark">Тёмная тема</string>
+    <string name="rufox_site_toggle_desktop">Версия для ПК</string>
+    <string name="rufox_site_toggle_protection">Защита</string>
+    <string name="rufox_site_toggle_translate">Перевод</string>
+    <string name="rufox_site_toggle_on">Включена</string>
+    <string name="rufox_site_toggle_off">Выключена</string>
+    <string name="rufox_site_toggle_trackers">Трекеров скрыто: %1$d</string>
+    <string name="rufox_site_toggle_translate_on">Включён</string>
+    <string name="rufox_site_toggle_translate_offer">Перевести страницу</string>
+    <string name="rufox_site_toggle_translate_not_needed">Не нужен</string>
+    <string name="rufox_menu_edit_title">Правка меню</string>
+    <string name="rufox_menu_edit_done">Готово</string>
+    <string name="rufox_menu_edit_hint">Перетаскивайте плитки и разделы, скрывайте лишнее</string>
 </resources>
