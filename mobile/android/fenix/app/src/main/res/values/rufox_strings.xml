@@ -447,4 +447,6 @@
     <string name="rufox_menu_edit_title">Edit menu</string>
     <string name="rufox_menu_edit_done">Done</string>
     <string name="rufox_menu_edit_hint">Drag tiles and sections, hide what you don\'t need</string>
+    <string name="rufox_dark_mode_colors">Repaint pages, simplified</string>
+    <string name="rufox_dark_mode_colors_desc">The engine itself draws every page as light text on a dark background, with no extension. Sites lose their own colours and accents, pictures stay. Sites in the exceptions are left alone.</string>
 </resources>

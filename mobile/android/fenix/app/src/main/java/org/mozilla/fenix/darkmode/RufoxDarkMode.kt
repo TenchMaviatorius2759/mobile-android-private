@@ -46,6 +46,12 @@ enum class RufoxSiteDarkMode(
 
     /** Like [NATIVE], and sites without a dark theme are darkened by the bundled Dark Reader. */
     FORCE("force", R.string.rufox_dark_mode_force, R.string.rufox_dark_mode_force_desc),
+
+    /**
+     * Like [NATIVE], and Gecko itself draws every page in two colours, light text on a dark background, through its
+     * "override page colours" prefs. No extension, but pages lose their own colours.
+     */
+    COLORS("colors", R.string.rufox_dark_mode_colors, R.string.rufox_dark_mode_colors_desc),
     ;
 
     companion object {
@@ -100,6 +106,7 @@ class RufoxDarkModeController(private val settings: Settings) {
     fun apply(engine: Engine) {
         this.engine = engine
         applyColorScheme(engine)
+        applyColorOverride(engine)
         if (mode == RufoxSiteDarkMode.FORCE) install(engine) else uninstall(engine)
     }
 
@@ -134,7 +141,10 @@ class RufoxDarkModeController(private val settings: Settings) {
     private fun onActivePageChanged(url: String?) {
         activeHost = url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             ?.let { runCatching { java.net.URI(it).host }.getOrNull() }
-        engine?.let { applyColorScheme(it) }
+        engine?.let {
+            applyColorScheme(it)
+            applyColorOverride(it)
+        }
     }
 
     /**
@@ -203,7 +213,32 @@ class RufoxDarkModeController(private val settings: Settings) {
 
     private fun exceptionsChanged() {
         sendExceptions()
-        engine?.let { applyColorScheme(it) }
+        engine?.let {
+            applyColorScheme(it)
+            applyColorOverride(it)
+        }
+    }
+
+    private var appliedOverride: Boolean? = null
+
+    // In COLORS mode pages are drawn with the colours below in place of their own, except on excluded sites. The
+    // prefs are global, so they follow the page on screen like the theme does.
+    private fun applyColorOverride(engine: Engine) {
+        val override = mode == RufoxSiteDarkMode.COLORS && activeHost?.let { isExcluded(it) } != true
+        if (override == appliedOverride) return
+        appliedOverride = override
+        val onError: (Throwable) -> Unit = { logger.warn("Could not override the colours of pages", it) }
+        if (!override) {
+            (OVERRIDE_COLORS.keys + DOCUMENT_COLOR_USE + USE_SYSTEM_COLORS).forEach {
+                engine.clearBrowserUserPref(it, onSuccess = {}, onError = onError)
+            }
+            return
+        }
+        engine.setBrowserPref(USE_SYSTEM_COLORS, false, Branch.USER, onSuccess = {}, onError = onError)
+        OVERRIDE_COLORS.forEach { (pref, color) ->
+            engine.setBrowserPref(pref, color, Branch.USER, onSuccess = {}, onError = onError)
+        }
+        engine.setBrowserPref(DOCUMENT_COLOR_USE, ALWAYS_OVERRIDE, Branch.USER, onSuccess = {}, onError = onError)
     }
 
     private fun install(engine: Engine) {
@@ -240,6 +275,18 @@ class RufoxDarkModeController(private val settings: Settings) {
         private const val CONTENT_LIGHT = 1
         private const val UNSET = -1
         private const val RESIST_FINGERPRINTING = "privacy.resistFingerprinting"
+        private const val DOCUMENT_COLOR_USE = "browser.display.document_color_use"
+        private const val USE_SYSTEM_COLORS = "browser.display.use_system_colors"
+        private const val ALWAYS_OVERRIDE = 2
+        private val OVERRIDE_COLORS =
+            listOf("", ".dark").flatMap { suffix ->
+                listOf(
+                    "browser.display.foreground_color$suffix" to "#e6e1e5",
+                    "browser.display.background_color$suffix" to "#1c1b1f",
+                    "browser.anchor_color$suffix" to "#d0bcff",
+                    "browser.visited_color$suffix" to "#ccc2dc",
+                )
+            }.toMap()
 
         private val ASCII_HOST = Regex("^[a-z0-9.-]{1,253}$")
 

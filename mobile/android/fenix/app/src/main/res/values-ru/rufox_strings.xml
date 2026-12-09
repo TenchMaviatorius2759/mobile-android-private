@@ -454,4 +454,6 @@
     <string name="rufox_menu_edit_title">Правка меню</string>
     <string name="rufox_menu_edit_done">Готово</string>
     <string name="rufox_menu_edit_hint">Перетаскивайте плитки и разделы, скрывайте лишнее</string>
+    <string name="rufox_dark_mode_colors">Перекрашивать страницы (упрощённо)</string>
+    <string name="rufox_dark_mode_colors_desc">Сам движок рисует любую страницу светлым текстом на тёмном фоне, без расширения. Свои цвета и акценты сайта пропадают, картинки остаются. Сайты из исключений не трогаются.</string>
 </resources>
