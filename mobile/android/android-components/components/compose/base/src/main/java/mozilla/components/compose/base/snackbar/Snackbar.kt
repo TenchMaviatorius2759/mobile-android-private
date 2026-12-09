@@ -4,6 +4,32 @@
 
 package mozilla.components.compose.base.snackbar
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.graphics.vector.group
+import androidx.compose.ui.graphics.vector.path
+import kotlin.math.ceil
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -123,8 +149,9 @@ fun Snackbar(
 }
 
 /**
- * Rufox: the snackbar in Material 3 Expressive style. A rounded card on the inverse surface, the action as a filled
- * pill, and for snackbars that go away by themselves a thin line that runs out with the time left to act.
+ * Rufox: the snackbar as Telegram draws it. A card a shade lighter than the screen, for an action that can be
+ * undone a ring on the left that runs out with the seconds left and counts them, and the action as coloured text,
+ * with an undo arrow when it undoes something.
  */
 @Composable
 private fun RufoxSnackbarSurface(
@@ -135,20 +162,26 @@ private fun RufoxSnackbarSurface(
     actionOnNewLine: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < DARK_LUMINANCE
+    // Telegram keeps the snackbar dark: on a dark screen a lighter card, on a light one the inverse surface.
+    val container = if (dark) colors.surfaceContainerHighest else colors.inverseSurface
+    val content = if (dark) colors.onSurface else colors.inverseOnSurface
+    val accent = if (dark) colors.primary else colors.inversePrimary
     val countdown = remember(snackbarData) { SnackbarCountdown.millis.takeIf { it in 1..MAX_COUNTDOWN_MS } }
     val remaining = remember(snackbarData) { Animatable(1f) }
     LaunchedEffect(snackbarData) {
         if (countdown != null) remaining.animateTo(0f, tween(durationMillis = countdown.toInt(), easing = LinearEasing))
     }
+    val showTimer = countdown != null && action != null
 
     Surface(
         modifier = modifier.widthIn(max = SNACKBAR_MAX_WIDTH),
         shape = RoundedCornerShape(SNACKBAR_CORNER),
-        color = colors.inverseSurface,
-        contentColor = colors.inverseOnSurface,
-        shadowElevation = 6.dp,
+        color = container,
+        contentColor = content,
+        shadowElevation = 4.dp,
     ) {
-        Box {
+        CompositionLocalProvider(LocalSnackbarAccent provides accent) {
             val message = @Composable {
                 Column {
                     val visuals = snackbarData.visuals as? SnackbarVisuals
@@ -156,7 +189,7 @@ private fun RufoxSnackbarSurface(
                         text = snackbarData.visuals.message,
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 2,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                     )
                     visuals?.subMessage?.let {
                         Text(
@@ -164,46 +197,125 @@ private fun RufoxSnackbarSurface(
                             overflow = visuals.subMessageTextOverflow,
                             maxLines = 1,
                             style = MaterialTheme.typography.bodySmall,
-                            color = colors.inverseOnSurface.copy(alpha = 0.8f),
+                            color = content.copy(alpha = 0.7f),
                         )
                     }
                 }
             }
+            val timer = @Composable {
+                if (showTimer && countdown != null) {
+                    SnackbarTimer(remaining = { remaining.value }, totalMillis = countdown, color = content)
+                }
+            }
             if (actionOnNewLine && action != null) {
-                Column(modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 8.dp)) {
-                    message()
-                    Row(modifier = Modifier.align(Alignment.End).padding(top = 4.dp)) {
+                Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        timer()
+                        message()
+                    }
+                    Row(modifier = Modifier.align(Alignment.End)) {
                         action()
                         dismissAction?.invoke()
                     }
                 }
             } else {
                 Row(
-                    modifier = Modifier.heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(modifier = Modifier.weight(1f)) { message() }
-                    action?.invoke()
-                    dismissAction?.invoke()
-                }
-            }
-            if (countdown != null && action != null) {
-                Box(
                     modifier =
-                        Modifier.align(Alignment.BottomStart)
-                            .padding(horizontal = SNACKBAR_CORNER)
-                            .fillMaxWidth(remaining.value)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(1.5.dp))
-                            .background(colors.inversePrimary.copy(alpha = 0.9f)),
-                )
+                        Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    timer()
+                    Box(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) { message() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        action?.invoke()
+                        dismissAction?.invoke()
+                    }
+                }
             }
         }
     }
 }
 
-private val SNACKBAR_CORNER = 20.dp
+/**
+ * The ring that runs out while an action can still be undone, with the seconds left inside it.
+ *
+ * @param remaining Share of the time left, from 1 to 0. Read while drawing, so the ring doesn't recompose the card.
+ * @param totalMillis How long the snackbar is shown.
+ * @param color Colour of the ring and the number.
+ */
+@Composable
+private fun SnackbarTimer(remaining: () -> Float, totalMillis: Long, color: Color) {
+    val seconds by remember(totalMillis) {
+        derivedStateOf { ceil(remaining() * totalMillis / MILLIS_IN_SECOND).toInt().coerceAtLeast(1) }
+    }
+    Box(
+        modifier =
+            Modifier.size(TIMER_SIZE).drawBehind {
+                val stroke = TIMER_STROKE.toPx()
+                val inset = stroke / 2
+                drawArc(
+                    color = color,
+                    startAngle = -90f,
+                    sweepAngle = -360f * remaining(),
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = seconds,
+            transitionSpec = {
+                (slideInVertically { -it / 2 } + fadeIn()) togetherWith (slideOutVertically { it / 2 } + fadeOut())
+            },
+            label = "snackbarSeconds",
+        ) { value ->
+            Text(text = value.toString(), style = MaterialTheme.typography.labelLarge, color = color)
+        }
+    }
+}
+
+/** Whether [label] undoes something, so the action gets the undo arrow. */
+private fun isUndoLabel(label: String): Boolean {
+    val text = label.trim().lowercase()
+    return UNDO_WORDS.any { text.startsWith(it) }
+}
+
+private val UNDO_WORDS = listOf("undo", "отмен", "скасу", "rückgängig", "annuler", "deshacer", "annulla", "desfazer")
+private val LocalSnackbarAccent = compositionLocalOf { Color.Unspecified }
+private val TIMER_SIZE = 24.dp
+private val TIMER_STROKE = 2.dp
+private const val MILLIS_IN_SECOND = 1000f
+private const val DARK_LUMINANCE = 0.5f
+
+/** The undo arrow from Material Symbols. */
+private val UndoIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "RufoxUndo",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 960f,
+        viewportHeight = 960f,
+    ).apply {
+        group(translationY = 960f) {
+            addPath(
+                pathData = addPathNodes(
+                    "M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 " +
+                        "200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z",
+                ),
+                fill = SolidColor(Color.Black),
+            )
+        }
+    }.build()
+}
+
+private val SNACKBAR_CORNER = 16.dp
 private val SNACKBAR_MAX_WIDTH = 560.dp
 private const val MAX_COUNTDOWN_MS = 60_000L
 
@@ -218,26 +330,28 @@ internal object SnackbarCountdown {
 
 @Composable
 private fun SnackbarAction(actionLabel: String, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
+    val accent = LocalSnackbarAccent.current.takeOrElse { MaterialTheme.colorScheme.inversePrimary }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
+        targetValue = if (pressed) 0.94f else 1f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
         label = "snackbarActionScale",
     )
-    Button(
+    androidx.compose.material3.TextButton(
         onClick = onClick,
         interactionSource = interaction,
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(containerColor = colors.inversePrimary, contentColor = colors.onPrimaryContainer),
-        contentPadding = ButtonDefaults.TextButtonContentPadding,
+        colors = ButtonDefaults.textButtonColors(contentColor = accent),
         modifier = Modifier.testTag(SNACKBAR_BUTTON_TEST_TAG).graphicsLayer {
             scaleX = scale
             scaleY = scale
         },
     ) {
-        Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+        if (isUndoLabel(actionLabel)) {
+            Icon(imageVector = UndoIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        Text(text = actionLabel, style = MaterialTheme.typography.titleMedium)
     }
 }
 
