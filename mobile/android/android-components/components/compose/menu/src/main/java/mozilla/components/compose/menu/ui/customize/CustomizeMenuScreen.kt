@@ -28,11 +28,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
@@ -110,8 +112,17 @@ fun CustomizeMenuContent(
             val keys = shownGroups.map { it.id } + HIDDEN_HEADER_KEY + hiddenGroups.map { it.id }
             val gap = AcornTheme.layout.space.static150
             val haptics = LocalHapticFeedback.current
+            val gapPx = with(density) { gap.toPx() }
+            val dragged = dragState.dragged
+            LaunchedEffect(keys, dragged, gapPx) {
+                if (dragged == null) return@LaunchedEffect
+                val canHide = dragged !in menuState.mandatoryGroupIds
+                // Runs again whenever the finger moves or the list scrolls under it.
+                snapshotFlow { dragState.fingerY to dragState.bounds.toMap() }
+                    .collect { dragState.updateTarget(keys, gapPx, canHide) }
+            }
             // Derived, so the list recomposes only when the drop place changes, not on every frame of the drag.
-            val target by remember(keys) { derivedStateOf { dragState.targetIndex(keys) } }
+            val target by remember { derivedStateOf { dragState.target } }
             val preview by remember(keys) { derivedStateOf { dragState.reordered(keys) } }
             LaunchedEffect(target) {
                 if (target != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -149,6 +160,7 @@ fun CustomizeMenuContent(
             CustomizeMenuHiddenSections(
                 hasHiddenItems = hiddenGroups.isNotEmpty(),
                 modifier = Modifier.reorderable(HIDDEN_HEADER_KEY, keys, preview, dragState, gap),
+                onTitleHeight = { dragState.headerTitleHeight = it },
             )
 
             if (hiddenGroups.isNotEmpty()) {
@@ -274,12 +286,17 @@ private fun CustomizeMenuDragBar(
 }
 
 @Composable
-private fun CustomizeMenuHiddenSections(hasHiddenItems: Boolean, modifier: Modifier = Modifier) {
+private fun CustomizeMenuHiddenSections(
+    hasHiddenItems: Boolean,
+    modifier: Modifier = Modifier,
+    onTitleHeight: (Float) -> Unit = {},
+) {
     Column(modifier = modifier) {
         Text(
             text = stringResource(R.string.mozac_menu_customize_hidden_sections),
             modifier =
                 Modifier.fillMaxWidth()
+                    .onSizeChanged { onTitleHeight(it.height.toFloat()) }
                     .defaultMinSize(minHeight = AcornTheme.layout.space.static600)
                     .padding(
                         start = AcornTheme.layout.space.static200,

@@ -72,7 +72,16 @@ internal class SectionDragState {
     var viewport: Rect? = null
 
     /** Where the finger is, in the root, or `null` while nothing is dragged. */
-    var fingerY: Float? = null
+    var fingerY by mutableStateOf<Float?>(null)
+
+    /** Height of the "Hidden sections" title, the top part of [HIDDEN_HEADER_KEY]. Nothing is dropped onto it. */
+    var headerTitleHeight = 0f
+
+    /**
+     * Where the dragged section goes among the others if dropped now, or `null` before the first move.
+     * Updated by [updateTarget].
+     */
+    var target by mutableStateOf<Int?>(null)
 
     // A dropped section glides from where the finger let it go to its place in the new order.
     private val settleFrom = mutableStateMapOf<String, Float>()
@@ -118,30 +127,58 @@ internal class SectionDragState {
         return (from - top) * (settleProgress[key] ?: 0f)
     }
 
-    /** The final position of the dragged section among the other [keys], if it were dropped now. */
-    fun targetIndex(keys: List<String>): Int? {
-        val id = dragged ?: return null
-        val start = bounds[id] ?: return null
-        val y = start.center.y + offsetY
-        // Every element, the heading included, is passed once the middle of the dragged section crosses its
-        // middle. With the top of the heading, a small nudge of the last shown section was enough to hide it.
-        return keys.filter { it != id }.count { key -> bounds[key]?.let { it.center.y < y } == true }
+    /**
+     * Moves [target] after the finger.
+     *
+     * The sections are laid out as they are drawn now: the dragged one is taken out, a gap of its height is left at
+     * [target] and the rest close up around it. The finger moves the gap one section at a time: up once it is above
+     * the middle of the section over the gap, down once it is below the middle of the section under it. So the place
+     * follows the finger and doesn't flicker on a border, and a gap between two sections is always a place to drop.
+     *
+     * The "Hidden sections" title is a dead zone: over it the place doesn't change, and the gap only moves past it
+     * when the finger has left it on the other side.
+     *
+     * @param keys Every element of the list, in their current order.
+     * @param gapPx The space between two sections.
+     * @param canHide Whether the dragged section may go below the "Hidden sections" heading.
+     */
+    fun updateTarget(keys: List<String>, gapPx: Float, canHide: Boolean) {
+        val id = dragged ?: return
+        val y = fingerY ?: return
+        val draggedBounds = bounds[id] ?: return
+        val draggedIndex = keys.indexOf(id).takeIf { it != -1 } ?: return
+        val room = draggedBounds.height + gapPx
+        // Where the others are with the dragged section taken out of the list.
+        val others =
+            keys.filter { it != id }.map { key ->
+                val box = bounds[key] ?: return
+                if (keys.indexOf(key) > draggedIndex) box.translate(0f, -room) else box
+            }
+        val otherKeys = keys.filter { it != id }
+        val header = otherKeys.indexOf(HIDDEN_HEADER_KEY)
+        val last = if (canHide || header == -1) otherKeys.size else header
+
+        // Above the gap the others are where they would be; below it they are pushed down by its height.
+        fun upThreshold(i: Int) =
+            if (i == header) others[i].top else others[i].center.y
+
+        fun downThreshold(i: Int) =
+            room + if (i == header) others[i].top + headerTitleHeight else others[i].center.y
+
+        var t = (target ?: draggedIndex).coerceIn(0, last)
+        val start = t
+        while (t > 0 && y < upThreshold(t - 1)) t--
+        if (t == start) {
+            while (t < last && y > downThreshold(t)) t++
+        }
+        target = t
     }
 
     /** [keys] in the order they would have if the dragged section were dropped now. */
     fun reordered(keys: List<String>): List<String> {
         val id = dragged ?: return keys
-        val target = targetIndex(keys) ?: return keys
-        return keys.filter { it != id }.toMutableList().also { it.add(target.coerceIn(0, it.size), id) }
-    }
-
-    /** How many slots [key] moves to make room for the dragged section: -1, 0 or 1. */
-    fun slotShift(key: String, keys: List<String>): Int {
-        val id = dragged ?: return 0
-        if (key == id) return 0
-        val from = keys.indexOf(key)
-        val to = reordered(keys).indexOf(key)
-        return if (from == -1 || to == -1) 0 else to - from
+        val t = target ?: return keys
+        return keys.filter { it != id }.toMutableList().also { it.add(t.coerceIn(0, it.size), id) }
     }
 }
 
@@ -253,6 +290,7 @@ internal fun Modifier.dragSection(key: String, state: SectionDragState, onDrop: 
                     awaitShortPress(down)
                 } ?: return@awaitEachGesture
 
+            state.target = null
             state.dragged = key
             state.offsetY = 0f
             state.fingerY = (state.bounds[key]?.top ?: 0f) + start.position.y
@@ -266,6 +304,7 @@ internal fun Modifier.dragSection(key: String, state: SectionDragState, onDrop: 
             state.startSettle()
             if (dropped) currentOnDrop()
             state.dragged = null
+            state.target = null
             state.offsetY = 0f
             state.fingerY = null
         }
