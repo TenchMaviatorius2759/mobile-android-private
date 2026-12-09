@@ -172,7 +172,6 @@ private fun RufoxSnackbarSurface(
     LaunchedEffect(snackbarData) {
         if (countdown != null) remaining.animateTo(0f, tween(durationMillis = countdown.toInt(), easing = LinearEasing))
     }
-    val showTimer = countdown != null && action != null
 
     Surface(
         modifier = modifier.widthIn(max = SNACKBAR_MAX_WIDTH),
@@ -203,7 +202,7 @@ private fun RufoxSnackbarSurface(
                 }
             }
             val timer = @Composable {
-                if (showTimer && countdown != null) {
+                if (countdown != null && action != null) {
                     SnackbarTimer(remaining = { remaining.value }, totalMillis = countdown, color = content)
                 }
             }
