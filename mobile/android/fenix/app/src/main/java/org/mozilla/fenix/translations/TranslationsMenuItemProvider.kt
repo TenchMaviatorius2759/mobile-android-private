@@ -44,6 +44,7 @@ import org.mozilla.fenix.nimbus.FxNimbus
  * @param translationsSettings [TranslationsEnabledSettings] whether the user turned translations off.
  * @param scope [CoroutineScope] used to keep the item up to date for as long as it can be shown.
  * @param isFeatureEnabled whether the translations feature is enabled.
+ * @param showOptionsAsPrimaryAction Whether the browser menu already offers translation in the site header.
  */
 class TranslationsMenuItemProvider(
     private val browserStore: BrowserStore,
@@ -53,16 +54,17 @@ class TranslationsMenuItemProvider(
     private val isFeatureEnabled: Boolean = FxNimbus.features.translations.value().mainFlowBrowserMenuEnabled,
     private val externalTranslation: RufoxExternalTranslation? = null,
     private val rufoxOptions: RufoxTranslateOptions? = null,
+    private val showOptionsAsPrimaryAction: Boolean = false,
 ) : MenuItemProvider {
     override val itemsFlow: StateFlow<List<MenuItem>> =
         if (target == MenuTarget.CustomizeMenu) {
-            MutableStateFlow(listOf(DEFAULT_MENU_ITEM))
+            MutableStateFlow(listOf(if (showOptionsAsPrimaryAction) OPTIONS_MENU_ITEM else DEFAULT_MENU_ITEM))
         } else if (externalTranslation != null) {
             val url = target.browserSessionFrom(browserStore.state)?.content?.url
             MutableStateFlow(
                 listOfNotNull(
                     DEFAULT_MENU_ITEM.copy(onClickEvent = RufoxExternalTranslateRequested)
-                        .withOptions()
+                        .withOptions(usesSiteTile = true)
                         .takeIf { externalTranslation.canTranslate(url) }
                 )
             )
@@ -85,11 +87,13 @@ class TranslationsMenuItemProvider(
         if (!isEnabled || !isFeatureEnabled || translationEngine.isEngineSupported != true) return null
 
         val tab = target.browserSessionFrom(this) ?: return null
+        val isWebPage = tab.content.url.startsWith("https://") || tab.content.url.startsWith("http://")
+        val canTranslate = !tab.isReaderViewActive() && !tab.content.isPdf
 
         return when (tab.translationsState.isTranslated) {
-            true -> translatedItem(language = translatedLanguage(tab))
+            true -> translatedItem(language = translatedLanguage(tab)).withOptions(usesSiteTile = isWebPage)
             // Reader view shows a stripped down version of the page and a PDF is not a page at all.
-            else -> translatableItem(canTranslate = !tab.isReaderViewActive() && !tab.content.isPdf)
+            else -> translatableItem(canTranslate).withOptions(usesSiteTile = isWebPage && canTranslate)
         }
     }
 
@@ -106,20 +110,20 @@ class TranslationsMenuItemProvider(
             event == RufoxExternalTranslateRequested ||
             event == RufoxTranslateOptionsRequested
 
-    // Rufox: a gear next to "Translate" opens the translator options.
-    private fun StandardMenuItem.withOptions(): StandardMenuItem =
-        if (rufoxOptions == null) {
-            this
-        } else {
-            copy(
-                actionButton =
-                    MenuItemActionButton(
-                        icon = iconsR.drawable.mozac_ic_settings_24,
-                        contentDescription = Text.Resource(R.string.rufox_translate_options),
-                        onClickEvent = RufoxTranslateOptionsRequested,
-                        showDivider = true,
-                    ),
-            )
+    private fun StandardMenuItem.withOptions(usesSiteTile: Boolean): StandardMenuItem =
+        when {
+            rufoxOptions == null -> this
+            showOptionsAsPrimaryAction && usesSiteTile -> OPTIONS_MENU_ITEM
+            else ->
+                copy(
+                    actionButton =
+                        MenuItemActionButton(
+                            icon = iconsR.drawable.mozac_ic_settings_24,
+                            contentDescription = Text.Resource(R.string.rufox_translate_options),
+                            onClickEvent = RufoxTranslateOptionsRequested,
+                            showDivider = true,
+                        )
+                )
         }
 
     override fun onEvent(event: MenuEvent, menu: MenuHost) {
@@ -142,7 +146,7 @@ class TranslationsMenuItemProvider(
     }
 
     private fun translatedItem(language: String?) =
-        DEFAULT_MENU_ITEM.withOptions().copy(
+        DEFAULT_MENU_ITEM.copy(
             title = MenuItemTitle(Text.Resource(R.string.browser_menu_translated)),
             icon = MenuItemIconRes(iconsR.drawable.mozac_ic_translate_active_24),
             onClickEvent = MenuAction.Navigate.Translate,
@@ -151,7 +155,7 @@ class TranslationsMenuItemProvider(
         )
 
     private fun translatableItem(canTranslate: Boolean) =
-        DEFAULT_MENU_ITEM.withOptions().copy(
+        DEFAULT_MENU_ITEM.copy(
             onClickEvent = MenuAction.Navigate.Translate,
             state =
                 when (canTranslate) {
@@ -165,6 +169,13 @@ class TranslationsMenuItemProvider(
             StandardMenuItem(
                 title = MenuItemTitle(Text.Resource(R.string.browser_menu_translate_page_2)),
                 icon = MenuItemIconRes(iconsR.drawable.mozac_ic_translate_24),
+            )
+
+        private val OPTIONS_MENU_ITEM =
+            StandardMenuItem(
+                title = MenuItemTitle(Text.Resource(R.string.rufox_translate_options)),
+                icon = MenuItemIconRes(iconsR.drawable.mozac_ic_settings_24),
+                onClickEvent = RufoxTranslateOptionsRequested,
             )
     }
 }

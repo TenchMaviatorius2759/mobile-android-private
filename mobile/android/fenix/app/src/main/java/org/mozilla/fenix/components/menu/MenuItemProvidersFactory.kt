@@ -170,7 +170,8 @@ class MenuItemProvidersFactory(
                     scope = menuViewScope,
                 )
 
-            FenixMenuItem.Translate ->
+            FenixMenuItem.Translate,
+            FenixMenuItem.TranslateOptions ->
                 TranslationsMenuItemProvider(
                     browserStore = browserStore,
                     target = target,
@@ -182,6 +183,7 @@ class MenuItemProvidersFactory(
                         RufoxTranslateOptions { url ->
                             context.components.core.rufoxPageTranslator.showOptions(context, url)
                         },
+                    showOptionsAsPrimaryAction = item == FenixMenuItem.TranslateOptions,
                 )
 
             FenixMenuItem.SummarizePage ->

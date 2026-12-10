@@ -48,6 +48,42 @@ class TranslationsMenuItemProviderTest {
     }
 
     @Test
+    fun `GIVEN the browser shows a translation tile WHEN using the menu row THEN open translator options`() = runTest {
+        var optionsUrl: String? = null
+        val provider =
+            provider(
+                rufoxOptions = RufoxTranslateOptions { optionsUrl = it },
+                showOptionsAsPrimaryAction = true,
+            )
+        val menu = FakeMenuHost()
+        val item = provider.itemsFlow.value.single() as StandardMenuItem
+
+        assertEquals(MenuItemTitle(Text.Resource(R.string.rufox_translate_options)), item.title)
+        assertNull(item.actionButton)
+        assertEquals(RufoxTranslateOptionsRequested, item.onClickEvent)
+
+        provider.onEvent(RufoxTranslateOptionsRequested, menu)
+
+        assertTrue(menu.isDismissed)
+        assertEquals("https://mozilla.org", optionsUrl)
+    }
+
+    @Test
+    fun `GIVEN the browser cannot show a PDF translation tile WHEN providing the row THEN keep the settings gear`() =
+        runTest {
+            val provider =
+                provider(
+                    browserStore = browserStore(isPdf = true),
+                    rufoxOptions = RufoxTranslateOptions {},
+                    showOptionsAsPrimaryAction = true,
+                )
+            val item = provider.itemsFlow.value.single() as StandardMenuItem
+
+            assertEquals(MenuItemState.DISABLED, item.state)
+            assertEquals(RufoxTranslateOptionsRequested, item.actionButton?.onClickEvent)
+        }
+
+    @Test
     fun `GIVEN a custom tab WHEN providing the item THEN offer translating it`() = runTest {
         val customTab = createCustomTab(url = "https://mozilla.org", id = "customTabId")
         val store =
@@ -189,6 +225,8 @@ class TranslationsMenuItemProviderTest {
         translationsSettings: TranslationsEnabledSettings = TranslationsEnabledSettings.inMemory(true),
         isFeatureEnabled: Boolean = true,
         target: MenuTarget = MenuTarget.BrowserTab,
+        rufoxOptions: RufoxTranslateOptions? = null,
+        showOptionsAsPrimaryAction: Boolean = false,
     ) =
         TranslationsMenuItemProvider(
             browserStore = browserStore,
@@ -196,6 +234,8 @@ class TranslationsMenuItemProviderTest {
             translationsSettings = translationsSettings,
             scope = backgroundScope,
             isFeatureEnabled = isFeatureEnabled,
+            rufoxOptions = rufoxOptions,
+            showOptionsAsPrimaryAction = showOptionsAsPrimaryAction,
         )
 
     private fun browserStore(

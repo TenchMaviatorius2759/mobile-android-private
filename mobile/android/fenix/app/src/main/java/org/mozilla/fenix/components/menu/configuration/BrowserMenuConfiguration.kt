@@ -10,12 +10,10 @@ import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.AddToHomeSc
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Back
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Bookmark
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.CustomizeReaderView
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.DesktopSite
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Extensions
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.FindInPage
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Forward
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.IPProtection
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.More
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.MoveToNormalTabs
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.OpenInApp
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Print
@@ -27,9 +25,9 @@ import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SaveToColle
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Settings
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Share
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Shortcut
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SiteDarkMode
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SummarizePage
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Translate
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.TranslateOptions
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.ViewSource
 import org.mozilla.fenix.components.menu.configuration.MenuPresentationMode.Grid
 import org.mozilla.fenix.components.menu.configuration.MenuPresentationMode.Row
@@ -130,11 +128,11 @@ object BrowserMenuConfiguration {
                     // Rufox: no "More": pulling the menu up shows every item. The dark theme and the desktop site
                     // are switches of the "For this site" tiles above.
                     items =
-                        listOf(
+                        listOfNotNull(
                             Bookmark,
                             FindInPage,
                             Extensions,
-                            Translate,
+                            TranslateOptions.takeUnless { Translate in tiles },
                             SummarizePage,
                             MoveToNormalTabs,
                             ReportBrokenSite,

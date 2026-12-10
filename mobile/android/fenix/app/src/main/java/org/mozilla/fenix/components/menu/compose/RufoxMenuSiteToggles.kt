@@ -11,7 +11,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -33,20 +32,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import mozilla.components.browser.state.state.TabSessionState
+import mozilla.components.lib.state.ext.observeAsComposableState
+import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.darkmode.RufoxSiteDarkMode
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.translations.RufoxTranslationProvider
 import org.mozilla.fenix.utils.RufoxMotion
 import org.mozilla.fenix.utils.rufoxPressScale
-import java.util.Locale
-import mozilla.components.ui.icons.R as iconsR
 
 /**
  * "For this site": quick switches for the page the menu was opened on, as in the new menu design. Each tile shows
@@ -125,12 +128,15 @@ internal fun RufoxMenuSiteToggles(
     val translator = components.core.rufoxPageTranslator
     val languages by translator.pageLanguages.collectAsState()
     val changes by translator.changes.collectAsState()
+    val engineSupported by
+        components.core.store.observeAsComposableState { it.translationEngine.isEngineSupported == true }
+    val translatedInFirefox = tab.translationsState.isTranslated
+    val canTranslateInFirefox =
+        engineSupported && (translatedInFirefox || (!tab.readerState.active && !tab.content.isPdf))
     val translateToggle =
-        remember(url, languages, changes, tab.translationsState.isTranslated) {
+        remember(url, languages, changes, canTranslateInFirefox, translatedInFirefox) {
             if (translator.provider == RufoxTranslationProvider.FIREFOX) {
-                val translated = tab.translationsState.isTranslated
-                val supported = components.core.store.state.translationEngine.isEngineSupported == true
-                if (!supported) null else translated to null
+                if (canTranslateInFirefox) translatedInFirefox to null else null
             } else if (translator.canTranslate(url)) {
                 false to languages[url]
             } else {
@@ -151,6 +157,7 @@ internal fun RufoxMenuSiteToggles(
                     },
                 icon = iconsR.drawable.mozac_ic_translate_24,
                 on = translated,
+                isSwitch = false,
                 onClick = onTranslate,
             )
     }
@@ -167,9 +174,8 @@ internal fun RufoxMenuSiteToggles(
             modifier = Modifier.padding(start = 12.dp, top = 4.dp),
         )
         toggles.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { toggle -> SiteToggleTile(toggle, Modifier.weight(1f)) }
-                if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
@@ -187,6 +193,7 @@ private class SiteToggle(
     @param:DrawableRes val icon: Int,
     val on: Boolean,
     val enabled: Boolean = true,
+    val isSwitch: Boolean = true,
     val onClick: () -> Unit,
 )
 
@@ -214,13 +221,11 @@ private fun SiteToggleTile(toggle: SiteToggle, modifier: Modifier = Modifier) {
         contentColor = content,
         interactionSource = interaction,
         modifier =
-            modifier
-                .heightIn(min = 64.dp)
-                .rufoxPressScale(interaction)
-                .semantics {
-                    role = Role.Switch
-                    stateDescription = toggle.state
-                },
+            modifier.heightIn(min = 64.dp).rufoxPressScale(interaction).semantics {
+                role = if (toggle.isSwitch) Role.Switch else Role.Button
+                if (toggle.isSwitch) toggleableState = ToggleableState(toggle.on)
+                stateDescription = toggle.state
+            },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -228,18 +233,19 @@ private fun SiteToggleTile(toggle: SiteToggle, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(painter = painterResource(toggle.icon), contentDescription = null, modifier = Modifier.size(22.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = toggle.title,
                     style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = toggle.state,
+                    modifier = Modifier.clearAndSetSemantics {},
                     style = MaterialTheme.typography.bodySmall,
                     color = content.copy(alpha = 0.75f),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

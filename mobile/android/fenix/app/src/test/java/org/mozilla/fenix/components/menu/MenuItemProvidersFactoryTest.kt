@@ -178,6 +178,7 @@ class MenuItemProvidersFactoryTest {
             FenixMenuItem.DesktopSite::class to DesktopSiteMenuItemProvider::class,
             FenixMenuItem.More::class to MoreMenuItemsProvider::class,
             FenixMenuItem.Translate::class to TranslationsMenuItemProvider::class,
+            FenixMenuItem.TranslateOptions::class to TranslationsMenuItemProvider::class,
             FenixMenuItem.SummarizePage::class to SummarizePageMenuItemProvider::class,
             FenixMenuItem.MoveToNormalTabs::class to MoveToNormalTabsMenuItemProvider::class,
             FenixMenuItem.ReportBrokenSite::class to ReportBrokenSiteMenuItemProvider::class,
