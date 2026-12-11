@@ -52,6 +52,7 @@ import mozilla.components.support.base.log.logger.Logger
  *   bounding box. These should be actions relevant to the browser as a whole. See
  *   [MDN docs](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/browserAction).
  * @param onInteraction Callback for handling [BrowserToolbarEvent]s on user interactions.
+ * @param useRufoxAddressStyle Whether to use the Rufox address field treatment.
  * @param showDivider Whether to show the divider on the edge of the toolbar facing the webpage.
  */
 @Composable
@@ -70,6 +71,7 @@ fun BrowserDisplayToolbar(
     onInteraction: (BrowserToolbarEvent) -> Unit,
     useMinimalBottomToolbarWhenEnteringText: Boolean = false,
     showDivider: Boolean = true,
+    useRufoxAddressStyle: Boolean = false,
 ) {
     LaunchedEffect(useMinimalBottomToolbarWhenEnteringText) {
         if (useMinimalBottomToolbarWhenEnteringText) {
@@ -96,6 +98,7 @@ fun BrowserDisplayToolbar(
         originModifier = Modifier,
         pageActionsEndModifier = Modifier,
         browserActionsEndModifier = Modifier,
+        useRufoxAddressStyle = useRufoxAddressStyle,
     )
 }
 

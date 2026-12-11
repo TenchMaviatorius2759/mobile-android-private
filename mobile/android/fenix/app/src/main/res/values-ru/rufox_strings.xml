@@ -449,7 +449,7 @@
     <string name="rufox_site_toggle_off">Выключена</string>
     <string name="rufox_site_toggle_trackers">Трекеров скрыто: %1$d</string>
     <string name="rufox_site_toggle_translate_on">Включён</string>
-    <string name="rufox_site_toggle_translate_offer">Перевести страницу</string>
+    <string name="rufox_site_toggle_translate_offer">Перевести</string>
     <string name="rufox_site_toggle_translate_not_needed">Не нужен</string>
     <string name="rufox_menu_edit_title">Правка меню</string>
     <string name="rufox_menu_edit_done">Готово</string>

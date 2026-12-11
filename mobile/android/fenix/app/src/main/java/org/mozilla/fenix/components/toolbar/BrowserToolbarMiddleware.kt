@@ -847,23 +847,18 @@ class BrowserToolbarMiddleware(
             }
     }
 
-    /**
-     * Devices wider than 600dp:
-     * - The page action buttons (Share and Translate), which were removed from smaller devices, are shown again.
-     */
     private fun buildEndPageActions(): List<Action> {
         val isWideScreen = isWideScreen()
+        val showStop = !isWideScreen && browserStore.state.selectedTab?.content?.loading == true
         val tabStripEnabled = settings.isTabStripEnabled
         val simpleShortcut = ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey)
         val shareShortcutEnabled = simpleShortcut == ShortcutType.SHARE
 
-        return listOfNotNull(
-                // Rufox: while a page loads, a stop button sits in the address bar, as in Safari and Chrome.
-                ToolbarActionConfig(ToolbarAction.RufoxStop) {
-                    !isWideScreen && browserStore.state.selectedTab?.content?.loading == true
-                },
+        return listOf(
+                ToolbarActionConfig(ToolbarAction.RufoxStop) { showStop },
                 ToolbarActionConfig(ToolbarAction.RufoxTranslate) {
-                    isRufoxTranslateAvailable() || browserScreenStore.state.pageTranslationStatus.isTranslated
+                    !showStop &&
+                        (isRufoxTranslateAvailable() || browserScreenStore.state.pageTranslationStatus.isTranslated)
                 },
                 ToolbarActionConfig(ToolbarAction.Share) {
                     isWideScreen && !tabStripEnabled && !shareShortcutEnabled
@@ -873,11 +868,7 @@ class BrowserToolbarMiddleware(
                 config.isVisible()
             }
             .map { config ->
-                val built = buildAction(config.action, Source.AddressBar.PageEnd)
-                when {
-                    built is ActionButtonRes && config.action == ToolbarAction.RufoxTranslate -> built.copy(emphasized = true)
-                    else -> built
-                }
+                buildAction(config.action, Source.AddressBar.PageEnd)
             }
     }
 
@@ -1484,19 +1475,20 @@ class BrowserToolbarMiddleware(
                     onClick = ReaderModeClicked(browserScreenStore.state.readerModeStatus.isActive),
                 )
 
-            ToolbarAction.RufoxTranslate ->
+            ToolbarAction.RufoxTranslate -> {
+                val isTranslated = browserScreenStore.state.pageTranslationStatus.isTranslated
                 ActionButtonRes(
-                    drawableResId = iconsR.drawable.mozac_ic_translate_24,
-                    contentDescription = R.string.browser_toolbar_translate,
-                    state =
-                        if (browserScreenStore.state.pageTranslationStatus.isTranslated) {
-                            ActionButton.State.ACTIVE
-                        } else {
-                            ActionButton.State.DEFAULT
-                        },
+                    drawableResId =
+                        if (isTranslated) iconsR.drawable.mozac_ic_translate_active_24
+                        else iconsR.drawable.mozac_ic_translate_24,
+                    contentDescription =
+                        if (isTranslated) R.string.browser_menu_translated else R.string.browser_toolbar_translate,
+                    state = if (isTranslated) ActionButton.State.ACTIVE else ActionButton.State.DEFAULT,
                     onClick = PageEndActionsInteractions.RufoxTranslateClicked,
                     onLongClick = buildRufoxTranslateMenu(),
+                    emphasized = isTranslated,
                 )
+            }
 
             ToolbarAction.RufoxStop ->
                 ActionButtonRes(

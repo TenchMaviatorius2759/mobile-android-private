@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
@@ -39,9 +41,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
-import mozilla.components.compose.base.progressbar.AnimatedProgressBar
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.base.theme.acornPrivateColorScheme
 import mozilla.components.compose.base.theme.privateColorPalette
@@ -49,7 +51,6 @@ import mozilla.components.compose.browser.toolbar.ActionContainer
 import mozilla.components.compose.browser.toolbar.R
 import mozilla.components.compose.browser.toolbar.concept.Action
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.ADDRESSBAR_HORIZONTAL_DIVIDER
-import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.ADDRESSBAR_PROGRESSBAR
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.ADDRESSBAR_URL_BOX
 import mozilla.components.compose.browser.toolbar.concept.PageOrigin
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction.BrowserToolbarEvent
@@ -85,6 +86,7 @@ internal fun FullDisplayToolbar(
     originModifier: Modifier = Modifier,
     pageActionsEndModifier: Modifier = Modifier,
     browserActionsEndModifier: Modifier = Modifier,
+    useRufoxAddressStyle: Boolean = false,
 ) {
     // Rufox: the page loads inside the address bar, as a tint that fills it from the start, instead of a line along
     // the edge of the toolbar.
@@ -94,8 +96,11 @@ internal fun FullDisplayToolbar(
         val target = (loading ?: if (fill.value > 0f) 100 else 0) / 100f
         if (target < fill.value) fill.snapTo(target) else fill.animateTo(target, tween(durationMillis = 250))
     }
-    val fillAlpha by animateFloatAsState(if (loading != null) 1f else 0f, tween(durationMillis = 400), label = "loadFill")
-    val fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+    val fillAlpha by
+        animateFloatAsState(if (loading != null) 1f else 0f, tween(durationMillis = 400), label = "loadFill")
+    val accent = MaterialTheme.colorScheme.primary
+    val fillColor = accent.copy(alpha = 0.16f)
+    val fieldShape = if (useRufoxAddressStyle) RoundedCornerShape(18.dp) else CircleShape
 
     Surface(color = backgroundColor) {
         Box(modifier = modifier.semantics { testTagsAsResourceId = true }) {
@@ -136,14 +141,26 @@ internal fun FullDisplayToolbar(
                                     }.dp,
                             )
                             .height(48.dp)
-                            .clip(CircleShape)
+                            .clip(fieldShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                             .drawBehind {
                                 if (fillAlpha > 0f && fill.value > 0f) {
+                                    val fillWidth = size.width * fill.value
+                                    val startX =
+                                        if (layoutDirection == LayoutDirection.Rtl) size.width - fillWidth else 0f
                                     drawRect(
                                         color = fillColor.copy(alpha = fillColor.alpha * fillAlpha),
-                                        size = Size(size.width * fill.value, size.height),
+                                        topLeft = Offset(startX, 0f),
+                                        size = Size(fillWidth, size.height),
                                     )
+                                    if (useRufoxAddressStyle) {
+                                        val lineHeight = 2.dp.toPx()
+                                        drawRect(
+                                            color = accent.copy(alpha = fillAlpha),
+                                            topLeft = Offset(startX, size.height - lineHeight),
+                                            size = Size(fillWidth, lineHeight),
+                                        )
+                                    }
                                 }
                             }
                             .semantics {
@@ -176,7 +193,7 @@ internal fun FullDisplayToolbar(
 
                     Origin(
                         hint = pageOrigin.hint,
-                        modifier = Modifier.height(56.dp).weight(1f).testTag(ADDRESSBAR_URL_BOX).then(originModifier),
+                        modifier = Modifier.height(48.dp).weight(1f).testTag(ADDRESSBAR_URL_BOX).then(originModifier),
                         url = pageOrigin.url,
                         title = pageOrigin.title,
                         textGravity = pageOrigin.textGravity,

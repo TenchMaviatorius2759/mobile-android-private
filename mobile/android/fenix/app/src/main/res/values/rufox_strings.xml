@@ -442,7 +442,7 @@
     <string name="rufox_site_toggle_off">Off</string>
     <string name="rufox_site_toggle_trackers">Trackers blocked: %1$d</string>
     <string name="rufox_site_toggle_translate_on">On</string>
-    <string name="rufox_site_toggle_translate_offer">Translate the page</string>
+    <string name="rufox_site_toggle_translate_offer">Translate page</string>
     <string name="rufox_site_toggle_translate_not_needed">Not needed</string>
     <string name="rufox_menu_edit_title">Edit menu</string>
     <string name="rufox_menu_edit_done">Done</string>

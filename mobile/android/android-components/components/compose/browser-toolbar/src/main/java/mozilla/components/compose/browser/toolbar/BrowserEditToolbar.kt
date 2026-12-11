@@ -6,12 +6,14 @@ package mozilla.components.compose.browser.toolbar
 
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +67,7 @@ import mozilla.components.ui.icons.R as iconsR
  *   callback.
  * @param onUrlCommitted Will be called when the user has finished editing and wants to initiate loading the entered
  *   URL. The committed text value comes as a parameter of the callback.
+ * @param useRufoxAddressStyle Whether to outline the active Rufox address field.
  * @param onInteraction Callback for handling [BrowserToolbarEvent]s on user interactions.
  */
 @Composable
@@ -82,8 +85,11 @@ fun BrowserEditToolbar(
     editActionsEnd: List<Action> = emptyList(),
     onUrlEdit: (BrowserToolbarQuery) -> Unit = {},
     onUrlCommitted: (String) -> Unit = {},
+    useRufoxAddressStyle: Boolean = false,
     onInteraction: (BrowserToolbarEvent) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val fieldShape = if (useRufoxAddressStyle) RoundedCornerShape(14.dp) else CircleShape
     Surface(color = backgroundColor) {
         Box(
             modifier =
@@ -97,8 +103,15 @@ fun BrowserEditToolbar(
                     Modifier.fillMaxWidth()
                         .padding(all = 8.dp)
                         .height(48.dp)
-                        .clip(shape = CircleShape)
-                        .background(color = MaterialTheme.colorScheme.surfaceContainerHighest),
+                        .clip(fieldShape)
+                        .background(if (useRufoxAddressStyle) colors.surface else colors.surfaceContainerHighest)
+                        .then(
+                            if (useRufoxAddressStyle) {
+                                Modifier.border(2.dp, colors.primary, fieldShape)
+                            } else {
+                                Modifier
+                            }
+                        ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ActionContainer(
