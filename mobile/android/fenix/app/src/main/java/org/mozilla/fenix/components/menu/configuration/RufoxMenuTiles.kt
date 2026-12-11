@@ -11,9 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The tiles in the browser menu (History, Bookmarks, Downloads by default), chosen by the
- * user: which ones and in what order. A tile picked here is taken out of the other menu sections so
- * it is not shown twice.
+ * The tiles in the browser menu (History, Bookmarks, Downloads by default), chosen by the user: which ones and in what
+ * order. A tile picked here is taken out of the other menu sections so it is not shown twice.
  */
 object RufoxMenuTiles {
     /** At most this many tiles fit in one row. */
@@ -27,11 +26,8 @@ object RufoxMenuTiles {
             "history" to FenixMenuItem.History,
             "bookmarks" to FenixMenuItem.Bookmarks,
             "downloads" to FenixMenuItem.Downloads,
-            "desktop_site" to FenixMenuItem.DesktopSite,
             "find_in_page" to FenixMenuItem.FindInPage,
             "bookmark" to FenixMenuItem.Bookmark,
-            "translate" to FenixMenuItem.Translate,
-            "site_dark_mode" to FenixMenuItem.SiteDarkMode,
             "add_to_home_screen" to FenixMenuItem.AddToHomeScreen,
             "shortcut" to FenixMenuItem.Shortcut,
             "save_as_pdf" to FenixMenuItem.SaveAsPdf,

@@ -9,10 +9,13 @@ import org.mozilla.fenix.components.menu.CustomizedMenuInfo
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.AddToHomeScreen
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Back
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Bookmark
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Bookmarks
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.CustomizeReaderView
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Downloads
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Extensions
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.FindInPage
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Forward
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.History
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.IPProtection
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.MoveToNormalTabs
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.OpenInApp
@@ -26,7 +29,6 @@ import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Settings
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Share
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Shortcut
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SummarizePage
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Translate
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.TranslateOptions
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.ViewSource
 import org.mozilla.fenix.components.menu.configuration.MenuPresentationMode.Grid
@@ -101,8 +103,10 @@ object BrowserMenuConfiguration {
         !isToolbarAtBottom && !isExpandedToolbarEnabled
 
     /** All the sections of the browser menu, including the ones hidden by default, in their default order. */
-    private fun allSections(shouldShowNavigationItemsAtTheTop: Boolean): List<MenuSectionConfiguration> {
-        val tiles = RufoxMenuTiles.items
+    internal fun allSections(
+        shouldShowNavigationItemsAtTheTop: Boolean,
+        tiles: List<FenixMenuItem> = RufoxMenuTiles.items,
+    ): List<MenuSectionConfiguration> {
         val navSection =
             MenuSectionConfiguration(
                 id = NAVIGATION_ID,
@@ -112,6 +116,17 @@ object BrowserMenuConfiguration {
             )
         val rest =
             listOf(
+                MenuSectionConfiguration(
+                    id = GROUP_4_ID,
+                    presentationMode = Grid,
+                    // Rufox: the tiles are chosen by the user, see RufoxMenuTiles.
+                    items = tiles,
+                ),
+                MenuSectionConfiguration(
+                    id = GROUP_5_ID,
+                    presentationMode = Row,
+                    items = listOf(Settings),
+                ),
                 MenuSectionConfiguration(
                     id = GROUP_1_ID,
                     presentationMode = Row,
@@ -128,11 +143,14 @@ object BrowserMenuConfiguration {
                     // Rufox: no "More": pulling the menu up shows every item. The dark theme and the desktop site
                     // are switches of the "For this site" tiles above.
                     items =
-                        listOfNotNull(
+                        listOf(
+                            History,
+                            Bookmarks,
+                            Downloads,
                             Bookmark,
                             FindInPage,
                             Extensions,
-                            TranslateOptions.takeUnless { Translate in tiles },
+                            TranslateOptions,
                             SummarizePage,
                             MoveToNormalTabs,
                             ReportBrokenSite,
@@ -144,17 +162,6 @@ object BrowserMenuConfiguration {
                             Print,
                             ViewSource,
                         ) - tiles.toSet(),
-                ),
-                MenuSectionConfiguration(
-                    id = GROUP_4_ID,
-                    presentationMode = Grid,
-                    // Rufox: the tiles are chosen by the user, see RufoxMenuTiles.
-                    items = tiles,
-                ),
-                MenuSectionConfiguration(
-                    id = GROUP_5_ID,
-                    presentationMode = Row,
-                    items = listOf(Settings),
                 ),
                 MenuSectionConfiguration(
                     id = GROUP_6_ID,

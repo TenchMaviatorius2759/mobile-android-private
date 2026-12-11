@@ -52,8 +52,8 @@ import org.mozilla.fenix.utils.RufoxMotion
 import org.mozilla.fenix.utils.rufoxPressScale
 
 /**
- * "For this site": quick switches for the page the menu was opened on, as in the new menu design. Each tile shows
- * what it does and whether it is on, and changes its colour and corners when switched.
+ * "For this site": quick switches for the page the menu was opened on, as in the new menu design. Each tile shows what
+ * it does and whether it is on, and changes its colour and corners when switched.
  *
  * Only the switches that apply are shown: the dark theme while sites are made dark, protection while tracking
  * protection is on, translation where the page can be translated.
@@ -103,7 +103,8 @@ internal fun RufoxMenuSiteToggles(
         )
 
     if (components.settings.shouldUseTrackingProtection) {
-        var protectedSite by remember(tab.id, url) { mutableStateOf(!tab.trackingProtection.ignoredOnTrackingProtection) }
+        var protectedSite by
+            remember(tab.id, url) { mutableStateOf(!tab.trackingProtection.ignoredOnTrackingProtection) }
         val blocked = tab.trackingProtection.blockedTrackers.size
         toggles +=
             SiteToggle(
@@ -114,7 +115,8 @@ internal fun RufoxMenuSiteToggles(
                         blocked > 0 -> stringResource(R.string.rufox_site_toggle_trackers, blocked)
                         else -> stringResource(R.string.rufox_site_toggle_on)
                     },
-                icon = if (protectedSite) iconsR.drawable.mozac_ic_shield_24 else iconsR.drawable.mozac_ic_shield_slash_24,
+                icon =
+                    if (protectedSite) iconsR.drawable.mozac_ic_shield_24 else iconsR.drawable.mozac_ic_shield_slash_24,
                 on = protectedSite,
                 onClick = {
                     protectedSite = !protectedSite
@@ -164,17 +166,17 @@ internal fun RufoxMenuSiteToggles(
 
     if (toggles.isEmpty()) return
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = stringResource(R.string.rufox_site_toggles_title),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
         )
         toggles.chunked(2).forEach { row ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { toggle -> SiteToggleTile(toggle, Modifier.weight(1f)) }
             }
         }
@@ -202,17 +204,19 @@ private fun SiteToggleTile(toggle: SiteToggle, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     // On: a filled tile with squarer corners, as switched buttons in Material 3 Expressive. Off: a round tonal one.
-    val corner by animateDpAsState(if (toggle.on) 18.dp else 28.dp, RufoxMotion.fastSpatial(), label = "toggleCorner")
-    val container by animateColorAsState(
-        if (toggle.on) colors.primaryContainer else colors.surfaceContainerHigh,
-        RufoxMotion.effects(),
-        label = "toggleContainer",
-    )
-    val content by animateColorAsState(
-        if (toggle.on) colors.onPrimaryContainer else colors.onSurface,
-        RufoxMotion.effects(),
-        label = "toggleContent",
-    )
+    val corner by animateDpAsState(if (toggle.on) 12.dp else 20.dp, RufoxMotion.fastSpatial(), label = "toggleCorner")
+    val container by
+        animateColorAsState(
+            if (toggle.on) colors.primaryContainer else colors.surfaceContainerHigh,
+            RufoxMotion.effects(),
+            label = "toggleContainer",
+        )
+    val content by
+        animateColorAsState(
+            if (toggle.on) colors.onPrimaryContainer else colors.onSurface,
+            RufoxMotion.effects(),
+            label = "toggleContent",
+        )
     Surface(
         onClick = toggle.onClick,
         enabled = toggle.enabled,
@@ -221,22 +225,22 @@ private fun SiteToggleTile(toggle: SiteToggle, modifier: Modifier = Modifier) {
         contentColor = content,
         interactionSource = interaction,
         modifier =
-            modifier.heightIn(min = 64.dp).rufoxPressScale(interaction).semantics {
+            modifier.heightIn(min = 52.dp).rufoxPressScale(interaction).semantics {
                 role = if (toggle.isSwitch) Role.Switch else Role.Button
                 if (toggle.isSwitch) toggleableState = ToggleableState(toggle.on)
                 stateDescription = toggle.state
             },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(painter = painterResource(toggle.icon), contentDescription = null, modifier = Modifier.size(22.dp))
+            Icon(painter = painterResource(toggle.icon), contentDescription = null, modifier = Modifier.size(20.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = toggle.title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -244,7 +248,6 @@ private fun SiteToggleTile(toggle: SiteToggle, modifier: Modifier = Modifier) {
                     text = toggle.state,
                     modifier = Modifier.clearAndSetSemantics {},
                     style = MaterialTheme.typography.bodySmall,
-                    color = content.copy(alpha = 0.75f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -171,6 +171,7 @@ class BrowserToolbarComposable(
                                         cfr = toolbarCFR,
                                         useMinimalBottomToolbarWhenEnteringText =
                                             settings.shouldUseMinimalBottomToolbarWhenEnteringText,
+                                        useRufoxAddressStyle = customTabSession == null,
                                     )
                                     if (customTabSession == null) {
                                         searchSuggestionsContent(Modifier.weight(1f))
@@ -185,15 +186,16 @@ class BrowserToolbarComposable(
                                     TopDividerColumn(
                                         showDivider = hasBottomStrip,
                                         modifier =
-                                            Modifier.fillMaxWidth().then(
-                                                // Only while the page runs under the toolbar: with a fixed
-                                                // toolbar the band would cover the end of the page.
-                                                if (settings.isDynamicToolbarEnabled) {
-                                                    Modifier.rufoxFadeAbove(MaterialTheme.colorScheme.surface)
-                                                } else {
-                                                    Modifier
-                                                },
-                                            ),
+                                            Modifier.fillMaxWidth()
+                                                .then(
+                                                    // Only while the page runs under the toolbar: with a fixed
+                                                    // toolbar the band would cover the end of the page.
+                                                    if (settings.isDynamicToolbarEnabled) {
+                                                        Modifier.rufoxFadeAbove(MaterialTheme.colorScheme.surface)
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                ),
                                     ) {
                                         if (shouldShowTabStripAtBottom) {
                                             Box(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
@@ -208,6 +210,7 @@ class BrowserToolbarComposable(
                                             cfr = toolbarCFR,
                                             useMinimalBottomToolbarWhenEnteringText =
                                                 settings.shouldUseMinimalBottomToolbarWhenEnteringText,
+                                            useRufoxAddressStyle = customTabSession == null,
                                             showDivider = !hasBottomStrip,
                                         )
                                         navigationBarContent?.invoke()

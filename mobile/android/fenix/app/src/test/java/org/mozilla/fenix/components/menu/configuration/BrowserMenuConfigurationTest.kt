@@ -17,6 +17,8 @@ import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration.
 import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration.NAVIGATION_ID
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.CustomizeHomepage
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.DefaultBrowserBanner
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.History
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.TranslateOptions
 
 class BrowserMenuConfigurationTest {
     @Test
@@ -187,9 +189,33 @@ class BrowserMenuConfigurationTest {
     @Test
     fun `WHEN getting all the browser menu sections THEN return every section with the navigation block first`() {
         assertEquals(
-            listOf(NAVIGATION_ID, GROUP_1_ID, GROUP_2_ID, GROUP_3_ID, GROUP_4_ID, GROUP_5_ID, GROUP_6_ID),
+            listOf(NAVIGATION_ID, GROUP_4_ID, GROUP_5_ID, GROUP_1_ID, GROUP_2_ID, GROUP_3_ID, GROUP_6_ID),
             BrowserMenuConfiguration.allSections().map { it.id },
         )
+    }
+
+    @Test
+    fun `GIVEN history is pinned THEN it is only shown as a tile`() {
+        val sections =
+            BrowserMenuConfiguration.allSections(shouldShowNavigationItemsAtTheTop = true, tiles = listOf(History))
+
+        assertEquals(listOf(GROUP_4_ID), sections.filter { History in it.items }.map { it.id })
+    }
+
+    @Test
+    fun `GIVEN history is not pinned THEN it is shown in the list`() {
+        val sections =
+            BrowserMenuConfiguration.allSections(shouldShowNavigationItemsAtTheTop = true, tiles = emptyList())
+
+        assertEquals(listOf(GROUP_3_ID), sections.filter { History in it.items }.map { it.id })
+        assertEquals(listOf(GROUP_3_ID), sections.filter { TranslateOptions in it.items }.map { it.id })
+    }
+
+    @Test
+    fun `GIVEN an action belongs to the site panel THEN it cannot also be pinned`() {
+        val siteActions = setOf("desktop_site", "site_dark_mode", "translate")
+
+        assertTrue(RufoxMenuTiles.candidates.keys.intersect(siteActions).isEmpty())
     }
 
     private fun menuInfo(shown: List<String>, hidden: List<String> = emptyList()) =
