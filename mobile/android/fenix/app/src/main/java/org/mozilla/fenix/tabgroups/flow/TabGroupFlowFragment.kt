@@ -92,7 +92,6 @@ class TabGroupFlowFragment : DialogFragment() {
                         skipPartiallyExpanded = true,
                         handleContentDescription =
                             stringResource(id = R.string.edit_tab_group_bottom_sheet_grabber_content_description),
-                        showBetaLabel = true,
                     )
             ) {
                 val formState = state.formState
@@ -119,7 +118,6 @@ class TabGroupFlowFragment : DialogFragment() {
                     BottomSheetSceneStrategy.bottomSheet(
                         handleContentDescription =
                             stringResource(id = R.string.add_to_tab_group_bottom_sheet_grabber_content_description),
-                        showBetaLabel = true,
                     )
             ) {
                 AddToTabGroup(
@@ -137,7 +135,6 @@ class TabGroupFlowFragment : DialogFragment() {
                 metadata = { destination ->
                     BottomSheetSceneStrategy.bottomSheet(
                         handleContentDescription = resources.getString(R.string.tab_group_sheet_dismiss_description),
-                        showBetaLabel = true,
                         fullyExpandOnFirstOpen =
                             destination.group.shouldFullyExpandOnFirstOpen(windowSize = windowSize),
                     )
