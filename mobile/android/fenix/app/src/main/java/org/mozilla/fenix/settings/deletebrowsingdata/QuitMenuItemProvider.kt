@@ -15,7 +15,6 @@ import mozilla.components.compose.menu.data.StandardMenuItem
 import mozilla.components.compose.menu.store.MenuEvent
 import mozilla.components.compose.menu.ui.MenuItemIconRes
 import mozilla.components.compose.menu.ui.MenuItemState
-import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.components.menu.MenuHost
 import org.mozilla.fenix.components.menu.MenuItemProvider
@@ -25,7 +24,7 @@ import org.mozilla.fenix.components.menu.store.MenuAction
 /**
  * [MenuItemProvider] for the menu item allowing to delete the browsing data of this session and quit the application.
  *
- * Only shown to users who asked for their data to be deleted when they quit.
+ * The browser menu always offers Quit. The home menu retains Firefox's conditional entry.
  *
  * @param appName The name of the application, which the item offers to quit.
  * @param deletesBrowsingDataOnQuit Whether the user asked for their browsing data to be deleted when quitting.
@@ -38,7 +37,7 @@ import org.mozilla.fenix.components.menu.store.MenuAction
  */
 class QuitMenuItemProvider(
     appName: String,
-    deletesBrowsingDataOnQuit: Boolean,
+    private val deletesBrowsingDataOnQuit: Boolean,
     private val deleteBrowsingDataController: () -> DeleteBrowsingDataController,
     private val quitApplicationDelegate: () -> Unit,
     private val applicationScope: CoroutineScope,
@@ -49,13 +48,11 @@ class QuitMenuItemProvider(
             MutableStateFlow(listOf(defaultMenuItem(appName)))
         } else {
             MutableStateFlow(
-                listOfNotNull(
-                    when (deletesBrowsingDataOnQuit) {
-                        true -> defaultMenuItem(appName).copy(onClickEvent = MenuAction.DeleteBrowsingDataAndQuit)
-
-                        else -> null
-                    }
-                )
+                if (deletesBrowsingDataOnQuit || target == MenuTarget.BrowserTab) {
+                    listOf(defaultMenuItem(appName).copy(onClickEvent = MenuAction.DeleteBrowsingDataAndQuit))
+                } else {
+                    emptyList()
+                }
             )
         }
 
@@ -66,12 +63,15 @@ class QuitMenuItemProvider(
      * is resolved before closing the menu, and the work outliving the menu uses only that.
      */
     override fun onEvent(event: MenuEvent, menu: MenuHost) {
-        val controller = deleteBrowsingDataController()
         val quitApplication = quitApplicationDelegate
-
+        val controller = if (deletesBrowsingDataOnQuit) deleteBrowsingDataController() else null
         menu.dismiss()
 
-        applicationScope.launch { controller.clearBrowsingDataOnQuit(onDeletionComplete = quitApplication) }
+        if (controller == null) {
+            quitApplication()
+        } else {
+            applicationScope.launch { controller.clearBrowsingDataOnQuit(onDeletionComplete = quitApplication) }
+        }
     }
 
     companion object {
@@ -79,7 +79,7 @@ class QuitMenuItemProvider(
             StandardMenuItem(
                 title =
                     MenuItemTitle(Text.Resource(R.string.browser_menu_delete_browsing_data_on_quit, listOf(appName))),
-                icon = MenuItemIconRes(iconsR.drawable.mozac_ic_cross_circle_fill_24),
+                icon = MenuItemIconRes(R.drawable.rufox_ic_exit_24),
                 state = MenuItemState.WARNING,
             )
     }

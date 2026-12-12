@@ -6,6 +6,7 @@ package org.mozilla.fenix.components.menu.compose
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.PersistableBundle
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import org.mozilla.fenix.utils.rufoxPressScale
  * @param isSecure Whether the page was loaded over a secure connection.
  * @param contextId The container of the tab, if any.
  * @param isPrivate Whether the tab is private, so its icon is not stored.
+ * @param onLinkCopied Called after a successful copy.
  * @param modifier The [Modifier] for the card.
  */
 @Composable
@@ -51,6 +53,7 @@ internal fun RufoxMenuSiteCard(
     isSecure: Boolean,
     contextId: String?,
     isPrivate: Boolean,
+    onLinkCopied: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val host = remember(url) { runCatching { java.net.URI(url).host }.getOrNull()?.removePrefix("www.") ?: url }
@@ -115,9 +118,23 @@ internal fun RufoxMenuSiteCard(
             }
             FilledTonalIconButton(
                 onClick = {
-                    context
-                        .getSystemService(ClipboardManager::class.java)
-                        ?.setPrimaryClip(ClipData.newPlainText(host, url))
+                    context.getSystemService(ClipboardManager::class.java)?.let { clipboard ->
+                        val clip = ClipData.newPlainText(context.getString(R.string.rufox_menu_copy_link), url)
+                        if (isPrivate) {
+                            clip.description.extras =
+                                PersistableBundle().apply {
+                                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                                }
+                        }
+                        val copied =
+                            try {
+                                clipboard.setPrimaryClip(clip)
+                                true
+                            } catch (_: SecurityException) {
+                                false
+                            }
+                        if (copied) onLinkCopied()
+                    }
                 },
                 interactionSource = copy,
                 modifier = Modifier.rufoxPressScale(copy, pressedScale = 0.88f),

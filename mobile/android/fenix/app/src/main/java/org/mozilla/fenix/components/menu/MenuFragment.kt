@@ -15,33 +15,52 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
@@ -49,7 +68,6 @@ import androidx.core.view.WindowInsetsCompat.Type.systemBars
 import androidx.fragment.compose.content
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import com.google.android.material.R as materialR
@@ -57,6 +75,8 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import kotlin.getValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.menu.Menu
@@ -80,40 +100,22 @@ import org.mozilla.fenix.components.menu.compose.CustomizeMenuPopup
 import org.mozilla.fenix.components.menu.compose.MenuDialogBottomSheet
 import org.mozilla.fenix.components.menu.compose.MenuHandleState
 import org.mozilla.fenix.components.menu.compose.RufoxMenuSiteCard
+import org.mozilla.fenix.components.menu.compose.customize.RufoxMenuEditor
+import org.mozilla.fenix.components.menu.compose.customize.RufoxMenuEditorContent
 import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration
 import org.mozilla.fenix.components.menu.configuration.CustomTabMenuConfiguration
 import org.mozilla.fenix.components.menu.configuration.HomeMenuConfiguration
+import org.mozilla.fenix.components.menu.configuration.RufoxMenuTiles
 import org.mozilla.fenix.components.menu.middleware.MenuMiddleware
 import org.mozilla.fenix.components.menu.middleware.MenuTelemetryMiddleware
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.isToolbarAtBottom
-import org.mozilla.fenix.ext.nav
 import org.mozilla.fenix.ext.openSetDefaultBrowserOption
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ipprotection.ui.IPProtectionSnackbarBinding
 import org.mozilla.fenix.snackbar.FenixSnackbarDelegate
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text as M3Text
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.Dp
-import org.mozilla.fenix.components.menu.compose.RufoxMenuSiteToggles
-import org.mozilla.fenix.components.menu.compose.customize.RufoxMenuEditor
-import org.mozilla.fenix.components.menu.compose.customize.RufoxMenuEditorContent
-import org.mozilla.fenix.translations.RufoxTranslationProvider
 import org.mozilla.fenix.utils.RufoxMotion
 
 private const val EXPANDED_OFFSET = 56
@@ -215,39 +217,40 @@ class MenuFragment : BottomSheetDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ) = content {
-        val context = requireContext()
+        if (args.accessPoint == MenuAccessPoint.Browser) {
+            MenuFragmentContent()
+        } else {
+            val context = requireContext()
 
-        val menuStore by
-            composableStore(
-                MenuState(
-                    menuGroups = emptyList(),
-                    attribution =
-                        if (args.accessPoint == MenuAccessPoint.External) {
-                            MenuAttribution(
-                                title =
-                                    Text.Resource(
-                                        R.string.browser_menu_powered_by2,
-                                        listOf(context.getString(R.string.app_name)),
-                                    ),
-                                icon = MenuItemIconRes(R.drawable.ic_firefox),
-                                showAtTop = context.isToolbarAtBottom(),
-                            )
-                        } else {
-                            null
-                        },
-                )
-            ) {
-                buildMenuStore(it)
-            }
+            val menuStore by
+                composableStore(
+                    MenuState(
+                        menuGroups = emptyList(),
+                        attribution =
+                            if (args.accessPoint == MenuAccessPoint.External) {
+                                MenuAttribution(
+                                    title =
+                                        Text.Resource(
+                                            R.string.browser_menu_powered_by2,
+                                            listOf(context.getString(R.string.app_name)),
+                                        ),
+                                    icon = MenuItemIconRes(R.drawable.ic_firefox),
+                                    showAtTop = context.isToolbarAtBottom(),
+                                )
+                            } else {
+                                null
+                            },
+                    )
+                ) {
+                    buildMenuStore(it)
+                }
 
-        MenuFragmentContent(menuStore = rebuiltMenuStore ?: menuStore)
+            MenuFragmentContent(menuStore = menuStore)
+        }
     }
 
-    // Rufox: rebuilt after the menu was edited in place, so it shows the new tiles and sections at once.
-    private var rebuiltMenuStore by mutableStateOf<MenuStore?>(null)
-
     @Composable
-    private fun MenuFragmentContent(menuStore: MenuStore) {
+    private fun MenuFragmentContent(menuStore: MenuStore? = null) {
         val context = requireContext()
         val haptics = LocalHapticFeedback.current
         val isMenuCustomizationAllowed = remember {
@@ -264,16 +267,15 @@ class MenuFragment : BottomSheetDialogFragment() {
             val expanded = rememberSaveable { mutableStateOf(false) }
             val screenHeight = LocalConfiguration.current.screenHeightDp.dp
             // Rufox: the menu opens on half the screen; scrolling it up pulls the rest of it in.
-            val expandOnScroll =
-                remember {
-                    object : NestedScrollConnection {
-                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                            if (expanded.value || available.y >= 0f) return Offset.Zero
-                            expanded.value = true
-                            return available
-                        }
+            val expandOnScroll = remember {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        if (expanded.value || available.y >= 0f) return Offset.Zero
+                        expanded.value = true
+                        return available
                     }
                 }
+            }
             LaunchedEffect(editing) { bottomSheetBehavior?.isDraggable = !editing }
             if (editing) BackHandler { editing = false }
 
@@ -316,18 +318,26 @@ class MenuFragment : BottomSheetDialogFragment() {
                     if (editing) {
                         RufoxMenuEditInPlace(
                             height = screenHeight * EDITOR_HEIGHT_RATIO,
-                            onDone = {
-                                editing = false
-                                rebuiltMenuStore = buildMenuStore(MenuState(menuGroups = emptyList()))
-                            },
+                            onDone = { editing = false },
                         )
                     } else {
-                        val tab by requireComponents.core.store.observeAsComposableState { it.selectedTab }
-                        val page =
-                            tab?.takeIf { t ->
-                                args.accessPoint == MenuAccessPoint.Browser &&
-                                    (t.content.url.startsWith("https://") || t.content.url.startsWith("http://"))
+                        val store =
+                            if (args.accessPoint == MenuAccessPoint.Browser) {
+                                val customization by
+                                    requireComponents.menuCustomizationRepository.customizedMenuInfo.collectAsState()
+                                val tiles by RufoxMenuTiles.ids.collectAsState()
+                                key(customization, tiles) {
+                                    val scope = rememberCoroutineScope()
+                                    remember(scope) { buildMenuStore(MenuState(menuGroups = emptyList()), scope) }
+                                }
+                            } else {
+                                requireNotNull(menuStore)
                             }
+                        val tab by requireComponents.core.store.observeAsComposableState { it.selectedTab }
+                        val page = tab?.takeIf { t ->
+                            args.accessPoint == MenuAccessPoint.Browser &&
+                                (t.content.url.startsWith("https://") || t.content.url.startsWith("http://"))
+                        }
                         Box(
                             modifier =
                                 Modifier.animateContentSize(RufoxMotion.defaultSpatial())
@@ -341,23 +351,28 @@ class MenuFragment : BottomSheetDialogFragment() {
                                     .nestedScroll(expandOnScroll)
                         ) {
                             Menu(
-                                store = menuStore,
+                                store = store,
                                 modifier = Modifier.testTag(MenuTestTag.MAIN_MENU),
                                 onHeaderDarkBackgroundChanged = { isHeaderDark = it },
                                 header =
                                     page?.let { t ->
                                         @Composable {
-                                            // Rufox: the page the menu belongs to and its switches, as in the new
-                                            // menu design.
-                                            Column {
-                                                RufoxMenuSiteCard(
-                                                    url = t.content.url,
-                                                    isSecure = t.content.securityInfo.isSecure,
-                                                    contextId = t.contextId,
-                                                    isPrivate = t.content.private,
-                                                )
-                                                RufoxMenuSiteToggles(tab = t, onTranslate = { translate(t.id) })
-                                            }
+                                            RufoxMenuSiteCard(
+                                                url = t.content.url,
+                                                isSecure = t.content.securityInfo.isSecure,
+                                                contextId = t.contextId,
+                                                isPrivate = t.content.private,
+                                                onLinkCopied = {
+                                                    val label =
+                                                        getString(
+                                                            R.string.browser_toolbar_url_copied_to_clipboard_snackbar
+                                                        )
+                                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                                    viewLifecycleOwner.lifecycleScope.launch {
+                                                        snackbarHostState.showSnackbar(label)
+                                                    }
+                                                },
+                                            )
                                         }
                                     },
                             )
@@ -368,20 +383,6 @@ class MenuFragment : BottomSheetDialogFragment() {
         }
     }
 
-    /** Translates the page of [tabId] with the translator chosen in settings, or shows it untranslated. */
-    private fun translate(tabId: String) {
-        val translator = requireComponents.core.rufoxPageTranslator
-        if (translator.provider == RufoxTranslationProvider.FIREFOX) {
-            nav(
-                id = R.id.menuFragment,
-                directions = MenuFragmentDirections.actionMenuFragmentToTranslationsDialogFragment(sessionId = tabId),
-            )
-        } else {
-            dismiss()
-            translator.toggle()
-        }
-    }
-
     /**
      * Rufox: the menu editor inside the menu, opened by a long press: the tiles and sections can be changed without
      * leaving the page, and "Done" shows the menu with the changes.
@@ -389,17 +390,16 @@ class MenuFragment : BottomSheetDialogFragment() {
     @Composable
     private fun RufoxMenuEditInPlace(height: Dp, onDone: () -> Unit) {
         val components = requireComponents
-        val scope = viewLifecycleOwner.lifecycle.coroutineScope
-        val editor =
-            remember {
-                RufoxMenuEditor(
-                    factory = buildMenuItemProvidersFactory(target = MenuTarget.CustomizeMenu),
-                    repository = components.menuCustomizationRepository,
-                    settings = components.settings,
-                    isToolbarAtBottom = requireContext().isToolbarAtBottom(),
-                    scope = scope,
-                )
-            }
+        val scope = rememberCoroutineScope()
+        val editor = remember {
+            RufoxMenuEditor(
+                factory = buildMenuItemProvidersFactory(target = MenuTarget.CustomizeMenu, menuScope = scope),
+                repository = components.menuCustomizationRepository,
+                settings = components.settings,
+                isToolbarAtBottom = requireContext().isToolbarAtBottom(),
+                scope = scope,
+            )
+        }
         Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
@@ -474,7 +474,10 @@ class MenuFragment : BottomSheetDialogFragment() {
         return orientationMaxHeight - topBarHeight
     }
 
-    private fun buildMenuItemProvidersFactory(target: MenuTarget? = null): MenuItemProvidersFactory {
+    private fun buildMenuItemProvidersFactory(
+        target: MenuTarget? = null,
+        menuScope: CoroutineScope = viewLifecycleOwner.lifecycle.coroutineScope,
+    ): MenuItemProvidersFactory {
         val components = requireComponents
         val context = requireContext()
         val activity = requireActivity()
@@ -483,13 +486,14 @@ class MenuFragment : BottomSheetDialogFragment() {
             context = context,
             accessPoint = args.accessPoint,
             target =
-                target ?: when (args.accessPoint) {
-                    MenuAccessPoint.Home -> MenuTarget.Home
-                    MenuAccessPoint.Browser -> MenuTarget.BrowserTab
-                    MenuAccessPoint.External ->
-                        args.customTabSessionId?.let { MenuTarget.CustomTab(it, args.isSandboxCustomTab) }
-                            ?: MenuTarget.BrowserTab
-                },
+                target
+                    ?: when (args.accessPoint) {
+                        MenuAccessPoint.Home -> MenuTarget.Home
+                        MenuAccessPoint.Browser -> MenuTarget.BrowserTab
+                        MenuAccessPoint.External ->
+                            args.customTabSessionId?.let { MenuTarget.CustomTab(it, args.isSandboxCustomTab) }
+                                ?: MenuTarget.BrowserTab
+                    },
             browserStore = components.core.store,
             appStore = components.appStore,
             ipProtectionStore = components.ipProtection.store,
@@ -510,13 +514,16 @@ class MenuFragment : BottomSheetDialogFragment() {
             isAndroidAutomotiveAvailable = context.isAndroidAutomotiveAvailable(),
             quitApplicationDelegate = activity::finishAndRemoveTask,
             setAsDefaultBrowserDelegate = activity::openSetDefaultBrowserOption,
-            menuViewScope = viewLifecycleOwner.lifecycle.coroutineScope,
+            menuViewScope = menuScope,
             applicationScope = components.applicationScope,
         )
     }
 
-    private fun buildMenuStore(initialState: MenuState): MenuStore {
-        val menuItemsRegistry = buildMenuItemsRegistry()
+    private fun buildMenuStore(
+        initialState: MenuState,
+        menuScope: CoroutineScope = viewLifecycleOwner.lifecycle.coroutineScope,
+    ): MenuStore {
+        val menuItemsRegistry = buildMenuItemsRegistry(menuScope)
 
         return MenuStore(
             initialState = initialState,
@@ -529,17 +536,17 @@ class MenuFragment : BottomSheetDialogFragment() {
                                 registry = menuItemsRegistry,
                                 host = DefaultMenuHost(findNavController()),
                             ),
-                        scope = viewLifecycleOwner.lifecycle.coroutineScope,
+                        scope = menuScope,
                     ),
                     MenuTelemetryMiddleware(accessPoint = args.accessPoint),
                 ),
         )
     }
 
-    private fun buildMenuItemsRegistry() =
+    private fun buildMenuItemsRegistry(menuScope: CoroutineScope) =
         MenuItemsRegistry(
             configuration = buildMenuConfigurationFor(args.accessPoint),
-            resolver = buildMenuItemProvidersFactory()::buildProviderFor,
+            resolver = buildMenuItemProvidersFactory(menuScope = menuScope)::buildProviderFor,
         )
 
     private fun buildMenuConfigurationFor(menuAccessPoint: MenuAccessPoint) =

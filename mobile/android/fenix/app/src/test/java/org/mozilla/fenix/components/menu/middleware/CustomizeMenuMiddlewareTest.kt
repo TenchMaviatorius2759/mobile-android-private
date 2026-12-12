@@ -32,11 +32,8 @@ import org.mozilla.fenix.components.menu.MenuCustomizationRepository
 import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration
 import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration.GROUP_1_ID
 import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration.GROUP_2_ID
-import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration.GROUP_3_ID
 import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration.GROUP_4_ID
 import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration.GROUP_5_ID
-import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration.GROUP_6_ID
-import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration.NAVIGATION_ID
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CustomizeMenuMiddlewareTest {
@@ -52,19 +49,37 @@ class CustomizeMenuMiddlewareTest {
             val customization =
                 CustomizedMenuInfo(
                     visibleSectionIds =
-                        listOf(NAVIGATION_ID, GROUP_3_ID, GROUP_1_ID, GROUP_2_ID, GROUP_4_ID, GROUP_5_ID),
-                    hiddenSectionIds = listOf(GROUP_6_ID),
+                        listOf(
+                            "browser_nav_back",
+                            "browser_item_bookmark",
+                            GROUP_1_ID,
+                            GROUP_2_ID,
+                            GROUP_4_ID,
+                            GROUP_5_ID,
+                        ),
+                    hiddenSectionIds = listOf("browser_nav_quit"),
                 )
-            createStore(customization = MutableStateFlow(customization))
+            createStore(
+                customization = MutableStateFlow(customization),
+                menuGroups = groups(*(customization.visibleSectionIds + customization.hiddenSectionIds).toTypedArray()),
+            )
             runCurrent()
 
             captureActions.assertLastAction(Update::class) {
                 assertEquals(
-                    groups(NAVIGATION_ID, GROUP_3_ID, GROUP_1_ID, GROUP_2_ID, GROUP_4_ID, GROUP_5_ID, GROUP_6_ID),
+                    groups(
+                        "browser_nav_back",
+                        "browser_item_bookmark",
+                        GROUP_1_ID,
+                        GROUP_2_ID,
+                        GROUP_4_ID,
+                        GROUP_5_ID,
+                        "browser_nav_quit",
+                    ),
                     it.items,
                 )
                 assertEquals(setOf(GROUP_5_ID), it.mandatoryGroupIds)
-                assertEquals(setOf(GROUP_6_ID), it.hiddenGroupIds)
+                assertEquals(setOf("browser_nav_quit"), it.hiddenGroupIds)
                 assertTrue(it.isCustomized)
             }
         }
@@ -75,7 +90,9 @@ class CustomizeMenuMiddlewareTest {
         runCurrent()
 
         captureActions.assertLastAction(Update::class) {
-            assertEquals(defaultMenuInfo.visibleSectionIds, it.items.map { group -> group.id })
+            val visibleIds =
+                BrowserMenuConfiguration.sections(false, false, forEditor = true).map { section -> section.id }
+            assertEquals(visibleIds + defaultMenuInfo.hiddenSectionIds, it.items.map { group -> group.id })
             assertFalse(it.isCustomized)
         }
     }
@@ -84,13 +101,28 @@ class CustomizeMenuMiddlewareTest {
     fun `GIVEN a section has nothing to show WHEN the screen is shown THEN don't show it`() = runTest {
         createStore(
             customization = MutableStateFlow(defaultMenuInfo),
-            menuGroups = groups(NAVIGATION_ID, GROUP_2_ID, GROUP_3_ID, GROUP_4_ID, GROUP_5_ID, GROUP_6_ID),
+            menuGroups =
+                groups(
+                    "browser_nav_back",
+                    GROUP_2_ID,
+                    "browser_item_bookmark",
+                    GROUP_4_ID,
+                    GROUP_5_ID,
+                    "browser_nav_quit",
+                ),
         )
         runCurrent()
 
         captureActions.assertLastAction(Update::class) {
             assertEquals(
-                listOf(NAVIGATION_ID, GROUP_2_ID, GROUP_3_ID, GROUP_4_ID, GROUP_5_ID, GROUP_6_ID),
+                listOf(
+                    "browser_nav_back",
+                    "browser_nav_quit",
+                    GROUP_4_ID,
+                    GROUP_5_ID,
+                    GROUP_2_ID,
+                    "browser_item_bookmark",
+                ),
                 it.items.map { group -> group.id },
             )
         }
@@ -117,15 +149,25 @@ class CustomizeMenuMiddlewareTest {
 
         store.dispatch(
             MenuStructureChanged(
-                items = groups(GROUP_1_ID, NAVIGATION_ID, GROUP_2_ID, GROUP_3_ID, GROUP_4_ID, GROUP_5_ID, GROUP_6_ID),
-                hiddenGroupIds = setOf(GROUP_6_ID),
+                items =
+                    groups(
+                        GROUP_1_ID,
+                        "browser_nav_back",
+                        GROUP_2_ID,
+                        "browser_item_bookmark",
+                        GROUP_4_ID,
+                        GROUP_5_ID,
+                        "browser_nav_quit",
+                    ),
+                hiddenGroupIds = setOf("browser_nav_quit"),
             )
         )
 
         verify {
             repository.save(
-                visibleSectionIds = listOf(GROUP_1_ID, NAVIGATION_ID, GROUP_2_ID, GROUP_3_ID, GROUP_4_ID, GROUP_5_ID),
-                hiddenSectionIds = listOf(GROUP_6_ID),
+                visibleSectionIds =
+                    listOf(GROUP_1_ID, "browser_nav_back", GROUP_2_ID, "browser_item_bookmark", GROUP_4_ID, GROUP_5_ID),
+                hiddenSectionIds = listOf("browser_nav_quit"),
             )
         }
     }
@@ -136,7 +178,16 @@ class CustomizeMenuMiddlewareTest {
 
         store.dispatch(
             MenuStructureChanged(
-                items = groups(GROUP_1_ID, NAVIGATION_ID, GROUP_2_ID, GROUP_3_ID, GROUP_4_ID, GROUP_5_ID, GROUP_6_ID),
+                items =
+                    groups(
+                        GROUP_1_ID,
+                        "browser_nav_back",
+                        GROUP_2_ID,
+                        "browser_item_bookmark",
+                        GROUP_4_ID,
+                        GROUP_5_ID,
+                        "browser_nav_quit",
+                    ),
                 hiddenGroupIds = emptySet(),
             )
         )
@@ -150,7 +201,9 @@ class CustomizeMenuMiddlewareTest {
             val store =
                 createStore(initialState = CustomizableMenuState(menuGroups = defaultGroups(), isCustomized = true))
 
-            store.dispatch(MenuStructureChanged(items = defaultGroups(), hiddenGroupIds = emptySet()))
+            store.dispatch(
+                MenuStructureChanged(items = defaultGroups(), hiddenGroupIds = defaultMenuInfo.hiddenSectionIds.toSet())
+            )
 
             assertFalse(store.state.isCustomized)
         }
@@ -164,8 +217,16 @@ class CustomizeMenuMiddlewareTest {
             store.dispatch(
                 MenuStructureChanged(
                     items =
-                        groups(NAVIGATION_ID, GROUP_1_ID, GROUP_2_ID, GROUP_3_ID, GROUP_4_ID, GROUP_5_ID, GROUP_6_ID),
-                    hiddenGroupIds = setOf(GROUP_6_ID),
+                        groups(
+                            "browser_nav_back",
+                            GROUP_1_ID,
+                            GROUP_2_ID,
+                            "browser_item_bookmark",
+                            GROUP_4_ID,
+                            GROUP_5_ID,
+                            "browser_nav_quit",
+                        ),
+                    hiddenGroupIds = setOf("browser_nav_quit"),
                 )
             )
 
@@ -198,7 +259,8 @@ class CustomizeMenuMiddlewareTest {
         )
     }
 
-    private fun defaultGroups() = groups(*defaultMenuInfo.visibleSectionIds.toTypedArray())
+    private fun defaultGroups() =
+        groups(*(defaultMenuInfo.visibleSectionIds + defaultMenuInfo.hiddenSectionIds).toTypedArray())
 
     private fun groups(vararg ids: String) = ids.map { MenuItemsGroup.Row(id = it, items = emptyList()) }
 }

@@ -25,7 +25,6 @@
     <string name="rufox_container_badge_description">Container: %1$s</string>
     <string name="pref_key_rufox_containers" translatable="false">pref_key_rufox_containers</string>
     <string name="rufox_containers_title">Containers</string>
-    <string name="rufox_containers_summary">Separate sign-ins to the same sites, with names, colours and icons you choose</string>
     <string name="rufox_containers_intro">Each container keeps its own cookies, sign-ins and site data, so one site can be open under different accounts side by side. To open a link in a container, long-press it.</string>
     <string name="rufox_containers_no_tabs">No open tabs</string>
     <string name="rufox_containers_new_tab">New tab</string>
@@ -74,7 +73,6 @@
     <string name="rufox_container_icon_circle">Circle</string>
     <string name="pref_key_rufox_cookies" translatable="false">pref_key_rufox_cookies</string>
     <string name="rufox_cookies_title">Cookies</string>
-    <string name="rufox_cookies_summary_pref">See and delete each site’s cookies</string>
     <string name="rufox_cookies_search">Search by site or name</string>
     <string name="rufox_cookies_summary">Cookies: %1$d · sites: %2$d</string>
     <string name="rufox_cookies_empty">No cookies stored in normal browsing</string>
@@ -158,7 +156,6 @@
     <string name="rufox_home_show_favorites">Favorites from bookmarks</string>
     <string name="pref_key_rufox_gecko_prefs" translatable="false">pref_key_rufox_gecko_prefs</string>
     <string name="rufox_gecko_prefs_title">about:config</string>
-    <string name="rufox_gecko_prefs_summary">Engine settings with descriptions</string>
     <string name="rufox_gecko_prefs_intro">Changes apply right away. Open pages pick them up after a reload. Reset returns a setting to its default.</string>
     <string name="rufox_gecko_prefs_reset">Reset</string>
     <string name="rufox_gecko_prefs_load_failed">Couldn’t read engine settings</string>
@@ -207,9 +204,7 @@
     <string name="rufox_ministry_domain_edit">Edit %1$s</string>
     <string name="rufox_ministry_domain_edit_title">Edit domain</string>
     <string name="rufox_https_dns_title">HTTPS and DNS</string>
-    <string name="rufox_https_dns_summary">HTTPS: %1$s · DNS: %2$s</string>
     <string name="rufox_ministry_title">Ministry certificates</string>
-    <string name="rufox_ministry_summary">So that sites with Russian certificates open, such as Sberbank Online</string>
     <string name="rufox_ministry_zone_ru">.ru zone</string>
     <string name="rufox_ministry_zone_rf">.рф zone</string>
     <string name="rufox_ministry_zone_su">.su zone</string>
@@ -253,8 +248,6 @@
     <string name="rufox_translate_close">Close</string>
     <string name="pref_key_rufox_debug_log" translatable="false">pref_key_rufox_debug_log_screen</string>
     <string name="rufox_debug_log_title">Debug log</string>
-    <string name="rufox_debug_log_summary_off">Off. Turn it on when you hit a bug: the log shows what led to it</string>
-    <string name="rufox_debug_log_summary_on">Recording</string>
     <string name="rufox_debug_log_enable">Record debug log</string>
     <string name="rufox_debug_log_logcat">Add the Android system log when sharing</string>
     <string name="rufox_debug_log_note">Size: %1$s. Records app events, store actions, screen changes and crashes. Addresses are cut to the site, the log stays on this device until you share it. For more detail from the engine turn on “Enable Gecko logs”, right below the debug log in Settings.</string>
@@ -354,7 +347,6 @@
     <string name="rufox_secret_persistent_debug_menu_summary">Secret settings stay in Settings after a restart</string>
     <string name="pref_key_rufox_general" translatable="false">pref_key_rufox_general</string>
     <string name="rufox_general_title">Languages</string>
-    <string name="rufox_general_summary">App language and translator</string>
     <string name="rufox_translator_title">Translator</string>
     <string name="rufox_translator_summary">Google, Yandex or Firefox on the device</string>
     <string name="rufox_customization_sections">Home and tabs</string>
@@ -409,20 +401,6 @@
     <string name="rufox_debug_info_top">TOP</string>
     <string name="rufox_debug_info_bottom">BOTTOM</string>
     <string name="rufox_debug_info_copy_json">Copy JSON</string>
-    <string name="rufox_summary_customize">Theme, address bar, menu and gestures</string>
-    <string name="rufox_summary_passwords">Saved passwords and sign-in autofill</string>
-    <string name="rufox_summary_autofill">Cards and addresses for forms</string>
-    <string name="rufox_summary_accessibility">Font size and zoom on websites</string>
-    <string name="rufox_summary_private">Shortcut, screenshots and locking private tabs</string>
-    <string name="rufox_summary_site_settings">Camera, location, notifications and autoplay for each site</string>
-    <string name="rufox_summary_delete_data">History, cookies, cache and downloads</string>
-    <string name="rufox_summary_extensions">Install and manage add-ons</string>
-    <string name="rufox_summary_downloads">Download folder and another download manager</string>
-    <string name="rufox_summary_search">%1$s · suggestions and address bar</string>
-    <string name="rufox_summary_tabs">%1$s · layout and groups</string>
-    <string name="rufox_summary_home">%1$s · wallpaper, shortcuts and sections</string>
-    <string name="rufox_summary_home_plain">Wallpaper, shortcuts and sections</string>
-    <string name="rufox_summary_tracking">%1$s · trackers and cookies</string>
     <string name="rufox_toolbar_domain_only_title">Show only the site in the address bar</string>
     <string name="rufox_toolbar_domain_only_summary">The full link appears when you tap the address bar</string>
     <string name="rufox_menu_site_secure">Secure connection</string>
@@ -433,17 +411,6 @@
     <string name="rufox_translate_never_site">Don\'t translate this site</string>
     <string name="rufox_translate_offer_again">Offer to translate this site again</string>
     <string name="rufox_translate_options">Translator options</string>
-    <string name="rufox_site_toggles_title">For this site</string>
-    <string name="rufox_site_toggle_dark">Dark theme</string>
-    <string name="rufox_site_toggle_desktop">Desktop site</string>
-    <string name="rufox_site_toggle_protection">Protection</string>
-    <string name="rufox_site_toggle_translate">Translation</string>
-    <string name="rufox_site_toggle_on">On</string>
-    <string name="rufox_site_toggle_off">Off</string>
-    <string name="rufox_site_toggle_trackers">Trackers blocked: %1$d</string>
-    <string name="rufox_site_toggle_translate_on">On</string>
-    <string name="rufox_site_toggle_translate_offer">Translate page</string>
-    <string name="rufox_site_toggle_translate_not_needed">Not needed</string>
     <string name="rufox_menu_edit_title">Edit menu</string>
     <string name="rufox_menu_edit_done">Done</string>
     <string name="rufox_menu_edit_hint">Drag tiles and sections, hide what you don\'t need</string>

@@ -23,7 +23,6 @@ import mozilla.components.compose.menu.data.MenuItemTitle
 import mozilla.components.compose.menu.data.StandardMenuItem
 import mozilla.components.compose.menu.ui.MenuItemIconRes
 import mozilla.components.compose.menu.ui.MenuItemState
-import mozilla.components.ui.icons.R as iconsR
 import org.junit.Test
 import org.mozilla.fenix.R
 import org.mozilla.fenix.components.menu.MenuTarget
@@ -45,7 +44,7 @@ class QuitMenuItemProviderTest {
             StandardMenuItem(
                 title =
                     MenuItemTitle(Text.Resource(R.string.browser_menu_delete_browsing_data_on_quit, listOf(APP_NAME))),
-                icon = MenuItemIconRes(iconsR.drawable.mozac_ic_cross_circle_fill_24),
+                icon = MenuItemIconRes(R.drawable.rufox_ic_exit_24),
                 onClickEvent = MenuAction.DeleteBrowsingDataAndQuit,
                 state = MenuItemState.WARNING,
             ),
@@ -55,9 +54,24 @@ class QuitMenuItemProviderTest {
 
     @Test
     fun `GIVEN the user keeps their data when quitting WHEN providing the item THEN don't show it`() {
-        val provider = createProvider(deletesBrowsingDataOnQuit = false)
+        val provider = createProvider(deletesBrowsingDataOnQuit = false, target = MenuTarget.Home)
 
         assertTrue(provider.itemsFlow.value.isEmpty())
+    }
+
+    @Test
+    fun `the browser Exit action keeps browsing data when deletion is disabled`() {
+        val provider = createProvider(deletesBrowsingDataOnQuit = false)
+
+        assertEquals(
+            MenuAction.DeleteBrowsingDataAndQuit,
+            (provider.itemsFlow.value.single() as StandardMenuItem).onClickEvent,
+        )
+        provider.onEvent(MenuAction.DeleteBrowsingDataAndQuit, menu)
+
+        assertTrue(menu.isDismissed)
+        assertEquals(1, quitCount)
+        coVerify(exactly = 0) { deleteBrowsingDataController.clearBrowsingDataOnQuit(any()) }
     }
 
     @Test
@@ -68,7 +82,7 @@ class QuitMenuItemProviderTest {
             StandardMenuItem(
                 title =
                     MenuItemTitle(Text.Resource(R.string.browser_menu_delete_browsing_data_on_quit, listOf(APP_NAME))),
-                icon = MenuItemIconRes(iconsR.drawable.mozac_ic_cross_circle_fill_24),
+                icon = MenuItemIconRes(R.drawable.rufox_ic_exit_24),
                 state = MenuItemState.WARNING,
             ),
             provider.itemsFlow.value.single(),

@@ -63,6 +63,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.selector.findTab
@@ -1196,6 +1197,8 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
     private fun observeSelectedTabForNavigation() {
         requireComponents.core.store.flowScoped(viewLifecycleOwner, Main) { flow ->
             flow
+                // Restoring the previous session is not a tap on the tab-group strip.
+                .filter { it.restoreComplete }
                 .map { it.selectedTabId }
                 .distinctUntilChanged()
                 .drop(1)

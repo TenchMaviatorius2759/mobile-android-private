@@ -1106,8 +1106,6 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         // Warm-launch path for the Glean debug intent; onCreate handles cold start (Nightly/Debug only).
         DefaultGleanDebugToolsStorage.persistDebugViewTagIfRequested(intent, components.settings)
 
-        rufoxApplyOpeningScreen(intent)
-
         if (intent.action == SEND_TO_DEVICES_ACTION) {
             handleSendToDevicesActionIntent(intent)
             return
@@ -1678,24 +1676,6 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         if (components.settings.shouldReturnToBrowser && !browsingModeManager.mode.isPrivate) {
             // Navigate to home first (without rendering it) to add it to the back stack.
             openToBrowser(BrowserDirection.FromGlobal, null)
-        }
-    }
-
-    /**
-     * Rufox: "Opening screen" only worked on a cold start. Since Android 12 the back gesture on the last screen and
-     * the Home button keep the app in memory, so tapping the app icon again showed the last tab even with "Homepage"
-     * chosen. The icon brings this activity a new launcher intent, so the same rule as on a cold start decides here.
-     * Coming back from Recents, a file picker or a share sheet brings no intent and keeps the page.
-     */
-    private fun rufoxApplyOpeningScreen(intent: Intent) {
-        if (intent.action != ACTION_MAIN || !intent.hasCategory(Intent.CATEGORY_LAUNCHER)) return
-        if (!components.settings.shouldStartOnHome()) return
-        val navController = navHost.navController
-        if (navController.currentDestination?.id != R.id.browserFragment) return
-        if (components.settings.enableHomepageAsNewTab) {
-            components.useCases.fenixBrowserUseCases.addNewHomepageTab()
-        } else {
-            navController.navigate(NavGraphDirections.actionGlobalHome())
         }
     }
 

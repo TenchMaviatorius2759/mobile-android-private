@@ -74,7 +74,12 @@ class CustomizeMenuMiddleware(
         val customization = repository.customizedMenuInfo.filterNotNull().first()
         val groups = menuBuilder.menuStructure.first().associateBy { it.id }
         val shownSections =
-            BrowserMenuConfiguration.sections(isToolbarAtBottom, isExpandedToolbarEnabled, customization)
+            BrowserMenuConfiguration.sections(
+                isToolbarAtBottom,
+                isExpandedToolbarEnabled,
+                customization,
+                forEditor = true,
+            )
         val hiddenSections = BrowserMenuConfiguration.hiddenSections(customization)
 
         store.dispatch(
@@ -90,10 +95,17 @@ class CustomizeMenuMiddleware(
     private fun isCustomized(customization: CustomizedMenuInfo): Boolean {
         val default = BrowserMenuConfiguration.defaultMenuInfo(isToolbarAtBottom, isExpandedToolbarEnabled)
         val shownSections =
-            BrowserMenuConfiguration.sections(isToolbarAtBottom, isExpandedToolbarEnabled, customization)
-        val defaultShownSections = BrowserMenuConfiguration.sections(isToolbarAtBottom, isExpandedToolbarEnabled)
+            BrowserMenuConfiguration.sections(
+                isToolbarAtBottom,
+                isExpandedToolbarEnabled,
+                customization,
+                forEditor = true,
+            )
+        val defaultShownSections =
+            BrowserMenuConfiguration.sections(isToolbarAtBottom, isExpandedToolbarEnabled, forEditor = true)
 
         return shownSections.map { it.id } != defaultShownSections.map { it.id } ||
-            customization.hiddenSectionIds.toSet() != default.hiddenSectionIds.toSet()
+            BrowserMenuConfiguration.hiddenSections(customization).map { it.id }.toSet() !=
+                BrowserMenuConfiguration.hiddenSections(default).map { it.id }.toSet()
     }
 }
