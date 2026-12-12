@@ -39,48 +39,37 @@ enum class RufoxSiteDarkMode(
     @param:StringRes val title: Int,
     @param:StringRes val description: Int,
 ) {
-    /** Sites get a dark theme only while the app itself is dark, as in Firefox. */
-    APP("app", R.string.rufox_dark_mode_app, R.string.rufox_dark_mode_app_desc),
-
-    /** Sites are always asked for their own dark theme (prefers-color-scheme: dark). */
-    NATIVE("native", R.string.rufox_dark_mode_native, R.string.rufox_dark_mode_native_desc),
-
-    /** Like [NATIVE], and sites without a dark theme are darkened by the bundled Dark Reader. */
-    FORCE("force", R.string.rufox_dark_mode_force, R.string.rufox_dark_mode_force_desc),
-
-    /**
-     * Like [NATIVE], and Gecko itself draws every page in two colours, light text on a dark
-     * background, through its "override page colours" prefs. No extension, but pages lose their own
-     * colours.
-     */
-    COLORS("colors", R.string.rufox_dark_mode_colors, R.string.rufox_dark_mode_colors_desc);
+    LIGHT("light", R.string.rufox_dark_mode_light, R.string.rufox_dark_mode_light_desc),
+    DARK("dark", R.string.rufox_dark_mode_dark, R.string.rufox_dark_mode_dark_desc);
 
     companion object {
-        /** The mode stored under [id], falling back to [APP]. */
-        fun fromId(id: String?): RufoxSiteDarkMode = entries.firstOrNull { it.id == id } ?: APP
+        /** Legacy modes and the default all follow the device without forcing dark. */
+        fun fromId(id: String): RufoxSiteDarkMode = if (id == LIGHT.id) LIGHT else DARK
     }
 }
 
 /**
- * Keeps the bundled Dark Reader in step with settings: installed only in [RufoxSiteDarkMode.FORCE],
- * and fed the list of excluded sites over native messaging. The extension accepts nothing but that
- * list from the app and sends nothing back.
+ * Applies site theme settings and passes site exceptions to the bundled Dark Reader. Dark Reader is
+ * only installed when recoloring is enabled and the device is in dark mode.
  *
  * @param settings Where the mode and the exceptions are stored.
- * @param appColorScheme The app's own colour scheme, independent of site exceptions.
+ * @param deviceIsDark Whether Android is in dark mode, independent of the app theme.
  */
 @OptIn(ExperimentalAndroidComponentsApi::class)
 class RufoxDarkModeController(
     private val settings: Settings,
-    private val appColorScheme: () -> PreferredColorScheme,
+    private val deviceIsDark: () -> Boolean,
 ) {
     private val logger = Logger("RufoxDarkMode")
     private var engine: Engine? = null
     private var port: Port? = null
+    private var appliedDarkReader: Boolean? = null
+    private var updatingDarkReader = false
+    private var clearingLegacyColors = false
 
     // Host of the page on screen and the content theme last given to Gecko for it.
     private var activeHost: String? = null
-    private var appliedScheme: Int? = UNSET
+    private var appliedScheme: Int = UNSET
 
     private val messageHandler =
         object : MessageHandler {
@@ -100,6 +89,13 @@ class RufoxDarkModeController(
     val mode: RufoxSiteDarkMode
         get() = RufoxSiteDarkMode.fromId(settings.rufoxSiteDarkMode)
 
+    /** Whether to recolor sites that don't have their own dark theme. */
+    val recolorSites: Boolean
+        get() = settings.rufoxRecolorSites
+
+    /** Whether the browser currently requests dark for sites without exceptions. */
+    fun requestsDarkSites(): Boolean = siteUsesDarkTheme(mode, deviceIsDark(), excluded = false)
+
     /** Sites that stay light, subdomains included. */
     val exceptions: Set<String>
         get() = settings.rufoxDarkModeExceptions
@@ -111,12 +107,21 @@ class RufoxDarkModeController(
     fun apply(engine: Engine) {
         if (this.engine !== engine) {
             appliedScheme = UNSET
-            appliedOverride = null
+            appliedDarkReader = null
+            updatingDarkReader = false
+            clearingLegacyColors = false
+            port = null
             this.engine = engine
         }
+        refresh()
+    }
+
+    /** Updates an already running engine after the Android theme changes. */
+    fun refresh() {
+        val engine = engine ?: return
+        clearLegacyColors(engine)
         applyColorScheme(engine)
-        applyColorOverride(engine)
-        if (mode == RufoxSiteDarkMode.FORCE) install(engine) else uninstall(engine)
+        syncDarkReader(engine)
     }
 
     /**
@@ -150,54 +155,50 @@ class RufoxDarkModeController(
 
     private fun onActivePageChanged(url: String?) {
         activeHost = hostFromUrl(url)
-        engine?.let {
-            applyColorScheme(it)
-            applyColorOverride(it)
-        }
+        engine?.let(::applyColorScheme)
     }
 
     /** The active site's colour scheme, with excluded sites always requesting light. */
     fun preferredColorScheme(): PreferredColorScheme =
-        siteColorSchemeOverride(mode, activeHost?.let(::isExcluded) == true) ?: appColorScheme()
+        if (siteUsesDarkTheme(mode, deviceIsDark(), activeHost?.let(::isExcluded) == true)) {
+            PreferredColorScheme.Dark
+        } else {
+            PreferredColorScheme.Light
+        }
 
-    // Sites with a dark theme of their own (ozon.ru and many others) pick it from the theme
-    // GeckoView reports, so that theme is switched with the site on screen. The content override
-    // pref is set as well, for pages that read it.
     private fun applyColorScheme(engine: Engine) {
-        val override = siteColorSchemeOverride(mode, activeHost?.let(::isExcluded) == true)
-        val preferred = override ?: appColorScheme()
+        val preferred = preferredColorScheme()
         if (engine.settings.preferredColorScheme != preferred) {
             engine.settings.preferredColorScheme = preferred
         }
-        val scheme =
-            when (override) {
-                null -> null
-                PreferredColorScheme.Light -> CONTENT_LIGHT
-                else -> CONTENT_DARK
-            }
+        val scheme = if (preferred == PreferredColorScheme.Dark) CONTENT_DARK else CONTENT_LIGHT
         if (scheme == appliedScheme) return
         appliedScheme = scheme
-        val onError: (Throwable) -> Unit = {
-            if (this.engine === engine && appliedScheme == scheme) appliedScheme = UNSET
-            logger.warn("Could not set the theme of sites", it)
-        }
-        if (scheme == null) {
-            engine.clearBrowserUserPref(CONTENT_COLOR_SCHEME, onSuccess = {}, onError = onError)
-        } else {
-            engine.setBrowserPref(
-                CONTENT_COLOR_SCHEME,
-                scheme,
-                Branch.USER,
-                onSuccess = {},
-                onError = onError,
-            )
-        }
+        engine.setBrowserPref(
+            CONTENT_COLOR_SCHEME,
+            scheme,
+            Branch.USER,
+            onSuccess = {},
+            onError = {
+                if (this.engine === engine && appliedScheme == scheme) appliedScheme = UNSET
+                logger.warn("Could not set the theme of sites", it)
+            },
+        )
     }
 
-    /** Stores [newMode] and applies it to the engine passed to [apply]. */
+    /** Selects a site theme, retaining the Dark Reader choice when switching to Light. */
     fun setMode(newMode: RufoxSiteDarkMode) {
+        if (mode == newMode) return
+        // Preserve the previous "force" choice before replacing its stored mode.
+        settings.rufoxRecolorSites = recolorSites
         settings.rufoxSiteDarkMode = newMode.id
-        engine?.let { apply(it) }
+        refresh()
+    }
+
+    /** Stores the optional Dark Reader setting. */
+    fun setRecolorSites(enabled: Boolean) {
+        settings.rufoxRecolorSites = enabled
+        refresh()
     }
 
     /**
@@ -228,70 +229,87 @@ class RufoxDarkModeController(
 
     private fun exceptionsChanged() {
         sendExceptions()
-        engine?.let {
-            applyColorScheme(it)
-            applyColorOverride(it)
-        }
+        engine?.let(::applyColorScheme)
     }
 
-    private var appliedOverride: Boolean? = null
-
-    // In COLORS mode pages are drawn with the colours below in place of their own, except on
-    // excluded sites. The
-    // prefs are global, so they follow the page on screen like the theme does.
-    private fun applyColorOverride(engine: Engine) {
-        val override =
-            mode == RufoxSiteDarkMode.COLORS && activeHost?.let { isExcluded(it) } != true
-        if (override == appliedOverride) return
-        appliedOverride = override
-        val onError: (Throwable) -> Unit = {
-            logger.warn("Could not override the colours of pages", it)
-        }
-        if (!override) {
-            (OVERRIDE_COLORS.keys + DOCUMENT_COLOR_USE + USE_SYSTEM_COLORS).forEach {
-                engine.clearBrowserUserPref(it, onSuccess = {}, onError = onError)
+    // Only migrate profiles that used the removed simplified mode. Otherwise leave custom Gecko
+    // colour and accessibility preferences alone.
+    private fun clearLegacyColors(engine: Engine) {
+        if (settings.rufoxSiteDarkMode != "colors" || clearingLegacyColors) return
+        clearingLegacyColors = true
+        var remaining = LEGACY_COLOR_PREFS.size
+        var failed = false
+        fun complete(error: Throwable?) {
+            if (this.engine !== engine) return
+            if (error != null) {
+                failed = true
+                logger.warn("Could not remove the legacy site colour override", error)
             }
-            return
-        }
-        engine.setBrowserPref(
-            USE_SYSTEM_COLORS,
-            false,
-            Branch.USER,
-            onSuccess = {},
-            onError = onError,
-        )
-        OVERRIDE_COLORS.forEach { (pref, color) ->
-            engine.setBrowserPref(pref, color, Branch.USER, onSuccess = {}, onError = onError)
-        }
-        engine.setBrowserPref(
-            DOCUMENT_COLOR_USE,
-            ALWAYS_OVERRIDE,
-            Branch.USER,
-            onSuccess = {},
-            onError = onError,
-        )
-    }
-
-    private fun install(engine: Engine) {
-        engine.installBuiltInWebExtension(
-            id = EXTENSION_ID,
-            url = EXTENSION_URL,
-            onSuccess = { extension ->
-                extension.registerBackgroundMessageHandler(NATIVE_APP, messageHandler)
-            },
-            onError = { throwable -> logger.error("Could not install Dark Reader", throwable) },
-        )
-    }
-
-    private fun uninstall(engine: Engine) {
-        port = null
-        engine.listInstalledWebExtensions(
-            onSuccess = { extensions: List<WebExtension> ->
-                extensions
-                    .firstOrNull { it.id == EXTENSION_ID }
-                    ?.let { engine.uninstallWebExtension(it) }
+            if (--remaining != 0) return
+            clearingLegacyColors = false
+            if (!failed && settings.rufoxSiteDarkMode == "colors") {
+                settings.rufoxSiteDarkMode = RufoxSiteDarkMode.DARK.id
             }
-        )
+        }
+        LEGACY_COLOR_PREFS.forEach { pref ->
+            engine.clearBrowserUserPref(pref, onSuccess = { complete(null) }, onError = ::complete)
+        }
+    }
+
+    private fun shouldRecolorSites(): Boolean = requestsDarkSites() && recolorSites
+
+    // Installing and uninstalling are asynchronous. Reconcile again after completion so quick
+    // toggles or Android theme changes cannot leave the extension in the opposite state.
+    private fun syncDarkReader(engine: Engine) {
+        val enabled = shouldRecolorSites()
+        if (updatingDarkReader || enabled == appliedDarkReader) return
+        updatingDarkReader = true
+        fun complete(error: Throwable? = null) {
+            if (this.engine !== engine) return
+            updatingDarkReader = false
+            if (error != null) {
+                appliedDarkReader = null
+                logger.warn("Could not update Dark Reader", error)
+            } else {
+                appliedDarkReader = enabled
+            }
+            if (shouldRecolorSites() != enabled) syncDarkReader(engine)
+        }
+
+        if (enabled) {
+            engine.installBuiltInWebExtension(
+                id = EXTENSION_ID,
+                url = EXTENSION_URL,
+                onSuccess = { extension ->
+                    if (this.engine === engine) {
+                        extension.registerBackgroundMessageHandler(NATIVE_APP, messageHandler)
+                    }
+                    complete()
+                },
+                onError = ::complete,
+            )
+        } else {
+            engine.listInstalledWebExtensions(
+                onSuccess = { extensions: List<WebExtension> ->
+                    if (this.engine === engine) {
+                        val installed = extensions.firstOrNull { it.id == EXTENSION_ID }
+                        if (installed == null) {
+                            complete()
+                        } else {
+                            engine.uninstallWebExtension(
+                                installed,
+                                onSuccess = {
+                                    if (this.engine === engine) port = null
+                                    complete()
+                                },
+                                onError = { _, error -> complete(error) },
+                            )
+                        }
+                    }
+                },
+                onError = ::complete,
+            )
+        }
     }
 
     private fun sendExceptions() {
@@ -310,20 +328,15 @@ class RufoxDarkModeController(
         private const val CONTENT_LIGHT = 1
         private const val UNSET = -1
         private const val RESIST_FINGERPRINTING = "privacy.resistFingerprinting"
-        private const val DOCUMENT_COLOR_USE = "browser.display.document_color_use"
-        private const val USE_SYSTEM_COLORS = "browser.display.use_system_colors"
-        private const val ALWAYS_OVERRIDE = 2
-        private val OVERRIDE_COLORS =
-            listOf("", ".dark")
-                .flatMap { suffix ->
-                    listOf(
-                        "browser.display.foreground_color$suffix" to "#e6e1e5",
-                        "browser.display.background_color$suffix" to "#1c1b1f",
-                        "browser.anchor_color$suffix" to "#d0bcff",
-                        "browser.visited_color$suffix" to "#ccc2dc",
+        private val LEGACY_COLOR_PREFS =
+            listOf("browser.display.document_color_use", "browser.display.use_system_colors") +
+                listOf(
+                        "browser.display.foreground_color",
+                        "browser.display.background_color",
+                        "browser.anchor_color",
+                        "browser.visited_color",
                     )
-                }
-                .toMap()
+                    .flatMap { listOf(it, "$it.dark") }
 
         private val PORT = Regex("[0-9]{1,5}")
 
@@ -363,12 +376,8 @@ class RufoxDarkModeController(
     }
 }
 
-internal fun siteColorSchemeOverride(
+internal fun siteUsesDarkTheme(
     mode: RufoxSiteDarkMode,
+    deviceIsDark: Boolean,
     excluded: Boolean,
-): PreferredColorScheme? =
-    when {
-        excluded -> PreferredColorScheme.Light
-        mode == RufoxSiteDarkMode.APP -> null
-        else -> PreferredColorScheme.Dark
-    }
+): Boolean = mode == RufoxSiteDarkMode.DARK && deviceIsDark && !excluded

@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
@@ -55,9 +60,7 @@ import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.settings.rufox.RufoxEditHostDialog
 import org.mozilla.fenix.theme.FirefoxTheme
 
-/**
- * Settings screen for dark mode on websites: the mode and the sites excluded from forced dark mode.
- */
+/** Settings screen for site color scheme, optional Dark Reader, and site exceptions. */
 class RufoxDarkModeFragment : Fragment(), SystemInsetsPaddedFragment {
 
     override fun onCreateView(
@@ -71,6 +74,7 @@ class RufoxDarkModeFragment : Fragment(), SystemInsetsPaddedFragment {
             setContent {
                 FirefoxTheme {
                     var mode by remember { mutableStateOf(controller.mode) }
+                    var recolorSites by remember { mutableStateOf(controller.recolorSites) }
                     var exceptions by remember { mutableStateOf(controller.exceptions.sorted()) }
                     var resistsFingerprinting by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) {
@@ -78,11 +82,16 @@ class RufoxDarkModeFragment : Fragment(), SystemInsetsPaddedFragment {
                     }
                     RufoxDarkModeScreen(
                         mode = mode,
+                        recolorSites = recolorSites,
                         resistsFingerprinting = resistsFingerprinting,
                         exceptions = exceptions,
                         onModeSelected = {
                             controller.setMode(it)
                             mode = it
+                        },
+                        onRecolorSitesChanged = {
+                            controller.setRecolorSites(it)
+                            recolorSites = it
                         },
                         onAddException = { host ->
                             val added = RufoxDarkModeController.normalizeHost(host) != null
@@ -115,9 +124,11 @@ class RufoxDarkModeFragment : Fragment(), SystemInsetsPaddedFragment {
 @Composable
 private fun RufoxDarkModeScreen(
     mode: RufoxSiteDarkMode,
+    recolorSites: Boolean,
     resistsFingerprinting: Boolean,
     exceptions: List<String>,
     onModeSelected: (RufoxSiteDarkMode) -> Unit,
+    onRecolorSitesChanged: (Boolean) -> Unit,
     onAddException: (String) -> Boolean,
     onRemoveException: (String) -> Unit,
     onEditException: (old: String, new: String) -> Unit,
@@ -138,7 +149,7 @@ private fun RufoxDarkModeScreen(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        if (resistsFingerprinting && mode != RufoxSiteDarkMode.APP) {
+        if (resistsFingerprinting && mode == RufoxSiteDarkMode.DARK) {
             item(key = "rfp-warning") {
                 Text(
                     text = stringResource(R.string.rufox_dark_mode_rfp_warning),
@@ -155,30 +166,55 @@ private fun RufoxDarkModeScreen(
                 )
             }
         }
-        items(RufoxSiteDarkMode.entries, key = { it.id }) { option ->
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .selectable(
-                            selected = option == mode,
-                            role = Role.RadioButton,
-                            onClick = { onModeSelected(option) },
+        item(key = "site-theme-modes") {
+            Column(modifier = Modifier.selectableGroup()) {
+                RufoxSiteDarkMode.entries.forEach { option ->
+                    Row(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .selectable(
+                                    selected = option == mode,
+                                    role = Role.RadioButton,
+                                    onClick = { onModeSelected(option) },
+                                )
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = option == mode, onClick = null)
+                        SiteThemeText(
+                            title = stringResource(option.title),
+                            description = stringResource(option.description),
+                            modifier = Modifier.weight(1f).padding(start = 16.dp),
                         )
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = option == mode, onClick = null)
-                Column(modifier = Modifier.padding(start = 16.dp)) {
-                    Text(
-                        text = stringResource(option.title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    }
+                }
+            }
+        }
+
+        if (mode == RufoxSiteDarkMode.DARK) {
+            item(key = "site-theme-recolor") {
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .padding(start = 32.dp, end = 16.dp, top = 4.dp)
+                            .clip(MaterialTheme.shapes.extraLarge)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .toggleable(
+                                value = recolorSites,
+                                role = Role.Switch,
+                                onValueChange = onRecolorSitesChanged,
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SiteThemeText(
+                        title = stringResource(R.string.rufox_dark_mode_recolor),
+                        description = stringResource(R.string.rufox_dark_mode_recolor_desc),
+                        modifier = Modifier.weight(1f).padding(end = 16.dp),
                     )
-                    Text(
-                        text = stringResource(option.description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Switch(checked = recolorSites, onCheckedChange = null)
                 }
             }
         }
@@ -264,7 +300,24 @@ private fun RufoxDarkModeScreen(
     }
 }
 
+@Composable
+private fun SiteThemeText(title: String, description: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** Shows international domains (.рф and others) in their own letters, not punycode. */
 private fun displayHost(host: String): String = runCatching {
     IDN.toUnicode(host)
-}.getOrDefault(host)
+}
+    .getOrDefault(host)

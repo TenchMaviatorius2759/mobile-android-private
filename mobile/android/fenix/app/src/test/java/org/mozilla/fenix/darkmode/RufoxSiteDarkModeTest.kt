@@ -4,25 +4,38 @@
 
 package org.mozilla.fenix.darkmode
 
-import mozilla.components.concept.engine.mediaquery.PreferredColorScheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RufoxSiteDarkModeTest {
     @Test
-    fun `excluded sites request light even when following the app theme`() {
-        RufoxSiteDarkMode.entries.forEach { mode ->
-            assertEquals(PreferredColorScheme.Light, siteColorSchemeOverride(mode, excluded = true))
-        }
+    fun `dark mode follows the device and respects exceptions`() {
+        assertTrue(siteUsesDarkTheme(RufoxSiteDarkMode.DARK, deviceIsDark = true, excluded = false))
+        assertFalse(
+            siteUsesDarkTheme(RufoxSiteDarkMode.DARK, deviceIsDark = false, excluded = false)
+        )
+        assertFalse(siteUsesDarkTheme(RufoxSiteDarkMode.DARK, deviceIsDark = true, excluded = true))
     }
 
     @Test
-    fun `removing exception restores the scheme selected for other sites`() {
-        RufoxSiteDarkMode.entries.forEach { mode ->
-            val expected = if (mode == RufoxSiteDarkMode.APP) null else PreferredColorScheme.Dark
-            assertEquals(expected, siteColorSchemeOverride(mode, excluded = false))
+    fun `light mode always asks for light even when the device is dark`() {
+        assertFalse(
+            siteUsesDarkTheme(RufoxSiteDarkMode.LIGHT, deviceIsDark = true, excluded = false)
+        )
+        assertFalse(
+            siteUsesDarkTheme(RufoxSiteDarkMode.LIGHT, deviceIsDark = false, excluded = false)
+        )
+    }
+
+    @Test
+    fun `legacy modes follow the device`() {
+        listOf("app", "native", "force", "colors", "dark", "").forEach { value ->
+            assertEquals(RufoxSiteDarkMode.DARK, RufoxSiteDarkMode.fromId(value))
         }
+        assertEquals(RufoxSiteDarkMode.LIGHT, RufoxSiteDarkMode.fromId("light"))
     }
 
     @Test

@@ -36,7 +36,6 @@ import mozilla.components.concept.base.crash.CrashReporting
 import mozilla.components.concept.engine.DefaultSettings
 import mozilla.components.concept.engine.Engine
 import mozilla.components.concept.engine.fission.WebContentIsolationStrategy
-import mozilla.components.concept.engine.mediaquery.PreferredColorScheme
 import mozilla.components.concept.fetch.Client
 import mozilla.components.feature.automotive.CarUxRestrictionsFeature
 import mozilla.components.feature.awesomebar.provider.SessionAutocompleteProvider
@@ -168,7 +167,12 @@ class Core(
     @Suppress("UnusedPrivateProperty") private val applicationScope: CoroutineScope,
 ) {
     /** Installs or removes the bundled Dark Reader for forced dark mode on websites. */
-    val rufoxDarkMode by lazy { RufoxDarkModeController(context.components.settings, ::getAppColorScheme) }
+    val rufoxDarkMode by lazy {
+        RufoxDarkModeController(context.components.settings) {
+            (context.applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        }
+    }
     val rufoxSiteCleaner by lazy {
         RufoxSiteCleaner(
             engine = { engine },
@@ -189,7 +193,7 @@ class Core(
                 testingModeEnabled = false,
                 trackingProtectionPolicy = trackingProtectionPolicyFactory.createTrackingProtectionPolicy(),
                 historyTrackingDelegate = HistoryDelegate(lazyHistoryStorage),
-                preferredColorScheme = getPreferredColorScheme(),
+                preferredColorScheme = rufoxDarkMode.preferredColorScheme(),
                 automaticFontSizeAdjustment = context.components.settings.shouldUseAutoSize,
                 fontInflationEnabled = context.components.settings.shouldUseAutoSize,
                 suspendMediaWhenInactive = false,
@@ -748,22 +752,6 @@ class Core(
     private val lazySecurePrefs = lazy { getSecureAbove22Preferences() }
     val trackingProtectionPolicyFactory =
         TrackingProtectionPolicyFactory(context.components.settings, context.resources)
-
-    /** Sets Preferred Color scheme based on Dark/Light Theme Settings or Current Configuration */
-    fun getPreferredColorScheme(): PreferredColorScheme = rufoxDarkMode.preferredColorScheme()
-
-    private fun getAppColorScheme(): PreferredColorScheme {
-        val inDark =
-            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
-        val settings = context.components.settings
-        return when {
-            settings.shouldUseDarkTheme || settings.shouldUseOledTheme -> PreferredColorScheme.Dark
-            settings.shouldUseLightTheme -> PreferredColorScheme.Light
-            inDark -> PreferredColorScheme.Dark
-            else -> PreferredColorScheme.Light
-        }
-    }
 
     /** Gets a [SearchEngineSelectorConfig] for the app and device. */
     private fun getSearchEngineSelectorConfig(): SearchEngineSelectorConfig? {

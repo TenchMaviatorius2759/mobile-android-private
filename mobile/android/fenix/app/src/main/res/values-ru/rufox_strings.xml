@@ -185,15 +185,15 @@
     <string name="rufox_app_theme">Тема приложения</string>
     <string name="rufox_site_theme">Тема сайтов</string>
     <string name="rufox_site_theme_item">Тёмная тема</string>
-    <string name="rufox_dark_mode_rfp_warning">В about:config включена privacy.resistFingerprinting. Она сообщает всем сайтам, что у вас светлая тема, поэтому тёмная тема сайтов не включится. Выключите её, если тёмная тема важнее.</string>
+    <string name="rufox_dark_mode_rfp_warning">Защита от цифрового отпечатка (privacy.resistFingerprinting) может сообщать сайтам, что используется светлая тема.</string>
     <string name="rufox_dark_mode_title">Тема сайтов</string>
-    <string name="rufox_dark_mode_summary">Просить у сайтов тёмную тему или затемнять их</string>
-    <string name="rufox_dark_mode_app">Как у приложения</string>
-    <string name="rufox_dark_mode_app_desc">Сайт тёмный, когда тёмный сам Rufox. Так же работает Firefox.</string>
-    <string name="rufox_dark_mode_native">Всегда просить тёмную тему</string>
-    <string name="rufox_dark_mode_native_desc">Сайты с тёмной темой всегда её включают. Сайты без неё остаются светлыми.</string>
-    <string name="rufox_dark_mode_force">Тёмная везде</string>
-    <string name="rufox_dark_mode_force_desc">Сначала Rufox просит сайт включить свою тёмную тему. Если страница остаётся светлой, её затемняет Dark Reader. Если оформление сломалось, добавьте сайт в исключения.</string>
+    <string name="rufox_dark_mode_summary">Настройте светлую и тёмную темы сайтов</string>
+    <string name="rufox_dark_mode_light">Светлая</string>
+    <string name="rufox_dark_mode_light_desc">Запрашивать светлую тему сайта, если она у него есть.</string>
+    <string name="rufox_dark_mode_dark">Тёмная</string>
+    <string name="rufox_dark_mode_dark_desc">Если в Android включена тёмная тема, использовать тёмную тему сайта. Если у сайта её нет, он останется светлым.</string>
+    <string name="rufox_dark_mode_recolor">Перекрашивать сайты в тёмный</string>
+    <string name="rufox_dark_mode_recolor_desc">Когда в Android включена тёмная тема, Dark Reader затемняет сайты, которые остались светлыми.</string>
     <string name="rufox_dark_mode_exceptions">Исключения</string>
     <string name="rufox_dark_mode_exceptions_desc">Rufox запрашивает светлую тему на этих сайтах и их поддоменах и не применяет Dark Reader. Тема, выбранная на самом сайте, не меняется.</string>
     <string name="rufox_dark_mode_add">Добавить</string>
@@ -421,6 +421,4 @@
     <string name="rufox_menu_edit_title">Правка меню</string>
     <string name="rufox_menu_edit_done">Готово</string>
     <string name="rufox_menu_edit_hint">Перетаскивайте плитки и разделы, скрывайте лишнее</string>
-    <string name="rufox_dark_mode_colors">Перекрашивать страницы (упрощённо)</string>
-    <string name="rufox_dark_mode_colors_desc">Сам движок рисует любую страницу светлым текстом на тёмном фоне, без расширения. Свои цвета и акценты сайта пропадают, картинки остаются. Сайты из исключений не трогаются.</string>
 </resources>

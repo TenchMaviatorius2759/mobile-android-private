@@ -576,7 +576,7 @@ private class FileListItemParameterProvider :
                         id = "12",
                         fileName = "File 12",
                         url = "https://example.com/file12",
-                        description = "5 MB / 10 MB • pending",
+                        description = "5 MB / 10 MB",
                         displayedShortUrl = "example.com",
                         contentType = "application/zip",
                         status = FileItem.Status.Downloading(progress = 0.5f),

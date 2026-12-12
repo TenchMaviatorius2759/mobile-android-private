@@ -769,7 +769,7 @@ private class DownloadsScreenPreviewModelParameterProvider :
                             id = "5",
                             fileName = "File 5",
                             url = "https://example.com/file5",
-                            description = "5 MB / 10 MB • pending",
+                            description = "5 MB / 10 MB",
                             directoryPath = "/storage/emulated/0/Download",
                             displayedShortUrl = "example.com",
                             contentType = "application/zip",
