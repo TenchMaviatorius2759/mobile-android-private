@@ -337,6 +337,7 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler, SystemIns
                         appStore = rootView.context.components.appStore,
                         onTranslationStatusUpdate = {},
                         onShowTranslationsDialog = ::openTranslationsDialogFromToolbar,
+                        rufoxTranslator = rootView.context.components.core.rufoxPageTranslator,
                         navController = findNavController(),
                     ),
                 owner = this,

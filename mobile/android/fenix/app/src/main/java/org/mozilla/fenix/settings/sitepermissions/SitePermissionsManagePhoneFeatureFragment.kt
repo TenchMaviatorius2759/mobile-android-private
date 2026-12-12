@@ -36,6 +36,7 @@ import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.settings.PhoneFeature
 import org.mozilla.fenix.settings.PhoneFeature.AUTOPLAY_AUDIBLE
 import org.mozilla.fenix.settings.PhoneFeature.AUTOPLAY_INAUDIBLE
+import org.mozilla.fenix.settings.rufox.styleRufoxSettingsRows
 import org.mozilla.fenix.settings.setStartCheckedIndicator
 import org.mozilla.fenix.theme.ThemeManager
 import org.mozilla.fenix.utils.Settings
@@ -75,6 +76,7 @@ class SitePermissionsManagePhoneFeatureFragment : Fragment(), SystemInsetsPadded
         initSecondRadio()
         initThirdRadio()
         initFourthRadio()
+        styleRufoxSettingsRows(binding.askToAllowRadio, binding.blockRadio, binding.thirdRadio, binding.fourthRadio)
         bindBlockedByAndroidContainer()
 
         return binding.root

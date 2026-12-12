@@ -60,6 +60,7 @@ constructor(
         }
 
         binding.checkbox.setOnCheckedChangeListener { _, isChecked ->
+            isActivated = isChecked
             onCheckListener?.invoke(isChecked)
         }
 

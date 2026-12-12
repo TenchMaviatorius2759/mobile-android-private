@@ -198,7 +198,7 @@ object SettingsSelectors : SelectorContainer {
     val TRANSLATIONS_BUTTON =
         Selector(
             strategy = SelectorStrategy.UIAUTOMATOR_WITH_TEXT,
-            value = getStringResource(R.string.preferences_translations),
+            value = getStringResource(R.string.rufox_translator_title),
             description = "the Translations button",
         )
 

@@ -10,8 +10,15 @@
 
 (() => {
   const SAMPLE_CHARS = 4000;
+  const MAX_NODES = 1200;
   const MIN_LETTERS = 40;
-  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "CODE", "PRE", "TEXTAREA"]);
+  const DOMINANT_FRACTION = 0.6;
+  const MAIN = "main, [role='main'], article";
+  const IGNORE = "nav, aside, footer, [role='navigation'], [hidden], [aria-hidden='true'], " +
+    "script, style, noscript, template, code, pre, textarea, [contenteditable='true'], #rufox-translate-banner";
+  const NON_LATIN = new Set(["ru", "uk", "be", "bg", "sr", "mk", "kk", "zh", "ja", "ko", "ar", "he", "el"]);
+  const NON_CYRILLIC = new Set(["en", "fi", "de", "fr", "it", "es", "pt", "pl", "tr", "nl", "sv"]);
+  const CYRILLIC = new Set(["ru", "uk", "be", "bg", "sr", "mk", "kk", "ky", "mn"]);
 
   // Letters that only some Cyrillic languages use.
   const CYRILLIC_MARKERS = {
@@ -23,66 +30,67 @@
     bg: /[ъЪ]/gu,
   };
 
-  function sampleText() {
-    const body = document.body;
-    if (!body) {
-      return "";
-    }
-    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, {
-      acceptNode(node) {
-        const parent = node.parentElement;
-        return parent && !SKIP_TAGS.has(parent.tagName) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-      },
-    });
+  function sampleText(root) {
+    if (!root) return "";
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let text = "";
-    while (text.length < SAMPLE_CHARS && walker.nextNode()) {
-      text += walker.currentNode.nodeValue + " ";
+    let visited = 0;
+    while (text.length < SAMPLE_CHARS && visited++ < MAX_NODES && walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.parentElement?.closest(IGNORE)) continue;
+      text += node.nodeValue.slice(0, SAMPLE_CHARS - text.length) + " ";
     }
-    return text.slice(0, SAMPLE_CHARS);
+    return text;
+  }
+
+  function code(tag) {
+    const language = (tag || "").trim().toLowerCase().split(/[-_]/)[0];
+    return /^[a-z]{2,3}$/.test(language) && !["und", "mul"].includes(language) ? language : "";
   }
 
   function count(text, pattern) {
     return (text.match(pattern) || []).length;
   }
 
-  function cyrillicLanguage(text) {
-    const scores = {};
-    for (const [lang, pattern] of Object.entries(CYRILLIC_MARKERS)) {
-      scores[lang] = count(text, pattern);
-    }
-    const best = Object.entries(scores)
-      .filter(([lang]) => lang !== "bg")
-      .sort((a, b) => b[1] - a[1])[0];
-    if (best && best[1] > 0) {
-      return best[0];
-    }
-    // Bulgarian has none of the letters above but uses ъ a lot.
-    return scores.bg > 0 ? "bg" : "ru";
+  function cyrillicLanguage(text, declared) {
+    const scores = Object.entries(CYRILLIC_MARKERS)
+      .map(([lang, pattern]) => [lang, count(text, pattern)])
+      .sort((a, b) => b[1] - a[1]);
+    const [best, hits] = scores[0];
+    if (hits >= 2 && hits >= scores[1][1] * 2) return best;
+    if (CYRILLIC.has(declared)) return declared;
+    return hits > 0 && best === "ru" ? "ru" : "";
   }
 
   function detect() {
-    const declared = (document.documentElement.lang || "").trim().toLowerCase().split(/[-_]/)[0];
-    const text = sampleText();
+    const main = document.querySelector(MAIN);
+    const mainText = sampleText(main);
+    const useMain = count(mainText, /\p{L}/gu) >= MIN_LETTERS;
+    const text = useMain ? mainText : sampleText(document.body);
+    const declared = code(useMain ? main.closest("[lang]")?.lang : document.documentElement.lang);
     const letters = count(text, /\p{L}/gu);
-    if (letters < MIN_LETTERS) {
-      return /^[a-z]{2,3}$/.test(declared) ? declared : "";
-    }
+    if (letters < MIN_LETTERS) return { language: declared, sparse: true };
+
     const cyrillic = count(text, /\p{Script=Cyrillic}/gu);
     const latin = count(text, /\p{Script=Latin}/gu);
-    if (cyrillic / letters > 0.5) {
-      return cyrillicLanguage(text);
+    if (cyrillic / letters >= DOMINANT_FRACTION) {
+      return { language: cyrillicLanguage(text, declared) };
     }
-    // Text in Latin letters: the lang attribute is the best guess we have, unless it
-    // names a language written in another script.
-    if (latin / letters > 0.5) {
-      const nonLatin = new Set(["ru", "uk", "be", "bg", "sr", "mk", "kk", "zh", "ja", "ko", "ar", "he", "el"]);
-      return /^[a-z]{2,3}$/.test(declared) && !nonLatin.has(declared) ? declared : "";
+    if (latin / letters >= DOMINANT_FRACTION) {
+      return { language: NON_LATIN.has(declared) ? "" : declared };
     }
-    return /^[a-z]{2,3}$/.test(declared) ? declared : "";
+    if ((latin + cyrillic) / letters >= DOMINANT_FRACTION) return { language: "mul" };
+    return { language: NON_CYRILLIC.has(declared) || CYRILLIC.has(declared) ? "" : declared };
   }
 
-  const lang = detect();
-  if (lang) {
-    browser.runtime.sendMessage({ cmd: "lang", lang }).catch(() => {});
+  function report({ language }) {
+    browser.runtime.sendMessage({ cmd: "lang", lang: language || "und" }).catch(() => {});
+  }
+
+  const first = detect();
+  if (first.sparse) {
+    setTimeout(() => report(detect()), 700);
+  } else {
+    report(first);
   }
 })();

@@ -4,8 +4,8 @@
 
 package org.mozilla.fenix.settings
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,19 +23,20 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -130,6 +131,7 @@ private fun SampleText(fontSize: Float) {
                     testTag = "sampleText"
                 },
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
             fontSize = textSize.sp,
             lineHeight = (textSize + BASE_SAMPLE_HEIGHT_LINE_DIFFERENCE).sp,
         )
@@ -152,7 +154,7 @@ private fun FontSizeSlider(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Slider(
-            value = value,
+            value = value.coerceIn(start.toFloat(), end.toFloat()),
             onValueChange = { newInput ->
                 // The slider input is continuous, but we want the value to change by 5.
                 val newSliderValue = newInput.snapToStep(start, step)
@@ -167,83 +169,67 @@ private fun FontSizeSlider(
                 },
             enabled = isEnabled,
             onValueChangeFinished = onValueChangeFinished,
+            steps = (end - start) / step - 1,
             thumb = { Thumb(isEnabled) },
-            track = { _ ->
-                // Calculate fraction of the slider that is active
-                val fraction by
-                    remember(value) {
-                        derivedStateOf {
-                            (value - start) / (end - start)
-                        }
-                    }
-
-                Track(fraction, isEnabled)
-            },
+            track = { Track(((value - start) / (end - start)).coerceIn(0f, 1f), isEnabled) },
         )
 
-        Text(
-            text = "${value.toInt()} %",
-            modifier =
-                Modifier.padding(start = 8.dp).semantics {
-                    testTagsAsResourceId = true
-                    testTag = "fontSizeSliderValue"
-                },
-        )
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shape = CircleShape,
+            modifier = Modifier.padding(start = 12.dp),
+        ) {
+            Text(
+                text = "${value.toInt()} %",
+                style = MaterialTheme.typography.labelLarge,
+                modifier =
+                    Modifier.padding(horizontal = 12.dp, vertical = 7.dp).semantics {
+                        testTagsAsResourceId = true
+                        testTag = "fontSizeSliderValue"
+                    },
+            )
+        }
     }
 }
 
 /** Rounds the value to the nearest step. */
 fun Float.snapToStep(start: Int, step: Int) = ((this - start) / step).roundToInt() * step + start
 
-/** Thumb is the draggable handle of the slider that user moves to change the value. */
 @Composable
 private fun Thumb(isEnabled: Boolean) {
-    if (isEnabled) {
-        Box(
-            modifier =
-                Modifier.padding(vertical = 6.dp).size(12.dp).background(MaterialTheme.colorScheme.primary, CircleShape)
-        )
-    } else {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-                Modifier.padding(vertical = 6.dp)
-                    .size(8.dp)
-                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                    .padding(6.dp),
-        ) {}
-    }
+    val colors = MaterialTheme.colorScheme
+    val color = if (isEnabled) colors.primary else colors.onSurfaceVariant
+    Box(modifier = Modifier.width(4.dp).height(28.dp).background(color, CircleShape))
 }
 
 @Composable
 private fun Track(fraction: Float, isEnabled: Boolean) {
-    Row(
-        modifier =
-            Modifier.fillMaxWidth()
-                .height(2.dp)
-                .background(
-                    MaterialTheme.colorScheme.surfaceContainerHighest,
-                    MaterialTheme.shapes.medium,
-                ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FilledTrack(fraction = fraction, isEnabled = isEnabled)
+    val colors = MaterialTheme.colorScheme
+    val activeColor = if (isEnabled) colors.primary else colors.onSurfaceVariant
+    val inactiveColor = if (isEnabled) colors.secondaryContainer else colors.surfaceContainerHighest
+    Canvas(modifier = Modifier.fillMaxWidth().height(12.dp)) {
+        val gap = 6.dp.toPx()
+        val progress = size.width * fraction
+        val activeEnd = progress - gap
+        val inactiveStart = progress + gap
+
+        fun segment(start: Float, end: Float, color: Color) {
+            val width = end - start
+            if (width <= 0f) return
+            val radius = minOf(size.height / 2f, width / 2f)
+            val left = if (layoutDirection == LayoutDirection.Rtl) size.width - end else start
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(left, 0f),
+                size = Size(width, size.height),
+                cornerRadius = CornerRadius(radius, radius),
+            )
+        }
+
+        segment(0f, activeEnd, activeColor)
+        segment(inactiveStart, size.width, inactiveColor)
     }
-}
-
-@Composable
-private fun FilledTrack(fraction: Float, isEnabled: Boolean) {
-    val color = if (isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
-
-    Row(
-        modifier =
-            Modifier.fillMaxWidth(fraction)
-                .height(2.dp)
-                .background(
-                    color = color,
-                    shape = MaterialTheme.shapes.medium,
-                )
-    ) {}
 }
 
 @Preview

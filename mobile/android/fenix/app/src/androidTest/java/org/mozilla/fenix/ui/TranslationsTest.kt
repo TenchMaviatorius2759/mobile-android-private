@@ -306,8 +306,8 @@ class TranslationsTest {
                 clickNeverTranslateThisSiteRemoveButton("${firstTestPage.url.scheme}://${firstTestPage.url.authority}")
                 verifyDeleteNeverTranslateThisSiteDialog("${firstTestPage.url.scheme}://${firstTestPage.url.authority}")
                 clickConfirmDeleteNeverTranslateThisSiteDialog()
+                closeSiteExclusionsDialog()
             }
-            .goBackToTranslationSettingsSubMenu {}
             .goBackToTranslationOptionSheet {
                 verifyAlwaysOfferToTranslateOptionIsChecked(isChecked = true)
                 verifyTheNeverTranslateThisSiteOptionIsChecked(isChecked = false)

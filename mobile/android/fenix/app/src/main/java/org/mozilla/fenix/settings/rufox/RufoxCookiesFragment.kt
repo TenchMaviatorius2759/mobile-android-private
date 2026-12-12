@@ -26,13 +26,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,12 +48,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -61,21 +64,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mozilla.components.support.base.log.logger.Logger
+import mozilla.components.ui.icons.R as iconsR
 import org.json.JSONObject
 import org.mozilla.fenix.R
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.theme.FirefoxTheme
-import java.io.ByteArrayOutputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import mozilla.components.ui.icons.R as iconsR
 
 /**
  * @property baseDomain The registrable domain (example.co.uk) the cookies are grouped under.
@@ -97,10 +100,9 @@ internal sealed interface RufoxCookieImport {
 }
 
 /**
- * Settings → Privacy and security → Cookies: every cookie stored in normal browsing, grouped by
- * site, with search, details, deletion, a keep list, cleanup of closed sites and moving cookies
- * to and from a file. Container cookies are cleared from the Containers screen; private ones
- * vanish with the private session and are never exported.
+ * Settings → Privacy and security → Cookies: every cookie stored in normal browsing, grouped by site, with search,
+ * details, deletion, a keep list, cleanup of closed sites and moving cookies to and from a file. Container cookies are
+ * cleared from the Containers screen; private ones vanish with the private session and are never exported.
  */
 class RufoxCookiesFragment : Fragment(), SystemInsetsPaddedFragment {
 
@@ -213,9 +215,14 @@ class RufoxCookiesFragment : Fragment(), SystemInsetsPaddedFragment {
                     runCatching {
                         resolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
                             ?: error("no output stream")
-                    }.onFailure { logger.error("Could not write cookie file", it) }.isSuccess
+                    }
+                        .onFailure { logger.error("Could not write cookie file", it) }
+                        .isSuccess
                 }
-            toast(if (ok) getString(R.string.rufox_cookies_exported, count) else getString(R.string.rufox_cookies_export_failed))
+            toast(
+                if (ok) getString(R.string.rufox_cookies_exported, count)
+                else getString(R.string.rufox_cookies_export_failed)
+            )
         }
     }
 
@@ -251,8 +258,9 @@ class RufoxCookiesFragment : Fragment(), SystemInsetsPaddedFragment {
                     logger.warn("Could not read cookie file", it)
                     toast(
                         getString(
-                            if (it is FileTooLarge) R.string.rufox_cookies_import_too_large else R.string.rufox_cookies_import_unreadable,
-                        ),
+                            if (it is FileTooLarge) R.string.rufox_cookies_import_too_large
+                            else R.string.rufox_cookies_import_unreadable
+                        )
                     )
                 }
         }
@@ -308,10 +316,11 @@ class RufoxCookiesFragment : Fragment(), SystemInsetsPaddedFragment {
 
     private fun act(block: suspend () -> Unit) {
         lifecycleScope.launch {
-            runCatching { block() }.onFailure {
-                logger.error("Cookie action failed", it)
-                toast(getString(R.string.rufox_cookies_failed))
-            }
+            runCatching { block() }
+                .onFailure {
+                    logger.error("Cookie action failed", it)
+                    toast(getString(R.string.rufox_cookies_failed))
+                }
             reload()
         }
     }
@@ -320,20 +329,26 @@ class RufoxCookiesFragment : Fragment(), SystemInsetsPaddedFragment {
         val psl = requireComponents.publicSuffixList
         runCatching {
             val cookies = manager.list()
-            val baseOf = cookies.map { it.host }.distinct().associateWith { host ->
-                psl.getPublicSuffixPlusOne(host).await() ?: host
-            }
+            val baseOf =
+                cookies
+                    .map { it.host }
+                    .distinct()
+                    .associateWith { host ->
+                        psl.getPublicSuffixPlusOne(host).await() ?: host
+                    }
             cookies
                 .groupBy { baseOf[it.host] ?: it.host }
                 .map { (base, list) -> RufoxCookieSite(base, list.sortedWith(compareBy({ it.host }, { it.name }))) }
                 .sortedBy { it.baseDomain }
-        }.onSuccess {
-            sites = it
-            failed = false
-        }.onFailure {
-            logger.error("Could not list cookies", it)
-            failed = true
         }
+            .onSuccess {
+                sites = it
+                failed = false
+            }
+            .onFailure {
+                logger.error("Could not list cookies", it)
+                failed = true
+            }
     }
 
     private class FileTooLarge : Exception()
@@ -372,12 +387,14 @@ private fun RufoxCookiesScreen(
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         when {
-            failed && sites == null -> Message(R.string.rufox_cookies_failed) {
-                TextButton(onClick = onRetry) { Text(text = stringResource(R.string.rufox_cookies_retry)) }
-            }
-            sites == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            failed && sites == null ->
+                Message(R.string.rufox_cookies_failed) {
+                    TextButton(onClick = onRetry) { Text(text = stringResource(R.string.rufox_cookies_retry)) }
+                }
+            sites == null ->
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
             else -> {
                 val needle = query.trim().lowercase()
                 val visible =
@@ -395,16 +412,21 @@ private fun RufoxCookiesScreen(
                             }
                         }
                     }
-                LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
                     item(key = "autodelete") {
                         AutoDeleteRow(enabled = autoDelete, onChange = onAutoDelete)
                     }
                     item(key = "transfer") {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TextButton(
+                            FilledTonalButton(
+                                modifier = Modifier.weight(1f),
                                 onClick = {
                                     exportFiltered = needle.isNotEmpty()
                                     exporting = visible.flatMap { it.cookies }
@@ -413,7 +435,7 @@ private fun RufoxCookiesScreen(
                             ) {
                                 Text(text = stringResource(R.string.rufox_cookies_export))
                             }
-                            TextButton(onClick = onImport) {
+                            FilledTonalButton(modifier = Modifier.weight(1f), onClick = onImport) {
                                 Text(text = stringResource(R.string.rufox_cookies_import))
                             }
                         }
@@ -432,14 +454,15 @@ private fun RufoxCookiesScreen(
                             OutlinedTextField(
                                 value = query,
                                 onValueChange = { query = it },
-                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                 singleLine = true,
-                                placeholder = { Text(text = stringResource(R.string.rufox_cookies_search)) },
+                                shape = MaterialTheme.shapes.extraLarge,
+                                label = { Text(text = stringResource(R.string.rufox_cookies_search)) },
                             )
                         }
                         item(key = "summary") {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -461,7 +484,7 @@ private fun RufoxCookiesScreen(
                         item(key = "keep-hint") {
                             Text(
                                 text = stringResource(R.string.rufox_cookies_keep_hint),
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -472,7 +495,7 @@ private fun RufoxCookiesScreen(
                         item(key = "site:${site.baseDomain}") {
                             SiteRow(
                                 site = site,
-                                open = open,
+                                open = open && site.cookies.isNotEmpty(),
                                 isKept = site.baseDomain in kept,
                                 onToggle = {
                                     expanded =
@@ -490,9 +513,10 @@ private fun RufoxCookiesScreen(
                             itemsIndexed(
                                 site.cookies,
                                 key = { index, _ -> "c:${site.baseDomain}:$index" },
-                            ) { _, cookie ->
+                            ) { index, cookie ->
                                 CookieRow(
                                     cookie = cookie,
+                                    last = index == site.cookies.lastIndex,
                                     onClick = { details = cookie },
                                     onRemove = { onRemoveCookie(cookie) },
                                 )
@@ -542,26 +566,37 @@ private fun RufoxCookiesScreen(
     }
 
     when (importStep) {
-        is RufoxCookieImport.Locked -> UnlockDialog(
-            wrongPassword = importStep.wrongPassword,
-            onUnlock = { onUnlock(importStep.envelope, it) },
-            onDismiss = onCancelImport,
-        )
-        is RufoxCookieImport.Ready -> AlertDialog(
-            onDismissRequest = onCancelImport,
-            title = { Text(text = stringResource(R.string.rufox_cookies_import_title)) },
-            text = {
-                Text(text = stringResource(R.string.rufox_cookies_import_message, importStep.cookies.size, importStep.sites))
-            },
-            confirmButton = {
-                TextButton(onClick = { onConfirmImport(importStep.cookies) }) {
-                    Text(text = stringResource(R.string.rufox_cookies_import_action))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onCancelImport) { Text(text = stringResource(R.string.rufox_containers_cancel)) }
-            },
-        )
+        is RufoxCookieImport.Locked ->
+            UnlockDialog(
+                wrongPassword = importStep.wrongPassword,
+                onUnlock = { onUnlock(importStep.envelope, it) },
+                onDismiss = onCancelImport,
+            )
+        is RufoxCookieImport.Ready ->
+            AlertDialog(
+                onDismissRequest = onCancelImport,
+                title = { Text(text = stringResource(R.string.rufox_cookies_import_title)) },
+                text = {
+                    Text(
+                        text =
+                            stringResource(
+                                R.string.rufox_cookies_import_message,
+                                importStep.cookies.size,
+                                importStep.sites,
+                            )
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { onConfirmImport(importStep.cookies) }) {
+                        Text(text = stringResource(R.string.rufox_cookies_import_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onCancelImport) {
+                        Text(text = stringResource(R.string.rufox_containers_cancel))
+                    }
+                },
+            )
         null -> Unit
     }
 }
@@ -576,9 +611,10 @@ private sealed interface Confirm {
 private fun AutoDeleteRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable { onChange(!enabled) }
+            Modifier.fillMaxWidth()
+                .clip(MaterialTheme.shapes.extraLarge)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -594,7 +630,7 @@ private fun AutoDeleteRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = enabled, onCheckedChange = onChange)
+        Switch(checked = enabled, onCheckedChange = null)
     }
 }
 
@@ -608,8 +644,9 @@ private fun RemoveDialog(what: Confirm, onRemove: (everything: Boolean) -> Unit,
                 text =
                     when (what) {
                         Confirm.All -> stringResource(R.string.rufox_cookies_remove_all_title)
-                        is Confirm.Site -> stringResource(R.string.rufox_cookies_remove_site_title, what.site.baseDomain)
-                    },
+                        is Confirm.Site ->
+                            stringResource(R.string.rufox_cookies_remove_site_title, what.site.baseDomain)
+                    }
             )
         },
         text = {
@@ -621,8 +658,8 @@ private fun RemoveDialog(what: Confirm, onRemove: (everything: Boolean) -> Unit,
                                 R.string.rufox_cookies_remove_all_message
                             } else {
                                 R.string.rufox_cookies_remove_site_message
-                            },
-                        ),
+                            }
+                        )
                 )
                 if (what is Confirm.Site) {
                     CheckRow(
@@ -634,7 +671,9 @@ private fun RemoveDialog(what: Confirm, onRemove: (everything: Boolean) -> Unit,
             }
         },
         confirmButton = {
-            TextButton(onClick = { onRemove(everything) }) { Text(text = stringResource(R.string.rufox_cookies_remove)) }
+            TextButton(onClick = { onRemove(everything) }) {
+                Text(text = stringResource(R.string.rufox_cookies_remove))
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.rufox_containers_cancel)) }
@@ -777,16 +816,18 @@ private fun SiteRow(
 ) {
     Row(
         modifier =
-            Modifier
-                .fillMaxWidth()
+            Modifier.fillMaxWidth()
+                .padding(top = 8.dp)
+                .clip(rufoxSettingsSegmentShape(first = true, last = !open))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .clickable(onClick = onToggle)
-                .padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter =
                 painterResource(
-                    if (open) iconsR.drawable.mozac_ic_chevron_up_24 else iconsR.drawable.mozac_ic_chevron_down_24,
+                    if (open) iconsR.drawable.mozac_ic_chevron_up_24 else iconsR.drawable.mozac_ic_chevron_down_24
                 ),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -808,7 +849,10 @@ private fun SiteRow(
         }
         IconButton(onClick = onKeep) {
             Icon(
-                painter = painterResource(if (isKept) iconsR.drawable.mozac_ic_pin_fill_24 else iconsR.drawable.mozac_ic_pin_24),
+                painter =
+                    painterResource(
+                        if (isKept) iconsR.drawable.mozac_ic_pin_fill_24 else iconsR.drawable.mozac_ic_pin_24
+                    ),
                 contentDescription =
                     stringResource(
                         if (isKept) R.string.rufox_cookies_unkeep else R.string.rufox_cookies_keep,
@@ -825,7 +869,6 @@ private fun SiteRow(
             )
         }
     }
-    HorizontalDivider(modifier = Modifier.padding(start = 52.dp))
 }
 
 private const val MIN_PASSWORD = 8
@@ -847,9 +890,14 @@ private fun Message(@StringRes text: Int, action: @Composable () -> Unit = {}) {
 }
 
 @Composable
-private fun CookieRow(cookie: RufoxCookie, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun CookieRow(cookie: RufoxCookie, last: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 52.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .clip(rufoxSettingsSegmentShape(first = false, last = last))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(onClick = onClick)
+                .padding(start = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {

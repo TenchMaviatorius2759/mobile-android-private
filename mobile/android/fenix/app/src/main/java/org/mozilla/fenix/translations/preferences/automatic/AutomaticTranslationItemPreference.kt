@@ -36,7 +36,7 @@ sealed class AutomaticTranslationOptionPreference(
         override val summaryId: List<Int> =
             listOf(
                 R.string.automatic_translation_option_offer_to_translate_summary_preference,
-                R.string.firefox,
+                R.string.rufox_translator_brand,
             ),
     ) : AutomaticTranslationOptionPreference(titleId = titleId, summaryId = summaryId)
 
@@ -46,7 +46,7 @@ sealed class AutomaticTranslationOptionPreference(
         override val summaryId: List<Int> =
             listOf(
                 R.string.automatic_translation_option_always_translate_summary_preference,
-                R.string.firefox,
+                R.string.rufox_translator_brand,
             ),
     ) : AutomaticTranslationOptionPreference(titleId = titleId, summaryId = summaryId)
 
@@ -56,7 +56,7 @@ sealed class AutomaticTranslationOptionPreference(
         override val summaryId: List<Int> =
             listOf(
                 R.string.automatic_translation_option_never_translate_summary_preference,
-                R.string.firefox,
+                R.string.rufox_translator_brand,
             ),
     ) : AutomaticTranslationOptionPreference(titleId = titleId, summaryId = summaryId)
 }

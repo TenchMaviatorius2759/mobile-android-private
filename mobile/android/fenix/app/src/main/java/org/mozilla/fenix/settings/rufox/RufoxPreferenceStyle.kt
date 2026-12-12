@@ -29,11 +29,12 @@ import com.google.android.material.R as materialR
 import java.util.Collections
 import java.util.WeakHashMap
 import org.mozilla.fenix.R
+import org.mozilla.fenix.settings.TrackingProtectionFragment
 
 /**
- * Material 3 Expressive look for every settings screen built from preferences: the items of a section
- * sit on one rounded card, split by thin gaps, with large corners at the ends of the card and small
- * ones between items. Registered once on the activity's fragment manager.
+ * Material 3 Expressive look for every settings screen built from preferences: the items of a section sit on one
+ * rounded card, split by thin gaps, with large corners at the ends of the card and small ones between items. Registered
+ * once on the activity's fragment manager.
  */
 object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
 
@@ -44,7 +45,13 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
         fragment.setDivider(null)
         fragment.preferenceScreen?.let(::alignToCard)
         if ((0 until list.itemDecorationCount).any { list.getItemDecorationAt(it) is CardDecoration }) return
-        list.addItemDecoration(CardDecoration(list.context))
+        val breakBefore =
+            if (fragment is TrackingProtectionFragment) {
+                ETP_CARD_STARTS.map(list.context::getString).toSet()
+            } else {
+                emptySet()
+            }
+        list.addItemDecoration(CardDecoration(list.context, breakBefore))
     }
 
     /** Items without an icon start their text at the card's edge instead of leaving room for one. */
@@ -57,7 +64,10 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
     }
 
     @SuppressLint("RestrictedApi")
-    private class CardDecoration(context: Context) : RecyclerView.ItemDecoration() {
+    private class CardDecoration(
+        context: Context,
+        private val breakBefore: Set<String>,
+    ) : RecyclerView.ItemDecoration() {
         private val density = context.resources.displayMetrics.density
         private val outer = OUTER_RADIUS_DP * density
         private val inner = INNER_RADIUS_DP * density
@@ -77,16 +87,21 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
                 view.outlineProvider = ViewOutlineProvider.BACKGROUND
                 return
             }
-            val first = !parent.isCard(position - 1)
-            val last = !parent.isCard(position + 1)
+            val first = parent.startsCard(position)
+            val last = parent.startsCard(position + 1)
             outRect.left = side
             outRect.right = side
             outRect.bottom = if (last) after else gap
             // Items that indent themselves with margins sit inside the card, so their ripple is not clipped to it.
             val params = view.layoutParams as? ViewGroup.MarginLayoutParams
-            val hasMargins = params != null &&
-                (params.leftMargin != 0 || params.rightMargin != 0 || params.topMargin != 0 || params.bottomMargin != 0)
-            view.outlineProvider = if (hasMargins) ViewOutlineProvider.BACKGROUND else CardOutline(first, last, outer, inner)
+            val hasMargins =
+                params != null &&
+                    (params.leftMargin != 0 ||
+                        params.rightMargin != 0 ||
+                        params.topMargin != 0 ||
+                        params.bottomMargin != 0)
+            view.outlineProvider =
+                if (hasMargins) ViewOutlineProvider.BACKGROUND else CardOutline(first, last, outer, inner)
             view.clipToOutline = !hasMargins
         }
 
@@ -95,8 +110,8 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
                 val child = parent.getChildAt(i)
                 val position = parent.getChildAdapterPosition(child)
                 if (position == RecyclerView.NO_POSITION || !parent.isCard(position)) continue
-                val first = !parent.isCard(position - 1)
-                val last = !parent.isCard(position + 1)
+                val first = parent.startsCard(position)
+                val last = parent.startsCard(position + 1)
                 val top = if (first) outer else inner
                 val bottom = if (last) outer else inner
                 // Firefox's own layouts indent or space some items with margins: the card covers them too, so
@@ -117,6 +132,12 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
                 paint.alpha = (child.alpha * FULL_ALPHA).toInt()
                 c.drawPath(path, paint)
             }
+        }
+
+        private fun RecyclerView.startsCard(position: Int): Boolean {
+            if (!isCard(position) || !isCard(position - 1)) return true
+            val adapter = adapter as? PreferenceGroupAdapter ?: return true
+            return adapter.getItem(position)?.key?.let { it in breakBefore } == true
         }
 
         private fun RecyclerView.isCard(position: Int): Boolean {
@@ -170,7 +191,20 @@ object RufoxPreferenceStyle : FragmentManager.FragmentLifecycleCallbacks() {
         }
     }
 
-    private val DECOR_LAYOUTS = setOf(R.layout.preference_spacer, R.layout.preference_divider)
+    private val ETP_CARD_STARTS =
+        listOf(
+            R.string.pref_key_tracking_protection,
+            R.string.pref_key_tracking_protection_standard_option,
+            R.string.pref_key_tracking_protection_strict_default,
+            R.string.pref_key_tracking_protection_custom_option,
+            R.string.pref_key_tracking_protection_exceptions,
+        )
+    private val DECOR_LAYOUTS =
+        setOf(
+            R.layout.preference_spacer,
+            R.layout.preference_divider,
+            R.layout.tracking_protection_learn_more_preference,
+        )
     private const val OUTER_RADIUS_DP = 24f
     private const val INNER_RADIUS_DP = 4f
     private const val SIDE_MARGIN_DP = 16f

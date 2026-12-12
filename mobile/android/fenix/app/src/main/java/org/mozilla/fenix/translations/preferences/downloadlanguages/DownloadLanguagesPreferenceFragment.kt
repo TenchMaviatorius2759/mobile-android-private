@@ -9,7 +9,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.Composable
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
 import androidx.navigation.fragment.findNavController
@@ -27,10 +26,8 @@ import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
 import org.mozilla.fenix.R
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.components
-import org.mozilla.fenix.ext.openToBrowser
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
-import org.mozilla.fenix.settings.SupportUtils
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.utils.AccessibilityUtils.moveFocusToBackNavButton
 
@@ -42,7 +39,7 @@ class DownloadLanguagesPreferenceFragment : Fragment(), SystemInsetsPaddedFragme
 
     override fun onResume() {
         super.onResume()
-        showToolbar(getString(R.string.download_languages_translations_toolbar_title_preference))
+        showToolbar(getString(R.string.rufox_translator_models))
     }
 
     @Suppress("CognitiveComplexMethod")
@@ -52,26 +49,12 @@ class DownloadLanguagesPreferenceFragment : Fragment(), SystemInsetsPaddedFragme
         savedInstanceState: Bundle?,
     ) = content {
         FirefoxTheme {
-            val learnMoreUrl =
-                SupportUtils.getSumoURLForTopic(
-                    requireContext(),
-                    SupportUtils.SumoTopic.TRANSLATIONS,
-                )
-            val downloadLanguageItemsPreference = getDownloadLanguageItemsPreference()
-
-            val engineError =
-                browserStore
-                    .observeAsComposableState { state ->
-                        state.translationEngine.engineError
-                    }
-                    .value
-
+            val engineState = browserStore.observeAsComposableState { it.translationEngine }.value
             DownloadLanguagesPreference(
-                downloadLanguageItemPreferences = downloadLanguageItemsPreference,
-                learnMoreUrl = learnMoreUrl,
+                modelItems = getDownloadLanguageItemsPreference(engineState.languageModels),
                 fileSizeFormatter = requireComponents.core.fileSizeFormatter,
-                downloadLanguagesError = engineError as? TranslationError.ModelCouldNotRetrieveError,
-                onLearnMoreClicked = { openBrowserAndLoad(learnMoreUrl) },
+                isLoading = engineState.languageModels == null,
+                hasError = engineState.engineError is TranslationError.ModelCouldNotRetrieveError,
                 onItemClick = { downloadLanguageItemPreference ->
                     if (
                         downloadLanguageItemPreference.languageModel.status == ModelState.DOWNLOADED ||
@@ -84,7 +67,11 @@ class DownloadLanguagesPreferenceFragment : Fragment(), SystemInsetsPaddedFragme
                             .navigate(
                                 DownloadLanguagesPreferenceFragmentDirections
                                     .actionDownloadLanguagesPreferenceToDownloadLanguagesDialogPreference(
-                                        modelState = downloadLanguageItemPreference.languageModel.status,
+                                        modelState = if (downloadLanguageItemPreference.languageModel.status.needsDownload()) {
+                                            ModelState.NOT_DOWNLOADED
+                                        } else {
+                                            ModelState.DOWNLOADED
+                                        },
                                         itemType = downloadLanguageItemPreference.type,
                                         languageCode = downloadLanguageItemPreference.languageModel.language?.code,
                                         languageDisplayName =
@@ -96,15 +83,7 @@ class DownloadLanguagesPreferenceFragment : Fragment(), SystemInsetsPaddedFragme
                         if (downloadLanguageItemPreference.type == DownloadLanguageItemTypePreference.AllLanguages) {
                             val options =
                                 ModelManagementOptions(
-                                    operation =
-                                        if (
-                                            downloadLanguageItemPreference.languageModel.status ==
-                                                ModelState.NOT_DOWNLOADED
-                                        ) {
-                                            ModelOperation.DOWNLOAD
-                                        } else {
-                                            ModelOperation.DELETE
-                                        },
+                                    operation = ModelOperation.DELETE,
                                     operationLevel = OperationLevel.ALL,
                                 )
                             browserStore.dispatch(TranslationsAction.ManageLanguageModelsAction(options = options))
@@ -143,7 +122,7 @@ class DownloadLanguagesPreferenceFragment : Fragment(), SystemInsetsPaddedFragme
             ModelManagementOptions(
                 languageToManage = downloadLanguageItemPreference.languageModel.language?.code,
                 operation =
-                    if (downloadLanguageItemPreference.languageModel.status == ModelState.NOT_DOWNLOADED) {
+                    if (downloadLanguageItemPreference.languageModel.status.needsDownload()) {
                         ModelOperation.DOWNLOAD
                     } else {
                         ModelOperation.DELETE
@@ -153,92 +132,45 @@ class DownloadLanguagesPreferenceFragment : Fragment(), SystemInsetsPaddedFragme
         browserStore.dispatch(TranslationsAction.ManageLanguageModelsAction(options = options))
     }
 
-    private fun openBrowserAndLoad(learnMoreUrl: String) {
-        findNavController().openToBrowser()
-        requireComponents.useCases.fenixBrowserUseCases.loadUrlOrSearch(
-            searchTermOrURL = learnMoreUrl,
-            newTab = true,
-        )
-    }
-
-    @Composable
-    private fun getDownloadLanguageItemsPreference(): List<DownloadLanguageItemPreference> {
-        val languageModels =
-            browserStore
-                .observeAsComposableState { state ->
-                    state.translationEngine.languageModels
-                }
-                .value
-                ?.toMutableList()
-        val languageItemPreferenceList = mutableListOf<DownloadLanguageItemPreference>()
-
-        languageModels?.let {
-            var allLanguagesSizeDownloaded = 0L
-
-            for (languageModel in languageModels) {
-                var size = 0L
-                languageModel.size?.let { size = it }
-
-                if (languageModel.status == ModelState.DOWNLOADED) {
-                    allLanguagesSizeDownloaded += size
-                }
-            }
-
-            addAllLanguagesDownloaded(
-                allLanguagesSizeDownloaded,
-                languageItemPreferenceList,
-            )
-
-            val iterator = languageModels.iterator()
-            while (iterator.hasNext()) {
-                val languageModel = iterator.next()
-                if (languageModel.language?.code.equals(Locale.ENGLISH.language)) {
-                    languageItemPreferenceList.add(
-                        DownloadLanguageItemPreference(
-                            languageModel = languageModel,
-                            type = DownloadLanguageItemTypePreference.PivotLanguage,
-                            enabled = allLanguagesSizeDownloaded == 0L,
-                        )
-                    )
-                    iterator.remove()
-                }
-
-                if (!languageModel.language?.code.equals(Locale.ENGLISH.language)) {
-                    languageItemPreferenceList.add(
-                        DownloadLanguageItemPreference(
-                            languageModel = languageModel,
-                            type = DownloadLanguageItemTypePreference.GeneralLanguage,
-                            enabled = languageModel.status != ModelState.DELETION_IN_PROGRESS,
-                        )
-                    )
-                }
-            }
-        }
-        return languageItemPreferenceList
-    }
-
-    private fun addAllLanguagesDownloaded(
-        allLanguagesSizeDownloaded: Long,
-        languageItemPreferenceList: MutableList<DownloadLanguageItemPreference>,
-    ) {
-        if (allLanguagesSizeDownloaded != 0L) {
-            languageItemPreferenceList.add(
-                DownloadLanguageItemPreference(
-                    languageModel =
-                        LanguageModel(
+    private fun getDownloadLanguageItemsPreference(
+        languageModels: List<LanguageModel>?,
+    ): List<DownloadLanguageItemPreference> {
+        val models = languageModels.orEmpty().filter { it.language != null }
+        val downloaded = models.filter { it.status.isStoredModel() }
+        val hasDependentModels = downloaded.any { it.language?.code != Locale.ENGLISH.language }
+        return buildList {
+            if (downloaded.isNotEmpty() && downloaded.none { it.status == ModelState.DELETION_IN_PROGRESS }) {
+                add(
+                    DownloadLanguageItemPreference(
+                        languageModel = LanguageModel(
                             status = ModelState.DOWNLOADED,
-                            size = allLanguagesSizeDownloaded,
+                            size = downloaded.sumOf { it.size ?: 0L },
                         ),
-                    type = DownloadLanguageItemTypePreference.AllLanguages,
+                        type = DownloadLanguageItemTypePreference.AllLanguages,
+                    ),
                 )
-            )
+            }
+            models.sortedBy { it.language?.localizedDisplayName }.forEach { model ->
+                val isPivot = model.language?.code == Locale.ENGLISH.language
+                add(
+                    DownloadLanguageItemPreference(
+                        languageModel = model,
+                        type = if (isPivot) {
+                            DownloadLanguageItemTypePreference.PivotLanguage
+                        } else {
+                            DownloadLanguageItemTypePreference.GeneralLanguage
+                        },
+                        enabled = !isPivot || !hasDependentModels || model.status.needsDownload(),
+                    ),
+                )
+            }
         }
     }
 
     private fun shouldShowPrefDownloadLanguageFileDialog(
-        downloadLanguageItemPreference: DownloadLanguageItemPreference
+        item: DownloadLanguageItemPreference,
     ) =
-        (downloadLanguageItemPreference.languageModel.status == ModelState.NOT_DOWNLOADED &&
+        item.languageModel.status.needsDownload() &&
             isDataSaverEnabledAndWifiDisabled &&
-            !requireComponents.settings.ignoreTranslationsDataSaverWarning)
+            !requireComponents.settings.ignoreTranslationsDataSaverWarning
 }

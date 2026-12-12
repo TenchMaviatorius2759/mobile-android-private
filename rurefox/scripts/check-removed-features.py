@@ -350,7 +350,7 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "в меню есть «Исходный код страницы»"),
 
     # Провайдеры перевода
-    (f"{SRC}/translations/settings/TranslationSettings.kt", r"RufoxTranslationProviderSection\(\)", True,
+    (f"{SRC}/translations/settings/TranslationSettings.kt", r"ProviderSection\(state\.provider,\s*onSelectProvider\)", True,
      "в настройках перевода можно выбрать провайдера"),
     (f"{SRC}/components/menu/MenuItemProvidersFactory.kt", r"RufoxExternalTranslation\.from\(", True,
      "пункт «Перевести» учитывает выбранного провайдера"),

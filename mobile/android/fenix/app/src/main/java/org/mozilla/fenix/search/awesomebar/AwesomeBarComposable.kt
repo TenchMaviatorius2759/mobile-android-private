@@ -5,14 +5,13 @@
 package org.mozilla.fenix.search.awesomebar
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -119,7 +119,6 @@ class AwesomeBarComposable(
      * [Composable] fully integrated with [BrowserStore] and [BrowserToolbarStore] that will show search suggestions
      * whenever the users edits the current query in the toolbar.
      */
-    @OptIn(ExperimentalLayoutApi::class) // for WindowInsets.isImeVisible
     @Suppress("LongMethod", "CyclomaticComplexMethod", "CognitiveComplexMethod")
     @Composable
     fun SearchSuggestions() {
@@ -155,6 +154,22 @@ class AwesomeBarComposable(
         val view = LocalView.current
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
+        val dismissOnEmptyTap by rememberUpdatedState {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+            appStore.dispatch(SearchEnded)
+            browserStore.dispatch(AwesomeBarAction.EngagementFinished(abandoned = true))
+        }
+        val emptyTapModifier =
+            Modifier.pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+                    if (up != null && (up.position - down.position).getDistance() <= viewConfiguration.touchSlop) {
+                        dismissOnEmptyTap()
+                    }
+                }
+            }
 
         LaunchedEffect(isSearchActive) {
             if (!isSearchActive) {
@@ -217,22 +232,7 @@ class AwesomeBarComposable(
                     } else {
                         MaterialTheme.colorScheme.surface
                     }
-                Box(
-                    modifier =
-                        modifier.background(suggestionsBackground).fillMaxSize().pointerInput(
-                            WindowInsets.isImeVisible
-                        ) {
-                            detectTapGestures(
-                                onPress = {
-                                    view.hideKeyboard()
-                                },
-                                onTap = {
-                                    focusManager.clearFocus()
-                                    appStore.dispatch(SearchEnded)
-                                },
-                            )
-                        }
-                ) {
+                Box(modifier = modifier.background(suggestionsBackground).fillMaxSize().then(emptyTapModifier)) {
                     val currentTabDetailsToShow =
                         when (state.query.isBlank() && showCurrentTabData) {
                             true -> state.currentTabData
@@ -271,23 +271,10 @@ class AwesomeBarComposable(
                         )
                     }
                 }
-            } else if (showScrimWhenNoSuggestions) {
-                Spacer(
-                    modifier =
-                        modifier.background(Color(MATERIAL_DESIGN_SCRIM.toColorInt())).fillMaxSize().pointerInput(
-                            WindowInsets.isImeVisible
-                        ) {
-                            detectTapGestures(
-                                onPress = {
-                                    keyboardController?.hide()
-                                },
-                                onTap = {
-                                    focusManager.clearFocus()
-                                    appStore.dispatch(SearchEnded)
-                                },
-                            )
-                        }
-                )
+            } else {
+                val background =
+                    if (showScrimWhenNoSuggestions) Color(MATERIAL_DESIGN_SCRIM.toColorInt()) else Color.Transparent
+                Spacer(modifier = modifier.background(background).fillMaxSize().then(emptyTapModifier))
             }
         }
 
