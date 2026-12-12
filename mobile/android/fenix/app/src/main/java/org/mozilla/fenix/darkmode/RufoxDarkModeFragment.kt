@@ -9,7 +9,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,16 +46,18 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
+import java.net.IDN
+import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.settings.rufox.RufoxEditHostDialog
 import org.mozilla.fenix.theme.FirefoxTheme
-import mozilla.components.ui.icons.R as iconsR
-import java.net.IDN
 
-/** Settings screen for dark mode on websites: the mode and the sites excluded from forced dark mode. */
+/**
+ * Settings screen for dark mode on websites: the mode and the sites excluded from forced dark mode.
+ */
 class RufoxDarkModeFragment : Fragment(), SystemInsetsPaddedFragment {
 
     override fun onCreateView(
@@ -96,7 +97,8 @@ class RufoxDarkModeFragment : Fragment(), SystemInsetsPaddedFragment {
                             exceptions = controller.exceptions.sorted()
                         },
                         onEditException = { old, new ->
-                            if (controller.replaceException(old, new)) exceptions = controller.exceptions.sorted()
+                            if (controller.replaceException(old, new))
+                                exceptions = controller.exceptions.sorted()
                         },
                     )
                 }
@@ -141,10 +143,12 @@ private fun RufoxDarkModeScreen(
                 Text(
                     text = stringResource(R.string.rufox_dark_mode_rfp_warning),
                     modifier =
-                        Modifier
-                            .fillMaxWidth()
+                        Modifier.fillMaxWidth()
                             .padding(16.dp)
-                            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(16.dp))
+                            .background(
+                                MaterialTheme.colorScheme.errorContainer,
+                                RoundedCornerShape(16.dp),
+                            )
                             .padding(16.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer,
@@ -154,8 +158,7 @@ private fun RufoxDarkModeScreen(
         items(RufoxSiteDarkMode.entries, key = { it.id }) { option ->
             Row(
                 modifier =
-                    Modifier
-                        .fillMaxWidth()
+                    Modifier.fillMaxWidth()
                         .selectable(
                             selected = option == mode,
                             role = Role.RadioButton,
@@ -180,70 +183,69 @@ private fun RufoxDarkModeScreen(
             }
         }
 
-        if (mode != RufoxSiteDarkMode.APP) {
-            item(key = "exceptions-header") {
-                Text(
-                    text = stringResource(R.string.rufox_dark_mode_exceptions),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+        item(key = "exceptions-header") {
+            Text(
+                text = stringResource(R.string.rufox_dark_mode_exceptions),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = stringResource(R.string.rufox_dark_mode_exceptions_desc),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        item(key = "exceptions-add") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = newHost,
+                    onValueChange = {
+                        newHost = it
+                        invalid = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    isError = invalid,
+                    placeholder = { Text(text = "example.com") },
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Done,
+                        ),
+                    keyboardActions = KeyboardActions(onDone = { add() }),
                 )
-                Text(
-                    text = stringResource(R.string.rufox_dark_mode_exceptions_desc),
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            item(key = "exceptions-add") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        value = newHost,
-                        onValueChange = {
-                            newHost = it
-                            invalid = false
-                        },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        isError = invalid,
-                        placeholder = { Text(text = "example.com") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { add() }),
-                    )
-                    TextButton(onClick = add, enabled = newHost.isNotBlank()) {
-                        Text(text = stringResource(R.string.rufox_dark_mode_add))
-                    }
+                TextButton(onClick = add, enabled = newHost.isNotBlank()) {
+                    Text(text = stringResource(R.string.rufox_dark_mode_add))
                 }
             }
-            items(exceptions, key = { "host-$it" }) { host ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { editing = host }
-                            .padding(start = 16.dp, end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = displayHost(host),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+        }
+        items(exceptions, key = { "host-$it" }) { host ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = displayHost(host),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                IconButton(onClick = { editing = host }) {
+                    Icon(
+                        painter = painterResource(iconsR.drawable.mozac_ic_edit_24),
+                        contentDescription =
+                            stringResource(R.string.rufox_ministry_domain_edit, displayHost(host)),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    IconButton(onClick = { editing = host }) {
-                        Icon(
-                            painter = painterResource(iconsR.drawable.mozac_ic_edit_24),
-                            contentDescription = stringResource(R.string.rufox_ministry_domain_edit, displayHost(host)),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    TextButton(onClick = { onRemoveException(host) }) {
-                        Text(text = stringResource(R.string.rufox_dark_mode_remove))
-                    }
+                }
+                TextButton(onClick = { onRemoveException(host) }) {
+                    Text(text = stringResource(R.string.rufox_dark_mode_remove))
                 }
             }
         }
@@ -263,4 +265,6 @@ private fun RufoxDarkModeScreen(
 }
 
 /** Shows international domains (.рф and others) in their own letters, not punycode. */
-private fun displayHost(host: String): String = runCatching { IDN.toUnicode(host) }.getOrDefault(host)
+private fun displayHost(host: String): String = runCatching {
+    IDN.toUnicode(host)
+}.getOrDefault(host)

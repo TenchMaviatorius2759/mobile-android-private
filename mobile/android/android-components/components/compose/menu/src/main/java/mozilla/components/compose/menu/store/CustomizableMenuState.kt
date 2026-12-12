@@ -34,3 +34,40 @@ internal fun CustomizableMenuState.toggleGroupVisibility(groupId: String): MenuS
         MenuStructureChanged(shown + hidden + group, hiddenGroupIds + groupId)
     }
 }
+
+internal enum class MenuGroupReorderAction {
+    MOVE_UP,
+    MOVE_DOWN,
+    HIDE,
+    SHOW,
+}
+
+internal fun CustomizableMenuState.reorderGroup(
+    groupId: String,
+    action: MenuGroupReorderAction,
+): MenuStructureChanged? {
+    val group = menuGroups.firstOrNull { it.id == groupId } ?: return null
+    if (groupId in hiddenGroupIds) {
+        return if (action == MenuGroupReorderAction.SHOW) toggleGroupVisibility(groupId) else null
+    }
+
+    val (hidden, shown) = menuGroups.partition { it.id in hiddenGroupIds }
+    return when (action) {
+        MenuGroupReorderAction.HIDE -> {
+            if (groupId in mandatoryGroupIds) return null
+            MenuStructureChanged(shown - group + group + hidden, hiddenGroupIds + groupId)
+        }
+        MenuGroupReorderAction.SHOW -> null
+        MenuGroupReorderAction.MOVE_UP,
+        MenuGroupReorderAction.MOVE_DOWN -> {
+            val current = shown.indexOf(group)
+            val direction = if (action == MenuGroupReorderAction.MOVE_UP) -1 else 1
+            val target = current + direction
+            if (target !in shown.indices) return null
+            val moved = shown.toMutableList()
+            moved.removeAt(current)
+            moved.add(target, group)
+            MenuStructureChanged(moved + hidden, hiddenGroupIds)
+        }
+    }
+}

@@ -21,4 +21,12 @@
   <string name="mozac_menu_customize_drag_to_hide">Перетащите сюда разделы, чтобы скрыть</string>
   <!-- Button text to reset the menu to default configuration -->
   <string name="mozac_menu_customize_reset_to_default">Восстановить по умолчанию</string>
+  <!-- Actions offered when a menu item’s drag handle is held. -->
+  <string name="mozac_menu_reorder_title">Перемещение элементов в меню</string>
+  <string name="mozac_menu_reorder_action_up">Переместить вверх</string>
+  <string name="mozac_menu_reorder_action_down">Переместить вниз</string>
+  <string name="mozac_menu_reorder_action_hide">Скрыть пункт</string>
+  <string name="mozac_menu_reorder_action_show">Показать пункт</string>
+  <string name="mozac_menu_reorder_handle">Переместить: %1$s</string>
+  <string name="mozac_menu_reorder_close">Закрыть</string>
 </resources>

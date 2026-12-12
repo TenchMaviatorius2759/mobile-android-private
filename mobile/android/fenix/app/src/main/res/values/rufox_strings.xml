@@ -195,11 +195,11 @@
     <string name="rufox_dark_mode_force">Dark everywhere</string>
     <string name="rufox_dark_mode_force_desc">Rufox first asks the site to use its own dark theme. If the page stays light, Dark Reader darkens it. If the page looks wrong, add the site to exceptions.</string>
     <string name="rufox_dark_mode_exceptions">Exceptions</string>
-    <string name="rufox_dark_mode_exceptions_desc">These sites are not darkened. Subdomains are included.</string>
+    <string name="rufox_dark_mode_exceptions_desc">Rufox asks these sites and their subdomains for a light theme and does not apply Dark Reader. A theme chosen on the site itself is unchanged.</string>
     <string name="rufox_dark_mode_add">Add</string>
     <string name="rufox_dark_mode_remove">Remove</string>
     <string name="rufox_dark_mode_site_disable">Light theme on this site</string>
-    <string name="rufox_dark_mode_site_enable">Dark theme on this site</string>
+    <string name="rufox_dark_mode_site_enable">Use browser theme on this site</string>
     <string name="pref_key_rufox_ministry_certs" translatable="false">pref_key_rufox_ministry_certs</string>
     <string name="rufox_ministry_domain_edit">Edit %1$s</string>
     <string name="rufox_ministry_domain_edit_title">Edit domain</string>

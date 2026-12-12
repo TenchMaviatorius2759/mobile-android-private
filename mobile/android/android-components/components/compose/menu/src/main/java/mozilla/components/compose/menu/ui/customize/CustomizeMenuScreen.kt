@@ -6,6 +6,7 @@ package mozilla.components.compose.menu.ui.customize
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -38,6 +42,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,6 +57,7 @@ import kotlinx.coroutines.isActive
 import mozilla.components.compose.base.button.OutlinedButton
 import mozilla.components.compose.base.button.TextButton
 import mozilla.components.compose.base.text.Text
+import mozilla.components.compose.base.text.value
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.menu.R
 import mozilla.components.compose.menu.data.MenuItemTitle
@@ -55,6 +67,8 @@ import mozilla.components.compose.menu.store.CustomizableMenuAction.MenuStructur
 import mozilla.components.compose.menu.store.CustomizableMenuState
 import mozilla.components.compose.menu.store.CustomizableMenuStore
 import mozilla.components.compose.menu.store.MenuEvent
+import mozilla.components.compose.menu.store.MenuGroupReorderAction
+import mozilla.components.compose.menu.store.reorderGroup
 import mozilla.components.compose.menu.store.toggleGroupVisibility
 import mozilla.components.compose.menu.ui.MenuItemIconRes
 import mozilla.components.lib.state.ext.observeAsComposableState
@@ -80,6 +94,7 @@ fun CustomizeMenuContent(
 ) {
     val scrollState = rememberScrollState()
     val dragState = remember { SectionDragState() }
+    var actionsForGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     val density = LocalDensity.current
     LaunchedEffect(dragState.dragged) {
         if (dragState.dragged == null) return@LaunchedEffect
@@ -160,6 +175,10 @@ fun CustomizeMenuContent(
                 isHidden = false,
                 onDrop = onDrop,
                 onToggleVisibility = toggleVisibility,
+                actionsForGroupId = actionsForGroupId,
+                menuState = menuState,
+                onOpenActions = { actionsForGroupId = it },
+                onReorderAction = { id, action -> store.state.reorderGroup(id, action)?.let(store::dispatch) },
             )
 
             CustomizeMenuHiddenSections(
@@ -179,6 +198,25 @@ fun CustomizeMenuContent(
                     isHidden = true,
                     onDrop = onDrop,
                     onToggleVisibility = toggleVisibility,
+                    actionsForGroupId = actionsForGroupId,
+                    menuState = menuState,
+                    onOpenActions = { actionsForGroupId = it },
+                    onReorderAction = { id, action -> store.state.reorderGroup(id, action)?.let(store::dispatch) },
+                )
+            }
+
+            val selectedGroup = menuState.menuGroups.firstOrNull { it.id == actionsForGroupId }
+            if (selectedGroup != null) {
+                val groupId = selectedGroup.id
+                CustomizeMenuReorderSheet(
+                    groupTitle = selectedGroup.displayTitle(),
+                    actions = menuState.reorderActions(groupId),
+                    isEnabled = { menuState.reorderGroup(groupId, it) != null },
+                    onAction = { action ->
+                        store.state.reorderGroup(groupId, action)?.let(store::dispatch)
+                        actionsForGroupId = null
+                    },
+                    onDismiss = { actionsForGroupId = null },
                 )
             }
 
@@ -203,6 +241,10 @@ private fun ReorderableSections(
     isHidden: Boolean,
     onDrop: () -> Unit,
     onToggleVisibility: (String) -> Unit,
+    actionsForGroupId: String?,
+    menuState: CustomizableMenuState,
+    onOpenActions: (String) -> Unit,
+    onReorderAction: (String, MenuGroupReorderAction) -> Unit,
 ) {
     Column(
         modifier =
@@ -217,6 +259,20 @@ private fun ReorderableSections(
     ) {
         groups.forEach { group ->
             key(group.id) {
+                val availableActions =
+                    menuState.reorderActions(group.id).filter {
+                        menuState.reorderGroup(group.id, it) != null
+                    }
+                val accessibilityActions = availableActions.map { action ->
+                    CustomAccessibilityAction(stringResource(action.label)) {
+                        onReorderAction(group.id, action)
+                        true
+                    }
+                }
+                val handleLabel = stringResource(R.string.mozac_menu_reorder_handle, group.displayTitle())
+                val highlightColor = MaterialTheme.colorScheme.primary
+                val highlightShape = MaterialTheme.shapes.extraLarge
+                val openActions = { onOpenActions(group.id) }
                 CustomizeMenuGroupContent(
                     group = group,
                     state =
@@ -228,9 +284,25 @@ private fun ReorderableSections(
                     // The drag detector goes outside the moving layer, so the finger is tracked in the list's
                     // coordinates.
                     modifier =
-                        Modifier.dragSection(group.id, dragState, onDrop = onDrop)
-                            .reorderable(group.id, keys, preview, dragState, gap),
-                    handleModifier = Modifier.sectionHandle(group.id, dragState),
+                        Modifier.dragSection(group.id, dragState, onDrop = onDrop, onHandleLongPress = openActions)
+                            .reorderable(group.id, keys, preview, dragState, gap)
+                            .then(
+                                if (actionsForGroupId == group.id) {
+                                    Modifier.border(2.dp, highlightColor, highlightShape)
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                    handleModifier =
+                        Modifier.sectionHandle(group.id, dragState).semantics {
+                            contentDescription = handleLabel
+                            role = Role.Button
+                            onClick {
+                                openActions()
+                                true
+                            }
+                            customActions = accessibilityActions
+                        },
                     onToggleVisibility =
                         if (group.id in mandatoryGroupIds) {
                             null
@@ -243,6 +315,21 @@ private fun ReorderableSections(
         }
     }
 }
+
+private fun CustomizableMenuState.reorderActions(groupId: String): List<MenuGroupReorderAction> =
+    if (groupId in hiddenGroupIds) {
+        listOf(MenuGroupReorderAction.SHOW)
+    } else {
+        buildList {
+            add(MenuGroupReorderAction.MOVE_UP)
+            add(MenuGroupReorderAction.MOVE_DOWN)
+            if (groupId !in mandatoryGroupIds) add(MenuGroupReorderAction.HIDE)
+        }
+    }
+
+@Composable
+private fun MenuItemsGroup.displayTitle(): String =
+    items.map { it.title.text.value }.joinToString().ifBlank { stringResource(R.string.mozac_menu_reorder_title) }
 
 @Composable
 private fun CustomizeMenuResetButton(

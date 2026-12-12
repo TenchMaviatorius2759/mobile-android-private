@@ -4,7 +4,6 @@
 
 package org.mozilla.fenix.darkmode
 
-import androidx.core.net.toUri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import mozilla.components.browser.state.store.BrowserStore
@@ -43,9 +42,9 @@ class SiteDarkModeMenuItemProvider(
 
     private fun item(): MenuItem? {
         if (target == MenuTarget.CustomizeMenu) return menuItem(excluded = false)
-        if (controller.mode == RufoxSiteDarkMode.APP) return null
         val host = currentHost() ?: return null
-        return menuItem(excluded = controller.isExcluded(host)).copy(onClickEvent = SiteDarkModeToggled)
+        return menuItem(excluded = controller.isExcluded(host))
+            .copy(onClickEvent = SiteDarkModeToggled)
     }
 
     private fun menuItem(excluded: Boolean) =
@@ -53,8 +52,9 @@ class SiteDarkModeMenuItemProvider(
             title =
                 MenuItemTitle(
                     Text.Resource(
-                        if (excluded) R.string.rufox_dark_mode_site_enable else R.string.rufox_dark_mode_site_disable,
-                    ),
+                        if (excluded) R.string.rufox_dark_mode_site_enable
+                        else R.string.rufox_dark_mode_site_disable
+                    )
                 ),
             icon = MenuItemIconRes(iconsR.drawable.mozac_ic_globe_24),
         )
@@ -71,7 +71,6 @@ class SiteDarkModeMenuItemProvider(
 
     private fun currentHost(): String? {
         val url = target.browserSessionFrom(browserStore.state)?.content?.url ?: return null
-        if (!url.startsWith("https://") && !url.startsWith("http://")) return null
-        return url.toUri().host
+        return RufoxDarkModeController.hostFromUrl(url)
     }
 }

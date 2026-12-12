@@ -195,11 +195,11 @@
     <string name="rufox_dark_mode_force">Тёмная везде</string>
     <string name="rufox_dark_mode_force_desc">Сначала Rufox просит сайт включить свою тёмную тему. Если страница остаётся светлой, её затемняет Dark Reader. Если оформление сломалось, добавьте сайт в исключения.</string>
     <string name="rufox_dark_mode_exceptions">Исключения</string>
-    <string name="rufox_dark_mode_exceptions_desc">Эти сайты не затемняются. Поддомены тоже.</string>
+    <string name="rufox_dark_mode_exceptions_desc">Rufox запрашивает светлую тему на этих сайтах и их поддоменах и не применяет Dark Reader. Тема, выбранная на самом сайте, не меняется.</string>
     <string name="rufox_dark_mode_add">Добавить</string>
     <string name="rufox_dark_mode_remove">Убрать</string>
     <string name="rufox_dark_mode_site_disable">Светлая тема на этом сайте</string>
-    <string name="rufox_dark_mode_site_enable">Тёмная тема на этом сайте</string>
+    <string name="rufox_dark_mode_site_enable">Использовать тему браузера на этом сайте</string>
     <string name="rufox_ministry_domain_edit">Изменить %1$s</string>
     <string name="rufox_ministry_domain_edit_title">Изменить домен</string>
     <string name="rufox_https_dns_title">HTTPS и DNS</string>
