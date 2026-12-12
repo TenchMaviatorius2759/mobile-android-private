@@ -4,7 +4,6 @@
    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <resources>
     <string name="rufox_translator_brand" translatable="false">Rufox</string>
-    <string name="rufox_translator_title">Translator</string>
     <string name="rufox_translator_on_device">On this device</string>
     <string name="rufox_translator_on_device_desc">Uses language models on your device. Page text isn’t sent to a translation service.</string>
     <string name="rufox_translator_exclusions">Exceptions</string>

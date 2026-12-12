@@ -3,7 +3,6 @@
    - License, v. 2.0. If a copy of the MPL was not distributed with this
    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <resources>
-    <string name="rufox_translator_title">Переводчик</string>
     <string name="rufox_translator_on_device">На устройстве</string>
     <string name="rufox_translator_on_device_desc">Использует языковые модели на устройстве. Текст страниц не отправляется сервисам перевода.</string>
     <string name="rufox_translator_exclusions">Исключения</string>
