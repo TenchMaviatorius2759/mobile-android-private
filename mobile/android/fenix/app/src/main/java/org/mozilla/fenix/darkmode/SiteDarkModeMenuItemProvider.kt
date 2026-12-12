@@ -42,6 +42,7 @@ class SiteDarkModeMenuItemProvider(
 
     private fun item(): MenuItem? {
         if (target == MenuTarget.CustomizeMenu) return menuItem(excluded = false)
+        if (!controller.requestsDarkSites()) return null
         val host = currentHost() ?: return null
         return menuItem(excluded = controller.isExcluded(host))
             .copy(onClickEvent = SiteDarkModeToggled)

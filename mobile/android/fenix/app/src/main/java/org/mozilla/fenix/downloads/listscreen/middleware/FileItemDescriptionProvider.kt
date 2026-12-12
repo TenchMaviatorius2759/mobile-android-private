@@ -90,7 +90,7 @@ class DefaultFileItemDescriptionProvider(
 
                     if (estimatedSecsRemaining == null) {
                         context.getString(
-                            R.string.download_item_in_progress_description_pending,
+                            R.string.rufox_download_progress_without_eta,
                             fileSizeFormatter.formatSizeInBytes(downloadState.currentBytesCopied),
                             fileSizeFormatter.formatSizeInBytes(contentLength),
                         )

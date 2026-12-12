@@ -185,15 +185,18 @@
     <string name="rufox_app_theme">App theme</string>
     <string name="rufox_site_theme">Site theme</string>
     <string name="rufox_site_theme_item">Dark theme</string>
-    <string name="rufox_dark_mode_rfp_warning">privacy.resistFingerprinting is on in about:config. It tells every site that you use a light theme, so dark themes of sites won\'t turn on. Turn it off if the dark theme matters more.</string>
+    <!-- Active download progress without an estimate. %1$s is the amount downloaded, %2$s is the file size. -->
+    <string name="rufox_download_progress_without_eta">%1$s / %2$s</string>
+
+    <string name="rufox_dark_mode_rfp_warning">Fingerprinting protection (privacy.resistFingerprinting) can make sites see a light theme instead of the device theme.</string>
     <string name="rufox_dark_mode_title">Site theme</string>
-    <string name="rufox_dark_mode_summary">Ask sites for a dark theme or darken them</string>
-    <string name="rufox_dark_mode_app">Follow the app theme</string>
-    <string name="rufox_dark_mode_app_desc">Sites that have a dark theme use it while Rufox itself is dark, as in Firefox.</string>
-    <string name="rufox_dark_mode_native">Always ask sites for a dark theme</string>
-    <string name="rufox_dark_mode_native_desc">Sites that have a dark theme always use it. Sites without one stay light.</string>
-    <string name="rufox_dark_mode_force">Dark everywhere</string>
-    <string name="rufox_dark_mode_force_desc">Rufox first asks the site to use its own dark theme. If the page stays light, Dark Reader darkens it. If the page looks wrong, add the site to exceptions.</string>
+    <string name="rufox_dark_mode_summary">Choose how websites use light and dark themes</string>
+    <string name="rufox_dark_mode_light">Light</string>
+    <string name="rufox_dark_mode_light_desc">Ask sites for their light theme, if available.</string>
+    <string name="rufox_dark_mode_dark">Dark</string>
+    <string name="rufox_dark_mode_dark_desc">Ask for the site\'s own dark theme when Android is dark. Sites without one stay light.</string>
+    <string name="rufox_dark_mode_recolor">Darken websites</string>
+    <string name="rufox_dark_mode_recolor_desc">In Android dark mode, Dark Reader darkens sites that stay light.</string>
     <string name="rufox_dark_mode_exceptions">Exceptions</string>
     <string name="rufox_dark_mode_exceptions_desc">Rufox asks these sites and their subdomains for a light theme and does not apply Dark Reader. A theme chosen on the site itself is unchanged.</string>
     <string name="rufox_dark_mode_add">Add</string>
@@ -414,6 +417,4 @@
     <string name="rufox_menu_edit_title">Edit menu</string>
     <string name="rufox_menu_edit_done">Done</string>
     <string name="rufox_menu_edit_hint">Drag tiles and sections, hide what you don\'t need</string>
-    <string name="rufox_dark_mode_colors">Repaint pages, simplified</string>
-    <string name="rufox_dark_mode_colors_desc">The engine itself draws every page as light text on a dark background, with no extension. Sites lose their own colours and accents, pictures stay. Sites in the exceptions are left alone.</string>
 </resources>

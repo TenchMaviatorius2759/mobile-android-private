@@ -2209,11 +2209,7 @@ abstract class BaseBrowserFragment :
         super.onResume()
         val components = requireComponents
 
-        val preferredColorScheme = components.core.getPreferredColorScheme()
-        if (components.core.engine.settings.preferredColorScheme != preferredColorScheme) {
-            components.core.engine.settings.preferredColorScheme = preferredColorScheme
-            components.useCases.sessionUseCases.reload()
-        }
+        components.core.rufoxDarkMode.refresh()
         hideToolbar()
 
         BiometricAuthenticationManager.biometricAuthenticationNeededInfo.shouldShowAuthenticationPrompt = true

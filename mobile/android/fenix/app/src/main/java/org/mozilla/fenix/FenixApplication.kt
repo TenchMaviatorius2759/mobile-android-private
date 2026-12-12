@@ -1334,6 +1334,7 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
                 super.onConfigurationChanged(config)
                 // Update locale on main process
                 LocaleManager.updateResources(this)
+                components.core.rufoxDarkMode.refresh()
             }
         } else {
             super.onConfigurationChanged(config)

@@ -3175,10 +3175,17 @@ class Settings(
     var rufoxSiteDarkMode by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_rufox_site_dark_mode),
-            default = "app",
+            default = "dark",
         )
 
-    /** Sites where forced dark mode is off, as host names. */
+    /** Whether Dark Reader recolors sites when the device and site themes are dark. */
+    var rufoxRecolorSites: Boolean
+        get() = preferences.getBoolean("rufox_recolor_sites", rufoxSiteDarkMode == "force")
+        set(value) {
+            preferences.edit().putBoolean("rufox_recolor_sites", value).apply()
+        }
+
+    /** Sites where the browser requests light and never recolors, as host names. */
     var rufoxDarkModeExceptions by
         stringSetPreference(
             appContext.getPreferenceKey(R.string.pref_key_rufox_dark_mode_exceptions),
