@@ -70,32 +70,7 @@ resolve_162_manifest_conflict() {
   local release=mobile/android/fenix/app/src/release/AndroidManifest.xml
   local conflicts
   conflicts="$(git diff --name-only --diff-filter=U)" || return 1
-  [[ "$conflicts" == "$beta"
-  echo >&2
-  echo "Конфликт: Mozilla поменяла те же строки, что и мы." >&2
-  echo "Разрешите конфликт, затем git add <файл> и git rebase --continue." >&2
-  echo "Отменить всё: git rebase --abort && git branch -f $SNAPSHOTS $old" >&2
-  exit 1
-fi
-
-echo "$upstream_commit" > rurefox/UPSTREAM_COMMIT
-git commit --quiet -m "Firefox $version: обновить UPSTREAM_COMMIT" rurefox/UPSTREAM_COMMIT
-
-echo "Что Mozilla добавила с точки зрения слежки:"
-if ! python3 rurefox/scripts/scan-upstream.py "$old" "$new"; then
-  echo "Внимание: новые библиотеки сбора данных или разрешения, разберите их до релиза." >&2
-fi
-
-python3 rurefox/scripts/ministry_ca.py check-tree
-if ! python3 rurefox/scripts/check-removed-features.py; then
-  echo >&2
-  echo "Mozilla изменила код, который Rufox вырезает. Поправьте перечисленное выше и закоммитьте." >&2
-  exit 1
-fi
-echo
-echo "Готово. Отправить на GitHub:"
-echo "  git push --force-with-lease origin main $SNAPSHOTS"
-\n'"$release" ]] || return 1
+  [[ "$conflicts" == "$(printf '%s\n%s' "$beta" "$release")" ]] || return 1
 
   # stage 1 — Mozilla 161; stage 2 — Mozilla 162; stage 3 — патч Rufox.
   [[ "$(git rev-parse --verify ":1:$beta")" == 974157cb5b1adda759eb56865ab75606f34f77cb &&
