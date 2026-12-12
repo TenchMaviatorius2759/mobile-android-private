@@ -72,7 +72,6 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.components.Components
 import org.mozilla.fenix.components.accounts.FenixFxAEntryPoint
 import org.mozilla.fenix.databinding.AmoCollectionOverrideDialogBinding
-import org.mozilla.fenix.debuglog.RufoxDebugLog
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.application
 import org.mozilla.fenix.ext.components
@@ -258,10 +257,6 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
     override fun onResume() {
         super.onResume()
 
-        findPreference<Preference>(getPreferenceKey(R.string.pref_key_rufox_debug_log))?.setSummary(
-            if (RufoxDebugLog.enabled) R.string.rufox_debug_log_summary_on else R.string.rufox_debug_log_summary_off,
-        )
-
         // Use nimbus to set the title, and a trivial addition
         val nimbusValidation = FxNimbus.features.nimbusValidation.value()
 
@@ -343,7 +338,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
             }
 
         val tabSettingsPreference = requirePreference<Preference>(R.string.pref_key_tabs)
-        tabSettingsPreference.summary = getString(R.string.rufox_summary_tabs, settings.getTabTimeoutString())
+        tabSettingsPreference.summary = settings.getTabTimeoutString()
 
         val autofillPreference = requirePreference<Preference>(R.string.pref_key_credit_cards)
         autofillPreference.title =
@@ -864,7 +859,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
     @VisibleForTesting
     internal fun setupHomepagePreference(settings: Settings) {
         with(requirePreference<Preference>(R.string.pref_key_home)) {
-            val openingScreen =
+            summary =
                 when {
                     settings.alwaysOpenTheHomepageWhenOpeningTheApp ->
                         getString(R.string.opening_screen_homepage_summary)
@@ -877,23 +872,20 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
 
                     else -> null
                 }
-            summary =
-                openingScreen?.let { getString(R.string.rufox_summary_home, it) }
-                    ?: getString(R.string.rufox_summary_home_plain)
         }
     }
 
     @VisibleForTesting
     internal fun setupSearchPreference(selectedOrDefaultSearchEngineName: String?) {
         with(requirePreference<Preference>(R.string.pref_key_search_settings)) {
-            summary = selectedOrDefaultSearchEngineName?.let { getString(R.string.rufox_summary_search, it) }
+            summary = selectedOrDefaultSearchEngineName
         }
     }
 
     @VisibleForTesting
     internal fun setupTrackingProtectionPreference(settings: Settings) {
         with(requirePreference<Preference>(R.string.pref_key_tracking_protection_settings)) {
-            val mode =
+            summary =
                 when {
                     !settings.shouldUseTrackingProtection -> getString(R.string.tracking_protection_off)
                     settings.useStandardTrackingProtection -> getString(R.string.tracking_protection_standard)
@@ -901,7 +893,6 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
                     settings.useCustomTrackingProtection -> getString(R.string.tracking_protection_custom)
                     else -> null
                 }
-            summary = mode?.let { getString(R.string.rufox_summary_tracking, it) }
         }
     }
 
@@ -944,20 +935,13 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
     @VisibleForTesting
     internal fun setupHttpsOnlyPreferences(settings: Settings) {
         val httpsOnlyPreference = requirePreference<Preference>(R.string.pref_key_https_only_settings)
-        val https =
+        httpsOnlyPreference.title = getString(R.string.rufox_https_dns_title)
+        httpsOnlyPreference.summary =
             when {
                 !settings.shouldUseHttpsOnly -> getString(R.string.preferences_https_only_off)
                 settings.shouldUseHttpsOnlyInAllTabs -> getString(R.string.preferences_https_only_on_all)
                 settings.shouldUseHttpsOnlyInPrivateTabsOnly -> getString(R.string.preferences_https_only_on_private)
                 else -> null
-            }
-        // Rufox: one entry for HTTPS-Only and DNS over HTTPS.
-        httpsOnlyPreference.title = getString(R.string.rufox_https_dns_title)
-        httpsOnlyPreference.summary =
-            if (https != null && settings.showDohEntryPoint) {
-                getString(R.string.rufox_https_dns_summary, https, dohSummary(requireContext()))
-            } else {
-                https
             }
     }
 

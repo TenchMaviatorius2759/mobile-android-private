@@ -4,13 +4,13 @@
 
 package org.mozilla.fenix.components.menu.configuration
 
-import androidx.annotation.VisibleForTesting
 import org.mozilla.fenix.components.menu.CustomizedMenuInfo
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.AddToHomeScreen
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Back
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Bookmark
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Bookmarks
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.CustomizeReaderView
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.DesktopSite
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Downloads
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Extensions
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.FindInPage
@@ -28,159 +28,171 @@ import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SaveToColle
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Settings
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Share
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Shortcut
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SummarizePage
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.SiteDarkMode
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Translate
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.TranslateOptions
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.ViewSource
 import org.mozilla.fenix.components.menu.configuration.MenuPresentationMode.Grid
 import org.mozilla.fenix.components.menu.configuration.MenuPresentationMode.Row
+import org.mozilla.fenix.components.menu.reconciledWith
 
-/** The sections of the menu shown while browsing. */
+/** The editable sections and the displayed layout of the browser menu. */
 object BrowserMenuConfiguration {
-    @VisibleForTesting internal val NAVIGATION_ID = "browser_navigation"
-    @VisibleForTesting internal val GROUP_1_ID = "browser_group_1"
-    @VisibleForTesting internal val GROUP_2_ID = "browser_group_2"
-    @VisibleForTesting internal val GROUP_3_ID = "browser_group_3"
-    @VisibleForTesting internal val GROUP_4_ID = "browser_group_4"
-    @VisibleForTesting internal val GROUP_5_ID = "browser_group_5"
-    @VisibleForTesting internal val GROUP_6_ID = "browser_group_6"
+    internal const val NAVIGATION_ID = "browser_navigation"
+    internal const val GROUP_1_ID = "browser_group_1"
+    internal const val GROUP_2_ID = "browser_group_2"
+    internal const val GROUP_3_ID = "browser_group_3"
+    internal const val GROUP_4_ID = "browser_group_4"
+    internal const val GROUP_5_ID = "browser_group_5"
+    internal const val GROUP_6_ID = "browser_group_6"
 
-    /** Ids of the sections of the browser menu which the user cannot remove. */
+    private const val NAV_PREFIX = "browser_nav_"
+    private const val ROW_PREFIX = "browser_item_"
+
+    private val navigation = linkedMapOf("back" to Back, "forward" to Forward, "quit" to Quit, "refresh" to Refresh)
+    private val commands =
+        linkedMapOf(
+            "history" to History,
+            "bookmarks" to Bookmarks,
+            "downloads" to Downloads,
+            "bookmark" to Bookmark,
+            "find" to FindInPage,
+            "extensions" to Extensions,
+            "normal_tab" to MoveToNormalTabs,
+            "shortcut" to Shortcut,
+            "home_screen" to AddToHomeScreen,
+            "open_in_app" to OpenInApp,
+            "pdf" to SaveAsPdf,
+            "print" to Print,
+            "source" to ViewSource,
+        )
+    private val optional =
+        linkedMapOf(
+            "share" to Share,
+            "translate" to Translate,
+            "desktop" to DesktopSite,
+            "dark" to SiteDarkMode,
+            "translation_settings" to TranslateOptions,
+            "report" to ReportBrokenSite,
+            "collection" to SaveToCollection,
+        )
+
+    /** Settings stays reachable even when every other command is hidden. */
     val REQUIRED_SECTION_IDS = setOf(GROUP_5_ID)
 
-    /** Ids of browser menu sections that start as initially hidden. */
-    val HIDDEN_BY_DEFAULT_SECTION_IDS = emptySet<String>()
+    /** Commands available in the editor but hidden in a new menu. */
+    val HIDDEN_BY_DEFAULT_SECTION_IDS = optional.keys.mapTo(mutableSetOf()) { ROW_PREFIX + it }
 
-    /**
-     * The menu shown while browsing.
-     *
-     * @param isToolbarAtBottom Whether the toolbar is shown at the bottom of the screen.
-     * @param isExpandedToolbarEnabled Whether the expanded toolbar is used.
-     * @param customizationInfo The order and visibility of the sections chosen by the user. The default sections are
-     *   shown if this is `null`.
-     */
+    private val navigationIds = navigation.keys.map { NAV_PREFIX + it }
+    private val quitId = NAV_PREFIX + "quit"
+
+    /** The rendered menu, or its individual editable items when [forEditor] is set. */
     fun sections(
         isToolbarAtBottom: Boolean,
         isExpandedToolbarEnabled: Boolean,
         customizationInfo: CustomizedMenuInfo? = null,
+        forEditor: Boolean = false,
     ): List<MenuSectionConfiguration> {
-        val shouldShowNavigationItemsAtTheTop =
-            shouldShowNavigationItemsAtTheTop(isToolbarAtBottom, isExpandedToolbarEnabled)
-        val defaultSections = allSections(shouldShowNavigationItemsAtTheTop)
-        if (customizationInfo == null) {
-            return defaultSections.filterNot { it.id in HIDDEN_BY_DEFAULT_SECTION_IDS }
-        }
-
-        val defaultSectionsIds = defaultSections.associateBy { it.id }
-        return customizationInfo.visibleSectionIds
-            .updateNavigationItemsPosition(shouldShowNavigationItemsAtTheTop)
-            .mapNotNull { defaultSectionsIds[it] }
+        val atTop = !isToolbarAtBottom && !isExpandedToolbarEnabled
+        val tiles = RufoxMenuTiles.items
+        val default = defaultMenuInfo(isToolbarAtBottom, isExpandedToolbarEnabled)
+        val info =
+            customizationInfo?.let { migrateLegacyInfo(it).reconciledWith(default, REQUIRED_SECTION_IDS) } ?: default
+        val groups = allSections(atTop, tiles).associateBy { it.id }
+        val sections =
+            info.visibleSectionIds
+                .updateNavigationPosition(atTop)
+                .mapNotNull { groups[it] }
+                .filterNot { it.id.startsWith(ROW_PREFIX) && it.items.single() in tiles }
+        return if (forEditor) sections else groupAdjacentSections(sections)
     }
 
-    /** The sections of the browser menu the user removed, in their stored order. */
+    /** Hidden commands in the order stored by the editor. */
     fun hiddenSections(customization: CustomizedMenuInfo): List<MenuSectionConfiguration> {
-        val sections = allSections().associateBy { it.id }
-        return customization.hiddenSectionIds.mapNotNull { sections[it] }
+        val groups = allSections().associateBy { it.id }
+        return migrateLegacyInfo(customization)
+            .hiddenSectionIds
+            .mapNotNull { groups[it] }
+            .filterNot {
+                it.id.startsWith(ROW_PREFIX) && it.items.single() in RufoxMenuTiles.items
+            }
     }
 
-    /**
-     * The structure of the browser menu for users who didn't customize it.
-     *
-     * @param isToolbarAtBottom Whether the toolbar is shown at the bottom of the screen.
-     * @param isExpandedToolbarEnabled Whether the expanded toolbar is used.
-     */
+    /** The default order and visibility of all editable sections. */
     fun defaultMenuInfo(isToolbarAtBottom: Boolean, isExpandedToolbarEnabled: Boolean): CustomizedMenuInfo {
-        val (hiddenIds, shownIds) =
-            allSections(shouldShowNavigationItemsAtTheTop(isToolbarAtBottom, isExpandedToolbarEnabled))
+        val (hidden, visible) =
+            allSections(!isToolbarAtBottom && !isExpandedToolbarEnabled)
                 .map { it.id }
                 .partition { it in HIDDEN_BY_DEFAULT_SECTION_IDS }
-        return CustomizedMenuInfo(visibleSectionIds = shownIds, hiddenSectionIds = hiddenIds)
+        return CustomizedMenuInfo(visibleSectionIds = visible, hiddenSectionIds = hidden)
     }
 
-    /** All the sections of the browser menu, including the ones hidden by default. */
-    fun allSections(): List<MenuSectionConfiguration> = allSections(shouldShowNavigationItemsAtTheTop = true)
+    /** All editable sections. Each list or navigation action has a stable, independent ID. */
+    fun allSections(): List<MenuSectionConfiguration> = allSections(true)
 
-    private fun shouldShowNavigationItemsAtTheTop(isToolbarAtBottom: Boolean, isExpandedToolbarEnabled: Boolean) =
-        !isToolbarAtBottom && !isExpandedToolbarEnabled
-
-    /** All the sections of the browser menu, including the ones hidden by default, in their default order. */
     internal fun allSections(
         shouldShowNavigationItemsAtTheTop: Boolean,
         tiles: List<FenixMenuItem> = RufoxMenuTiles.items,
     ): List<MenuSectionConfiguration> {
-        val navSection =
-            MenuSectionConfiguration(
-                id = NAVIGATION_ID,
-                presentationMode = Grid,
-                items = listOf(Back, Forward, Share, Refresh),
-                isSticky = true,
-            )
+        val nav = navigation.map { (id, item) -> MenuSectionConfiguration(NAV_PREFIX + id, Grid, listOf(item)) }
+        val commandSections =
+            (commands + optional).map { (id, item) ->
+                MenuSectionConfiguration(ROW_PREFIX + id, Row, listOf(item))
+            }
         val rest =
             listOf(
-                MenuSectionConfiguration(
-                    id = GROUP_4_ID,
-                    presentationMode = Grid,
-                    // Rufox: the tiles are chosen by the user, see RufoxMenuTiles.
-                    items = tiles,
-                ),
-                MenuSectionConfiguration(
-                    id = GROUP_5_ID,
-                    presentationMode = Row,
-                    items = listOf(Settings),
-                ),
-                MenuSectionConfiguration(
-                    id = GROUP_1_ID,
-                    presentationMode = Row,
-                    items = listOf(CustomizeReaderView),
-                ),
-                MenuSectionConfiguration(
-                    id = GROUP_2_ID,
-                    presentationMode = Row,
-                    items = listOf(IPProtection),
-                ),
-                MenuSectionConfiguration(
-                    id = GROUP_3_ID,
-                    presentationMode = Row,
-                    // Rufox: no "More": pulling the menu up shows every item. The dark theme and the desktop site
-                    // are switches of the "For this site" tiles above.
-                    items =
-                        listOf(
-                            History,
-                            Bookmarks,
-                            Downloads,
-                            Bookmark,
-                            FindInPage,
-                            Extensions,
-                            TranslateOptions,
-                            SummarizePage,
-                            MoveToNormalTabs,
-                            ReportBrokenSite,
-                            Shortcut,
-                            AddToHomeScreen,
-                            SaveToCollection,
-                            OpenInApp,
-                            SaveAsPdf,
-                            Print,
-                            ViewSource,
-                        ) - tiles.toSet(),
-                ),
-                MenuSectionConfiguration(
-                    id = GROUP_6_ID,
-                    presentationMode = Row,
-                    items = listOf(Quit),
-                ),
-            )
-        return if (shouldShowNavigationItemsAtTheTop) listOf(navSection) + rest else rest + navSection
+                MenuSectionConfiguration(GROUP_4_ID, Grid, tiles),
+                MenuSectionConfiguration(GROUP_5_ID, Row, listOf(Settings)),
+                MenuSectionConfiguration(GROUP_1_ID, Row, listOf(CustomizeReaderView)),
+                MenuSectionConfiguration(GROUP_2_ID, Row, listOf(IPProtection)),
+            ) + commandSections
+        return if (shouldShowNavigationItemsAtTheTop) nav + rest else rest + nav
     }
 
-    /** Move the navigation section to the toolbar's side of the menu only if the user left it first or last. */
-    private fun List<String>.updateNavigationItemsPosition(shouldShowNavigationItemsAtTheTop: Boolean): List<String> {
-        val index = indexOf(NAVIGATION_ID)
-        if (index == -1 || (index != 0 && index != lastIndex)) return this
+    internal fun pinnedCommandIds(): Set<String> {
+        val pinned = RufoxMenuTiles.items.toSet()
+        return (commands + optional).filterValues { it in pinned }.keys.mapTo(mutableSetOf()) { ROW_PREFIX + it }
+    }
 
-        val rest = this - NAVIGATION_ID
-        return when (shouldShowNavigationItemsAtTheTop) {
-            true -> listOf(NAVIGATION_ID) + rest
-            else -> rest + NAVIGATION_ID
+    internal fun migrateLegacyInfo(info: CustomizedMenuInfo): CustomizedMenuInfo {
+        val hideQuit = GROUP_6_ID in info.hiddenSectionIds
+        fun expand(ids: List<String>, hidden: Boolean): List<String> = ids.flatMap { id ->
+            when (id) {
+                NAVIGATION_ID -> navigationIds.filterNot { it == quitId && (hideQuit != hidden) }
+                GROUP_3_ID -> commands.keys.map { ROW_PREFIX + it }
+                GROUP_6_ID -> if (hidden) listOf(quitId) else emptyList()
+                else -> listOf(id)
+            }
         }
+        return CustomizedMenuInfo(
+            visibleSectionIds = expand(info.visibleSectionIds, false).distinct(),
+            hiddenSectionIds = expand(info.hiddenSectionIds, true).distinct(),
+        )
+    }
+
+    private fun List<String>.updateNavigationPosition(atTop: Boolean): List<String> {
+        val nav = filter { it.startsWith(NAV_PREFIX) }
+        if (nav.isEmpty() || (take(nav.size) != nav && takeLast(nav.size) != nav)) return this
+        val rest = filterNot { it.startsWith(NAV_PREFIX) }
+        return if (atTop) nav + rest else rest + nav
+    }
+
+    private fun groupAdjacentSections(sections: List<MenuSectionConfiguration>): List<MenuSectionConfiguration> {
+        val result = mutableListOf<MenuSectionConfiguration>()
+        for (section in sections) {
+            val prefix =
+                when {
+                    section.id.startsWith(NAV_PREFIX) -> NAV_PREFIX
+                    section.id.startsWith(ROW_PREFIX) -> ROW_PREFIX
+                    else -> null
+                }
+            val previous = result.lastOrNull()
+            if (prefix != null && previous != null && previous.id.startsWith(prefix)) {
+                result[result.lastIndex] = previous.copy(items = previous.items + section.items)
+            } else {
+                result += section.copy(isSticky = prefix == NAV_PREFIX)
+            }
+        }
+        return result
     }
 }

@@ -164,7 +164,7 @@ private class TilesDragState {
             is DragSource.Tile ->
                 when {
                     inRow -> DropTarget.Insert(insertAt)
-                    p.y > row.bottom && ids.size > 1 -> DropTarget.Remove
+                    p.y > row.bottom -> DropTarget.Remove
                     else -> DropTarget.None
                 }
             is DragSource.Candidate ->
@@ -172,9 +172,10 @@ private class TilesDragState {
                     !inRow -> DropTarget.None
                     ids.size < RufoxMenuTiles.MAX_TILES -> DropTarget.Insert(insertAt)
                     else -> {
-                        val nearest = ids.indices.minByOrNull { i ->
-                            tileBounds[ids[i]]?.let { kotlin.math.abs(it.center.x - p.x) } ?: Float.MAX_VALUE
-                        }
+                        val nearest =
+                            ids.indices.minByOrNull { i ->
+                                tileBounds[ids[i]]?.let { kotlin.math.abs(it.center.x - p.x) } ?: Float.MAX_VALUE
+                            }
                         nearest?.let { DropTarget.Replace(it) } ?: DropTarget.None
                     }
                 }
@@ -193,10 +194,9 @@ private class TilesDragState {
 /**
  * Lets the user pick the tiles of the browser menu and their order.
  *
- * A tile is dragged along the row to move it, or down to take it out. An item from the list below
- * is added by a tap or dragged into the row after a long press; in a full row it takes the place
- * of the tile it is dropped on. Tapping a tile opens a menu that does the same without dragging,
- * and screen readers get the same actions.
+ * A tile is dragged along the row to move it, or down to take it out. An item from the list below is added by a tap or
+ * dragged into the row after a long press; in a full row it takes the place of the tile it is dropped on. Tapping a
+ * tile opens a menu that does the same without dragging, and screen readers get the same actions.
  *
  * @param tileIds Ids of the tiles shown now, in order.
  * @param previews Every tile that can be picked, in the order to offer them.
@@ -287,8 +287,9 @@ internal fun RufoxMenuTilesEditor(
     fun move(id: String, by: Int) {
         val ids = currentIds
         val index = ids.indexOf(id)
+        if (index == -1) return
         val to = (index + by).coerceIn(0, ids.lastIndex)
-        if (index == -1 || to == index) return
+        if (to == index) return
         currentChange(ids.toMutableList().also { it.add(to, it.removeAt(index)) })
     }
 
@@ -326,8 +327,7 @@ internal fun RufoxMenuTilesEditor(
         Row(
             horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
             modifier =
-                Modifier
-                    .fillMaxWidth()
+                Modifier.fillMaxWidth()
                     .zIndex(if (state.source is DragSource.Tile) 1f else 0f)
                     .onGloballyPositioned { state.rowBounds = it.boundsInRoot() }
                     .drawWithContent {
@@ -339,8 +339,10 @@ internal fun RufoxMenuTilesEditor(
                         val x =
                             when {
                                 tileIds.isEmpty() -> 0f
-                                t.index == 0 -> (state.tileBounds[tileIds.first()]?.left ?: row.left) - row.left - gapPx / 2
-                                else -> (state.tileBounds[tileIds[t.index - 1]]?.right ?: row.left) - row.left + gapPx / 2
+                                t.index == 0 ->
+                                    (state.tileBounds[tileIds.first()]?.left ?: row.left) - row.left - gapPx / 2
+                                else ->
+                                    (state.tileBounds[tileIds[t.index - 1]]?.right ?: row.left) - row.left + gapPx / 2
                             }
                         val width = 4.dp.toPx()
                         drawRoundRect(
@@ -357,7 +359,9 @@ internal fun RufoxMenuTilesEditor(
             val insert = target as? DropTarget.Insert
             val reordered =
                 if (draggedTile != null && insert != null) {
-                    (tileIds - draggedTile).toMutableList().also { it.add(insert.index.coerceIn(0, it.size), draggedTile) }
+                    (tileIds - draggedTile).toMutableList().also {
+                        it.add(insert.index.coerceIn(0, it.size), draggedTile)
+                    }
                 } else {
                     tileIds
                 }
@@ -367,18 +371,19 @@ internal fun RufoxMenuTilesEditor(
                     val shiftSlots = if (dragFrom >= 0 && !isDragged) reordered.indexOf(id) - index else 0
                     val shift = remember { Animatable(0f) }
                     LaunchedEffect(shiftSlots, draggedTile) {
-                        if (draggedTile == null) shift.snapTo(0f) else shift.animateTo(shiftSlots * slotWidth, slideSpring)
+                        if (draggedTile == null) shift.snapTo(0f)
+                        else shift.animateTo(shiftSlots * slotWidth, slideSpring)
                     }
                     DisposableEffect(id) { onDispose { state.tileBounds.remove(id) } }
-                    val replacing = (target as? DropTarget.Replace)?.index == index && state.source is DragSource.Candidate
+                    val replacing =
+                        (target as? DropTarget.Replace)?.index == index && state.source is DragSource.Candidate
                     val scale by animateFloatAsState(if (isDragged) DRAGGED_SCALE else 1f, label = "tileScale")
                     val moveLeft = stringResource(R.string.rufox_menu_tiles_move_left)
                     val moveRight = stringResource(R.string.rufox_menu_tiles_move_right)
                     val removeLabel = stringResource(R.string.rufox_menu_tiles_remove)
                     Box(
                         modifier =
-                            Modifier
-                                .weight(1f)
+                            Modifier.weight(1f)
                                 .zIndex(if (isDragged) 1f else 0f)
                                 .onGloballyPositioned { state.tileBounds[id] = it.boundsInRoot() }
                                 .pointerInput(id) {
@@ -404,20 +409,21 @@ internal fun RufoxMenuTilesEditor(
                                     customActions =
                                         listOfNotNull(
                                             CustomAccessibilityAction(moveLeft) {
-                                                move(id, -1)
-                                                true
-                                            }.takeIf { index > 0 },
+                                                    move(id, -1)
+                                                    true
+                                                }
+                                                .takeIf { index > 0 },
                                             CustomAccessibilityAction(moveRight) {
-                                                move(id, 1)
-                                                true
-                                            }
+                                                    move(id, 1)
+                                                    true
+                                                }
                                                 .takeIf { index < tileIds.lastIndex },
                                             CustomAccessibilityAction(removeLabel) {
                                                 currentChange(currentIds - id)
                                                 true
-                                            }.takeIf { tileIds.size > 1 },
+                                            },
                                         )
-                                },
+                                }
                     ) {
                         TileCell(
                             preview = byId[id],
@@ -446,15 +452,13 @@ internal fun RufoxMenuTilesEditor(
                                     },
                                 )
                             }
-                            if (tileIds.size > 1) {
-                                DropdownMenuItem(
-                                    text = { Text(removeLabel, color = MaterialTheme.colorScheme.error) },
-                                    onClick = {
-                                        menuFor = null
-                                        currentChange(currentIds - id)
-                                    },
-                                )
-                            }
+                            DropdownMenuItem(
+                                text = { Text(removeLabel, color = MaterialTheme.colorScheme.error) },
+                                onClick = {
+                                    menuFor = null
+                                    currentChange(currentIds - id)
+                                },
+                            )
                         }
                     }
                 }
@@ -466,7 +470,8 @@ internal fun RufoxMenuTilesEditor(
                         position = tileIds.size,
                         count = cells,
                         highlighted =
-                            state.source is DragSource.Candidate && (target as? DropTarget.Insert)?.index == tileIds.size,
+                            state.source is DragSource.Candidate &&
+                                (target as? DropTarget.Insert)?.index == tileIds.size,
                         danger = false,
                         onClick = { addMenuOpen = candidates.isNotEmpty() },
                     )
@@ -502,7 +507,8 @@ internal fun RufoxMenuTilesEditor(
                         key(candidate.id) {
                             val id = candidate.id
                             val isDragged = state.source == DragSource.Candidate(id)
-                            val scale by animateFloatAsState(if (isDragged) DRAGGED_SCALE else 1f, label = "candidateScale")
+                            val scale by
+                                animateFloatAsState(if (isDragged) DRAGGED_SCALE else 1f, label = "candidateScale")
                             DisposableEffect(id) { onDispose { state.candidateBounds.remove(id) } }
                             CandidateCell(
                                 preview = candidate,
@@ -510,8 +516,7 @@ internal fun RufoxMenuTilesEditor(
                                     if (SystemClock.uptimeMillis() - state.dragEndedAt > CLICK_AFTER_DRAG_MS) add(id)
                                 },
                                 modifier =
-                                    Modifier
-                                        .weight(1f)
+                                    Modifier.weight(1f)
                                         .zIndex(if (isDragged) 1f else 0f)
                                         .onGloballyPositioned { state.candidateBounds[id] = it.boundsInRoot() }
                                         .pointerInput(id) {
@@ -571,14 +576,15 @@ private fun TileCell(
             bottomEnd = if (position == count - 1) outer else inner,
         )
     val colors = MaterialTheme.colorScheme
-    val container by animateColorAsState(
-        when {
-            danger -> colors.errorContainer
-            highlighted -> colors.secondaryContainer
-            else -> colors.surfaceContainerHighest
-        },
-        label = "tileColor",
-    )
+    val container by
+        animateColorAsState(
+            when {
+                danger -> colors.errorContainer
+                highlighted -> colors.secondaryContainer
+                else -> colors.surfaceContainerHighest
+            },
+            label = "tileColor",
+        )
     Surface(
         onClick = onClick,
         shape = shape,

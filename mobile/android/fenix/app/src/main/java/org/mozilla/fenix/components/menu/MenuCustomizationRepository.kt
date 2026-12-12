@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import mozilla.components.support.base.log.logger.Logger
+import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration
 import org.mozilla.fenix.datastore.CustomizedMenuRecord
 
 /**
@@ -47,7 +48,20 @@ class MenuCustomizationRepository(
      * @param hiddenSectionIds Ids of the sections the user removed from the menu.
      */
     fun save(visibleSectionIds: List<String>, hiddenSectionIds: List<String>) {
-        scope.launch { update { CustomizedMenuInfo(visibleSectionIds, hiddenSectionIds).reconciled().toRecord() } }
+        val pinned = BrowserMenuConfiguration.pinnedCommandIds()
+        scope.launch {
+            update { record ->
+                val previous = record.toCustomizedMenuInfo()
+                val visible = visibleSectionIds.toMutableList()
+                for ((index, id) in previous.visibleSectionIds.withIndex()) {
+                    if (id in pinned && id !in visible && id !in hiddenSectionIds) {
+                        visible.add(index.coerceAtMost(visible.size), id)
+                    }
+                }
+                val hidden = hiddenSectionIds + previous.hiddenSectionIds.filter { it in pinned && it !in visible }
+                CustomizedMenuInfo(visible, hidden).reconciled().toRecord()
+            }
+        }
     }
 
     /**
@@ -57,7 +71,8 @@ class MenuCustomizationRepository(
     fun warmUp() = Unit
 
     /** Reconcile the user customized menu structure with the sections currently available in the app. */
-    private fun CustomizedMenuInfo.reconciled() = reconciledWith(defaultMenuInfo(), requiredSectionIds)
+    private fun CustomizedMenuInfo.reconciled() =
+        BrowserMenuConfiguration.migrateLegacyInfo(this).reconciledWith(defaultMenuInfo(), requiredSectionIds)
 
     private val CustomizedMenuRecord.isCustomized
         get() = schemaVersion == SCHEMA_VERSION

@@ -40,7 +40,6 @@
         <androidx.preference.Preference
             app:iconSpaceReserved="false"
             android:key="@string/pref_key_rufox_general"
-            android:summary="@string/rufox_general_summary"
             android:title="@string/rufox_general_title" />
 
         <androidx.preference.Preference
@@ -61,13 +60,11 @@
         <androidx.preference.Preference
             android:key="@string/pref_key_customize"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_summary_customize"
             android:title="@string/preferences_customize" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_passwords"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_summary_passwords"
             android:title="@string/preferences_passwords_logins_and_passwords_2" />
 
         <androidx.preference.Preference
@@ -79,13 +76,11 @@
         <androidx.preference.Preference
             app:iconSpaceReserved="false"
             android:key="@string/pref_key_credit_cards"
-            android:summary="@string/rufox_summary_autofill"
             android:title="@string/preferences_credit_cards_2" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_accessibility"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_summary_accessibility"
             android:title="@string/preferences_accessibility" />
 
         <androidx.preference.Preference
@@ -131,7 +126,6 @@
         <androidx.preference.Preference
             android:key="@string/pref_key_private_browsing"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_summary_private"
             android:title="@string/preferences_private_browsing_options" />
 
         <org.mozilla.fenix.settings.IPProtectionPreference
@@ -148,19 +142,16 @@
         <androidx.preference.Preference
             android:key="@string/pref_key_rufox_ministry_certs"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_ministry_summary"
             android:title="@string/rufox_ministry_title" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_rufox_containers"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_containers_summary"
             android:title="@string/rufox_containers_title" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_rufox_cookies"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_cookies_summary_pref"
             android:title="@string/rufox_cookies_title" />
 
 
@@ -178,13 +169,11 @@
         <androidx.preference.Preference
             android:key="@string/pref_key_site_permissions"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_summary_site_settings"
             android:title="@string/preferences_site_settings" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_delete_browsing_data"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_summary_delete_data"
             android:title="@string/preferences_delete_browsing_data" />
 
         <androidx.preference.Preference
@@ -211,7 +200,6 @@
         <androidx.preference.Preference
             android:key="@string/pref_key_addons"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_summary_extensions"
             android:title="@string/preferences_extensions" />
 
         <androidx.preference.Preference
@@ -238,13 +226,11 @@
         <androidx.preference.Preference
             android:key="@string/pref_key_downloads"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_summary_downloads"
             android:title="@string/preferences_downloads_2" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_rufox_gecko_prefs"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_gecko_prefs_summary"
             android:title="@string/rufox_gecko_prefs_title" />
 
         <androidx.preference.Preference
@@ -272,7 +258,6 @@
         <androidx.preference.Preference
             android:key="@string/pref_key_rufox_debug_log"
             app:iconSpaceReserved="false"
-            android:summary="@string/rufox_debug_log_summary_off"
             android:title="@string/rufox_debug_log_title" />
 
         <androidx.preference.SwitchPreferenceCompat
