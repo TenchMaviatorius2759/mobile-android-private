@@ -28,8 +28,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -78,8 +78,8 @@ internal class SectionDragState {
     var headerTitleHeight = 0f
 
     /**
-     * Where the dragged section goes among the others if dropped now, or `null` before the first move.
-     * Updated by [updateTarget].
+     * Where the dragged section goes among the others if dropped now, or `null` before the first move. Updated by
+     * [updateTarget].
      */
     var target by mutableStateOf<Int?>(null)
 
@@ -131,12 +131,12 @@ internal class SectionDragState {
      * Moves [target] after the finger.
      *
      * The sections are laid out as they are drawn now: the dragged one is taken out, a gap of its height is left at
-     * [target] and the rest close up around it. The finger moves the gap one section at a time: up once it is above
-     * the middle of the section over the gap, down once it is below the middle of the section under it. So the place
+     * [target] and the rest close up around it. The finger moves the gap one section at a time: up once it is above the
+     * middle of the section over the gap, down once it is below the middle of the section under it. So the place
      * follows the finger and doesn't flicker on a border, and a gap between two sections is always a place to drop.
      *
-     * The "Hidden sections" title is a dead zone: over it the place doesn't change, and the gap only moves past it
-     * when the finger has left it on the other side.
+     * The "Hidden sections" title is a dead zone: over it the place doesn't change, and the gap only moves past it when
+     * the finger has left it on the other side.
      *
      * @param keys Every element of the list, in their current order.
      * @param gapPx The space between two sections.
@@ -150,20 +150,20 @@ internal class SectionDragState {
         val room = draggedBounds.height + gapPx
         // Where the others are with the dragged section taken out of the list.
         val others =
-            keys.filter { it != id }.map { key ->
-                val box = bounds[key] ?: return
-                if (keys.indexOf(key) > draggedIndex) box.translate(0f, -room) else box
-            }
+            keys
+                .filter { it != id }
+                .map { key ->
+                    val box = bounds[key] ?: return
+                    if (keys.indexOf(key) > draggedIndex) box.translate(0f, -room) else box
+                }
         val otherKeys = keys.filter { it != id }
         val header = otherKeys.indexOf(HIDDEN_HEADER_KEY)
         val last = if (canHide || header == -1) otherKeys.size else header
 
         // Above the gap the others are where they would be; below it they are pushed down by its height.
-        fun upThreshold(i: Int) =
-            if (i == header) others[i].top else others[i].center.y
+        fun upThreshold(i: Int) = if (i == header) others[i].top else others[i].center.y
 
-        fun downThreshold(i: Int) =
-            room + if (i == header) others[i].top + headerTitleHeight else others[i].center.y
+        fun downThreshold(i: Int) = room + if (i == header) others[i].top + headerTitleHeight else others[i].center.y
 
         var t = (target ?: draggedIndex).coerceIn(0, last)
         val start = t
@@ -183,8 +183,8 @@ internal class SectionDragState {
 }
 
 /**
- * Lays out one element of the reorderable list: records its bounds, follows the finger while it is dragged and
- * slides out of the way while another element is dragged past it.
+ * Lays out one element of the reorderable list: records its bounds, follows the finger while it is dragged and slides
+ * out of the way while another element is dragged past it.
  *
  * @param key The id of this element in [keys].
  * @param keys Every element of the list, in their current order.
@@ -218,8 +218,7 @@ internal fun Modifier.reorderable(
     }
     val scale by animateFloatAsState(if (isDragged) DRAGGED_SCALE else 1f, animationSpec = scaleSpring, label = "scale")
 
-    return this
-        .onGloballyPositioned { state.bounds[key] = it.boundsInRoot() }
+    return this.onGloballyPositioned { state.bounds[key] = it.boundsInRoot() }
         .zIndex(if (isDragged || settling) 1f else 0f)
         .graphicsLayer {
             translationY =
@@ -247,45 +246,69 @@ private suspend fun AwaitPointerEventScope.awaitShortPress(down: PointerInputCha
                 if (change != null) current = change
                 moved =
                     change == null ||
-                    !change.pressed ||
-                    change.isConsumed ||
-                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        !change.pressed ||
+                        change.isConsumed ||
+                        (change.position - down.position).getDistance() > viewConfiguration.touchSlop
             }
             true
         }
     return current.takeIf { interrupted == null }
 }
 
-/**
- * Records where the drag handle of the section [key] is, so a touch there starts a drag at once.
- */
-internal fun Modifier.sectionHandle(key: String, state: SectionDragState): Modifier =
-    onGloballyPositioned { state.handleBounds[key] = it.boundsInRoot() }
+/** Records where the drag handle of the section [key] is, so a touch there starts a drag at once. */
+internal fun Modifier.sectionHandle(key: String, state: SectionDragState): Modifier = onGloballyPositioned {
+    state.handleBounds[key] = it.boundsInRoot()
+}
+
+private sealed interface HandlePress {
+    data class Drag(val change: PointerInputChange) : HandlePress
+
+    data object Cancelled : HandlePress
+}
 
 /**
  * Drags the section [key]: right away when the touch starts on its handle, after a long press anywhere else on it.
  *
- * One detector handles both. Two nested ones (on the section and on its handle) both moved the section during one
- * drag, so it travelled twice as far as the finger and ended up at the bottom or among the hidden sections.
+ * One detector handles both. Two nested ones (on the section and on its handle) both moved the section during one drag,
+ * so it travelled twice as far as the finger and ended up at the bottom or among the hidden sections.
  *
  * @param key The id of the section.
  * @param state The [SectionDragState] shared by the list.
  * @param onDrop Called when the finger is lifted, while [SectionDragState.dragged] is still set.
+ * @param onHandleLongPress Opens the section actions if the handle is held without dragging.
  */
 @Composable
-internal fun Modifier.dragSection(key: String, state: SectionDragState, onDrop: () -> Unit): Modifier {
+internal fun Modifier.dragSection(
+    key: String,
+    state: SectionDragState,
+    onDrop: () -> Unit,
+    onHandleLongPress: () -> Unit,
+): Modifier {
     val haptics = LocalHapticFeedback.current
     val currentOnDrop by rememberUpdatedState(onDrop)
+    val currentOnHandleLongPress by rememberUpdatedState(onHandleLongPress)
     return pointerInput(key) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val section = state.bounds[key]
-            val onHandle =
-                section != null &&
-                    state.handleBounds[key]?.contains(section.topLeft + down.position) == true
+            val onHandle = section != null && state.handleBounds[key]?.contains(section.topLeft + down.position) == true
             val start =
                 if (onHandle) {
-                    awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                    when (
+                        val press =
+                            withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                                    ?.let { HandlePress.Drag(it) } ?: HandlePress.Cancelled
+                            }
+                    ) {
+                        null -> {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            currentOnHandleLongPress()
+                            null
+                        }
+                        HandlePress.Cancelled -> null
+                        is HandlePress.Drag -> press.change
+                    }
                 } else {
                     awaitShortPress(down)
                 } ?: return@awaitEachGesture

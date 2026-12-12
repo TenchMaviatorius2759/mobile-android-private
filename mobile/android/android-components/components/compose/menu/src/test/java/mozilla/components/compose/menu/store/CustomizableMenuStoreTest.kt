@@ -115,6 +115,41 @@ class CustomizableMenuStoreTest {
         assertNull(state.toggleGroupVisibility("missing"))
     }
 
+    @Test
+    fun `WHEN a section is moved up or down THEN swap only adjacent shown sections`() {
+        val store = CustomizableMenuStore(initialState = visibilityState())
+        store.state.reorderGroup("required", MenuGroupReorderAction.MOVE_UP)?.let(store::dispatch)
+        assertEquals(groups("required", "a", "b", "c", "d"), store.state.menuGroups)
+        store.state.reorderGroup("required", MenuGroupReorderAction.MOVE_DOWN)?.let(store::dispatch)
+        assertEquals(visibilityState(), store.state)
+    }
+
+    @Test
+    fun `WHEN a sheet hides a section THEN move it to the beginning of hidden sections`() {
+        val store = CustomizableMenuStore(initialState = visibilityState())
+        store.state.reorderGroup("b", MenuGroupReorderAction.HIDE)?.let(store::dispatch)
+        assertEquals(groups("a", "required", "b", "c", "d"), store.state.menuGroups)
+        assertEquals(setOf("b", "c", "d"), store.state.hiddenGroupIds)
+    }
+
+    @Test
+    fun `WHEN a sheet shows a section THEN append it to the shown sections`() {
+        val store = CustomizableMenuStore(initialState = visibilityState())
+        store.state.reorderGroup("d", MenuGroupReorderAction.SHOW)?.let(store::dispatch)
+        assertEquals(groups("a", "required", "b", "d", "c"), store.state.menuGroups)
+        assertEquals(setOf("c"), store.state.hiddenGroupIds)
+    }
+
+    @Test
+    fun `WHEN an unavailable sheet action is requested THEN leave configuration intact`() {
+        val state = visibilityState()
+        assertNull(state.reorderGroup("a", MenuGroupReorderAction.MOVE_UP))
+        assertNull(state.reorderGroup("b", MenuGroupReorderAction.MOVE_DOWN))
+        assertNull(state.reorderGroup("required", MenuGroupReorderAction.HIDE))
+        assertNull(state.reorderGroup("c", MenuGroupReorderAction.MOVE_UP))
+        assertNull(state.reorderGroup("missing", MenuGroupReorderAction.SHOW))
+    }
+
     private fun visibilityState() =
         CustomizableMenuState(
             menuGroups = groups("a", "required", "b", "c", "d"),

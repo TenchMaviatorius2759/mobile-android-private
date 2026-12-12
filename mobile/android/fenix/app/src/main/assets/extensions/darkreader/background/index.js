@@ -370,7 +370,7 @@
             return null;
         }
         const {hostname, pathname, protocol, port} = parsed;
-        const hostParts = hostname.split(".").reverse();
+        const hostParts = hostname.replace(/\.$/, "").split(".").reverse();
         const pathParts = pathname.split("/").slice(1);
         if (!pathParts[pathParts.length - 1]) {
             pathParts.splice(pathParts.length - 1, 1);

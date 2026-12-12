@@ -17,4 +17,12 @@
   <string name="mozac_menu_customize_drag_to_hide">Drag sections here to hide</string>
   <!-- Button text to reset the menu to default configuration -->
   <string name="mozac_menu_customize_reset_to_default">Reset to default</string>
+  <!-- Actions offered when a menu item’s drag handle is held. -->
+  <string name="mozac_menu_reorder_title">Reorder menu items</string>
+  <string name="mozac_menu_reorder_action_up">Move up</string>
+  <string name="mozac_menu_reorder_action_down">Move down</string>
+  <string name="mozac_menu_reorder_action_hide">Hide item</string>
+  <string name="mozac_menu_reorder_action_show">Show item</string>
+  <string name="mozac_menu_reorder_handle">Reorder: %1$s</string>
+  <string name="mozac_menu_reorder_close">Close</string>
 </resources>
