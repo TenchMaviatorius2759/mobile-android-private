@@ -196,7 +196,7 @@
     <string name="rufox_dark_mode_native">Always ask sites for a dark theme</string>
     <string name="rufox_dark_mode_native_desc">Sites that have a dark theme always use it. Sites without one stay light.</string>
     <string name="rufox_dark_mode_force">Dark everywhere</string>
-    <string name="rufox_dark_mode_force_desc">Sites with a dark theme use it, the rest are darkened by the built-in Dark Reader. Some pages can look off: add them to the exceptions.</string>
+    <string name="rufox_dark_mode_force_desc">Rufox first asks the site to use its own dark theme. If the page stays light, Dark Reader darkens it. If the page looks wrong, add the site to exceptions.</string>
     <string name="rufox_dark_mode_exceptions">Exceptions</string>
     <string name="rufox_dark_mode_exceptions_desc">These sites are not darkened. Subdomains are included.</string>
     <string name="rufox_dark_mode_add">Add</string>

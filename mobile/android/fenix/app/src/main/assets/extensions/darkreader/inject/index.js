@@ -10377,6 +10377,115 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
         removeNode(document.getElementById("dark-reader-svg"));
     }
 
+    const NATIVE_THEME_CHECK_TIMEOUT_MS = 400;
+    let cancelNativeThemeCheck;
+
+    function stopNativeThemeCheck() {
+        cancelNativeThemeCheck?.();
+    }
+
+    // Don't put a generated palette on the page before checking the site's own styles.
+    function beforeGeneratedTheme(hints, applyTheme, useNativeTheme) {
+        const hint = hints?.[0];
+        if (hint?.noDarkTheme) {
+            applyTheme();
+            return;
+        }
+        if (hint?.systemTheme && isSystemDarkModeEnabled()) {
+            useNativeTheme();
+            return;
+        }
+
+        function check() {
+            stopNativeThemeCheck();
+            if (!(document.documentElement instanceof HTMLHtmlElement)) {
+                return;
+            }
+            runCheck((hasDarkTheme) => {
+                if (hasDarkTheme) {
+                    useNativeTheme();
+                } else {
+                    applyTheme();
+                }
+            });
+        }
+
+        const pending = new Map();
+        function afterDomReady() {
+            for (const link of document.querySelectorAll('link[rel~="stylesheet"]')) {
+                if (
+                    !link.href ||
+                    link.disabled ||
+                    link.sheet ||
+                    link.relList.contains("alternate") ||
+                    (link.media && !matchMedia(link.media).matches)
+                ) {
+                    continue;
+                }
+                const done = () => {
+                    link.removeEventListener("load", done);
+                    link.removeEventListener("error", done);
+                    pending.delete(link);
+                    if (pending.size === 0) {
+                        check();
+                    }
+                };
+                pending.set(link, done);
+                link.addEventListener("load", done);
+                link.addEventListener("error", done);
+            }
+            if (pending.size === 0) {
+                check();
+            }
+        }
+
+        const timeout = setTimeout(check, NATIVE_THEME_CHECK_TIMEOUT_MS);
+        cancelNativeThemeCheck = () => {
+            cancelNativeThemeCheck = null;
+            clearTimeout(timeout);
+            document.removeEventListener("DOMContentLoaded", afterDomReady);
+            for (const [link, done] of pending) {
+                link.removeEventListener("load", done);
+                link.removeEventListener("error", done);
+            }
+            pending.clear();
+        };
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", afterDomReady, {once: true});
+        } else {
+            afterDomReady();
+        }
+    }
+
+    function applyAfterNativeThemeCheck(detectDarkTheme, detectorHints, paint) {
+        stopDarkThemeDetector();
+
+        function keepNativeTheme() {
+            removeStyle();
+            removeSVGFilter();
+            removeDynamicTheme();
+            onDarkThemeDetected();
+        }
+
+        function applyTheme() {
+            paint();
+            writeEnabledForHost(true);
+            if (detectDarkTheme) {
+                runDarkThemeDetector((hasDarkTheme) => {
+                    if (hasDarkTheme) {
+                        keepNativeTheme();
+                    }
+                }, detectorHints);
+            }
+        }
+
+        if (detectDarkTheme) {
+            beforeGeneratedTheme(detectorHints, applyTheme, keepNativeTheme);
+        } else {
+            applyTheme();
+        }
+    }
+
     let unloaded = false;
     const scriptId = generateUID();
     const CONNECTION_TIMEOUT = 1000;
@@ -10387,6 +10496,7 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
     function cleanup() {
         unloaded = true;
         stopConnectionRetry();
+        stopNativeThemeCheck();
         removeEventListener("pagehide", onPageHide);
         removeEventListener("freeze", onFreeze);
         removeEventListener("resume", onResume);
@@ -10441,65 +10551,41 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
             stopConnectionRetry();
         }
         logInfoCollapsed(`onMessage[${message.type}]`, message);
+        if (message.type !== MessageTypeUItoCS.EXPORT_CSS) {
+            stopNativeThemeCheck();
+        }
         switch (message.type) {
             case MessageTypeBGtoCS.ADD_CSS_FILTER:
             case MessageTypeBGtoCS.ADD_STATIC_THEME: {
                 const {css, detectDarkTheme, detectorHints} = message.data;
-                removeDynamicTheme();
-                createOrUpdateStyle(
-                    css,
-                    message.type === MessageTypeBGtoCS.ADD_STATIC_THEME
-                        ? "static"
-                        : "filter"
-                );
-                writeEnabledForHost(true);
-                if (detectDarkTheme) {
-                    runDarkThemeDetector((hasDarkTheme) => {
-                        if (hasDarkTheme) {
-                            removeStyle();
-                            onDarkThemeDetected();
-                        }
-                    }, detectorHints);
-                }
+                applyAfterNativeThemeCheck(detectDarkTheme, detectorHints, () => {
+                    removeDynamicTheme();
+                    createOrUpdateStyle(
+                        css,
+                        message.type === MessageTypeBGtoCS.ADD_STATIC_THEME
+                            ? "static"
+                            : "filter"
+                    );
+                });
                 break;
             }
             case MessageTypeBGtoCS.ADD_SVG_FILTER: {
-                const {
-                    css,
-                    svgMatrix,
-                    svgReverseMatrix,
-                    detectDarkTheme,
-                    detectorHints
-                } = message.data;
-                removeDynamicTheme();
-                createOrUpdateSVGFilter(svgMatrix, svgReverseMatrix);
-                createOrUpdateStyle(css, "filter");
-                writeEnabledForHost(true);
-                if (detectDarkTheme) {
-                    runDarkThemeDetector((hasDarkTheme) => {
-                        if (hasDarkTheme) {
-                            removeStyle();
-                            removeSVGFilter();
-                            onDarkThemeDetected();
-                        }
-                    }, detectorHints);
-                }
+                const {css, svgMatrix, svgReverseMatrix, detectDarkTheme, detectorHints} =
+                    message.data;
+                applyAfterNativeThemeCheck(detectDarkTheme, detectorHints, () => {
+                    removeDynamicTheme();
+                    createOrUpdateSVGFilter(svgMatrix, svgReverseMatrix);
+                    createOrUpdateStyle(css, "filter");
+                });
                 break;
             }
             case MessageTypeBGtoCS.ADD_DYNAMIC_THEME: {
                 const {theme, fixes, isIFrame, detectDarkTheme, detectorHints} =
                     message.data;
-                removeStyle();
-                createOrUpdateDynamicTheme(theme, fixes, isIFrame);
-                writeEnabledForHost(true);
-                if (detectDarkTheme) {
-                    runDarkThemeDetector((hasDarkTheme) => {
-                        if (hasDarkTheme) {
-                            removeDynamicTheme();
-                            onDarkThemeDetected();
-                        }
-                    }, detectorHints);
-                }
+                applyAfterNativeThemeCheck(detectDarkTheme, detectorHints, () => {
+                    removeStyle();
+                    createOrUpdateDynamicTheme(theme, fixes, isIFrame);
+                });
                 break;
             }
             case MessageTypeUItoCS.EXPORT_CSS:
