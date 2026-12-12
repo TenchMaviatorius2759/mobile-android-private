@@ -64,10 +64,15 @@ class SiteDarkModeMenuItemProvider(
 
     override fun onEvent(event: MenuEvent, menu: MenuHost) {
         val session = target.browserSessionFrom(browserStore.state) ?: return
-        val host = currentHost() ?: return
+        val url = session.content.url
+        val host = RufoxDarkModeController.hostFromUrl(url) ?: return
         menu.dismiss()
-        controller.setExcluded(host, excluded = !controller.isExcluded(host))
-        reload(session.id)
+        controller.setExcluded(host, excluded = !controller.isExcluded(host)) {
+            val current = target.browserSessionFrom(browserStore.state)
+            if (current != null && current.id == session.id && current.content.url == url) {
+                reload(session.id)
+            }
+        }
     }
 
     private fun currentHost(): String? {

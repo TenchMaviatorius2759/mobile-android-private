@@ -56,7 +56,7 @@ class GeckoWebExtension(
                     val connectedPort = connectedPorts[PortId(name)]
                     if (connectedPort != null && connectedPort.nativePort == port) {
                         connectedPorts.remove(PortId(name))
-                        messageHandler.onPortDisconnected(GeckoPort(port))
+                        messageHandler.onPortDisconnected(connectedPort)
                     }
                 }
             }

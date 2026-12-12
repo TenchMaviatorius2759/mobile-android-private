@@ -75,7 +75,12 @@ class RufoxDarkModeController(
         object : MessageHandler {
             override fun onPortConnected(port: Port) {
                 this@RufoxDarkModeController.port = port
-                sendExceptions()
+            }
+
+            override fun onPortMessage(message: Any, port: Port) {
+                if ((message as? JSONObject)?.optString("type") == "getSiteExceptions") {
+                    sendExceptions(port)
+                }
             }
 
             override fun onPortDisconnected(port: Port) {
@@ -155,7 +160,7 @@ class RufoxDarkModeController(
 
     private fun onActivePageChanged(url: String?) {
         activeHost = hostFromUrl(url)
-        engine?.let(::applyColorScheme)
+        engine?.let { applyColorScheme(it) }
     }
 
     /** The active site's colour scheme, with excluded sites always requesting light. */
@@ -166,22 +171,25 @@ class RufoxDarkModeController(
             PreferredColorScheme.Light
         }
 
-    private fun applyColorScheme(engine: Engine) {
+    private fun applyColorScheme(engine: Engine, onApplied: (() -> Unit)? = null) {
         val preferred = preferredColorScheme()
         if (engine.settings.preferredColorScheme != preferred) {
             engine.settings.preferredColorScheme = preferred
         }
         val scheme = if (preferred == PreferredColorScheme.Dark) CONTENT_DARK else CONTENT_LIGHT
-        if (scheme == appliedScheme) return
+        // A menu-triggered reload needs an acknowledgement from Gecko, even if an earlier
+        // write of the same value is still pending.
+        if (scheme == appliedScheme && onApplied == null) return
         appliedScheme = scheme
         engine.setBrowserPref(
             CONTENT_COLOR_SCHEME,
             scheme,
             Branch.USER,
-            onSuccess = {},
+            onSuccess = { onApplied?.invoke() },
             onError = {
                 if (this.engine === engine && appliedScheme == scheme) appliedScheme = UNSET
                 logger.warn("Could not set the theme of sites", it)
+                onApplied?.invoke()
             },
         )
     }
@@ -203,14 +211,16 @@ class RufoxDarkModeController(
 
     /**
      * Makes [host] stay light, or dark again. Turning dark again also drops the exception of a
-     * parent domain that covered it, since that is what kept the page light.
+     * parent domain that covered it, since that is what kept the page light. [onApplied] is used by
+     * the browser menu to reload only after the theme update.
      */
-    fun setExcluded(host: String, excluded: Boolean) {
+    fun setExcluded(host: String, excluded: Boolean, onApplied: (() -> Unit)? = null) {
         val normalized = normalizeHost(host) ?: return
         settings.rufoxDarkModeExceptions =
             if (excluded) exceptions + normalized
             else exceptions.filterNot { covers(it, normalized) }.toSet()
-        exceptionsChanged()
+        if (onApplied != null) activeHost = normalized
+        exceptionsChanged(onApplied)
     }
 
     /** Replaces the exception [old] with [new]. Returns false if [new] is not a host name. */
@@ -227,9 +237,14 @@ class RufoxDarkModeController(
         return exceptions.any { covers(it, normalized) }
     }
 
-    private fun exceptionsChanged() {
+    private fun exceptionsChanged(onApplied: (() -> Unit)? = null) {
         sendExceptions()
-        engine?.let(::applyColorScheme)
+        val engine = engine
+        if (engine == null) {
+            onApplied?.invoke()
+        } else {
+            applyColorScheme(engine, onApplied)
+        }
     }
 
     // Only migrate profiles that used the removed simplified mode. Otherwise leave custom Gecko
@@ -312,11 +327,8 @@ class RufoxDarkModeController(
         }
     }
 
-    private fun sendExceptions() {
-        // Dark Reader matches a bare host exactly, so subdomains are listed with a wildcard too.
-        val hosts = exceptions.sorted().flatMap { listOf(it, "*.$it") }
-        val message = JSONObject().put("disabledFor", JSONArray(hosts))
-        port?.postMessage(message)
+    private fun sendExceptions(port: Port? = this.port) {
+        port?.postMessage(JSONObject().put("disabledFor", JSONArray(exceptions.sorted())))
     }
 
     companion object {

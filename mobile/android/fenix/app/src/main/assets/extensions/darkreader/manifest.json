@@ -1,7 +1,7 @@
 {
     "manifest_version": 2,
     "name": "Dark Reader (Rufox)",
-    "version": "4.9.135.2",
+    "version": "4.9.135.3",
     "author": "Alexander Shutau",
     "description": "__MSG_extension_description__",
     "default_locale": "en",
@@ -44,6 +44,7 @@
         "storage",
         "tabs",
         "<all_urls>",
+        "geckoViewAddons",
         "nativeMessaging"
     ],
     "browser_specific_settings": {

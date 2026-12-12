@@ -78,7 +78,8 @@ class GeckoWebExtensionTest {
         val port: WebExtension.Port = mock()
         messageDelegateCaptor.value.onConnect(port)
         verify(messageHandler).onPortConnected(portCaptor.capture())
-        assertSame(port, (portCaptor.value as GeckoPort).nativePort)
+        val connectedPort = portCaptor.value
+        assertSame(port, (connectedPort as GeckoPort).nativePort)
         assertNotNull(extension.getConnectedPort("mozacTest"))
         assertSame(port, (extension.getConnectedPort("mozacTest") as GeckoPort).nativePort)
 
@@ -102,7 +103,7 @@ class GeckoWebExtensionTest {
 
         portDelegate.onDisconnect(port)
         verify(messageHandler).onPortDisconnected(portCaptor.capture())
-        assertSame(port, (portCaptor.value as GeckoPort).nativePort)
+        assertSame(connectedPort, portCaptor.value)
         assertNull(extension.getConnectedPort("mozacTest"))
     }
 
