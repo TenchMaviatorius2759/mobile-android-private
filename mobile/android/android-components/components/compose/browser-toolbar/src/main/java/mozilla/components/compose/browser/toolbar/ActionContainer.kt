@@ -126,7 +126,7 @@ private val GROUP_OUTER = 24.dp
 private val GROUP_INNER = 8.dp
 private val GROUP_ITEM_WIDTH = 46.dp
 private val GROUP_ITEM_HEIGHT = 48.dp
-private val EMPHASIZED_SIZE = 40.dp
+private val EMPHASIZED_SIZE = 36.dp
 
 @Composable
 private fun ActionButtonResItem(
@@ -135,14 +135,15 @@ private fun ActionButtonResItem(
 ) {
     if (action.emphasized) {
         val colors = MaterialTheme.colorScheme
-        Box(
-            modifier =
-                Modifier.padding(horizontal = 4.dp)
-                    .size(EMPHASIZED_SIZE)
-                    .clip(CircleShape)
-                    .background(if (action.state == State.ACTIVE) colors.primary else colors.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier =
+                    Modifier.size(EMPHASIZED_SIZE)
+                        .background(
+                            color = if (action.state == State.ACTIVE) colors.primary else colors.primaryContainer,
+                            shape = CircleShape,
+                        )
+            )
             val content = if (action.state == State.ACTIVE) colors.onPrimary else colors.onPrimaryContainer
             CompositionLocalProvider(LocalToolbarBaseColorScheme provides (LocalToolbarBaseColorScheme.current ?: colors)) {
                 MaterialTheme(colorScheme = colors.copy(onSurface = content, tertiary = content)) {

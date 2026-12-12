@@ -196,7 +196,7 @@
     <string name="rufox_dark_mode_native">Всегда просить тёмную тему</string>
     <string name="rufox_dark_mode_native_desc">Сайты с тёмной темой всегда её включают. Сайты без неё остаются светлыми.</string>
     <string name="rufox_dark_mode_force">Тёмная везде</string>
-    <string name="rufox_dark_mode_force_desc">Сайты с тёмной темой включают её, остальные затемняет встроенный Dark Reader. Некоторые страницы могут выглядеть странно: добавьте их в исключения.</string>
+    <string name="rufox_dark_mode_force_desc">Сначала Rufox просит сайт включить свою тёмную тему. Если страница остаётся светлой, её затемняет Dark Reader. Если оформление сломалось, добавьте сайт в исключения.</string>
     <string name="rufox_dark_mode_exceptions">Исключения</string>
     <string name="rufox_dark_mode_exceptions_desc">Эти сайты не затемняются. Поддомены тоже.</string>
     <string name="rufox_dark_mode_add">Добавить</string>
@@ -449,7 +449,7 @@
     <string name="rufox_site_toggle_off">Выключена</string>
     <string name="rufox_site_toggle_trackers">Трекеров скрыто: %1$d</string>
     <string name="rufox_site_toggle_translate_on">Включён</string>
-    <string name="rufox_site_toggle_translate_offer">Перевести страницу</string>
+    <string name="rufox_site_toggle_translate_offer">Перевести</string>
     <string name="rufox_site_toggle_translate_not_needed">Не нужен</string>
     <string name="rufox_menu_edit_title">Правка меню</string>
     <string name="rufox_menu_edit_done">Готово</string>

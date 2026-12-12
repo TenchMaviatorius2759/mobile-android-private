@@ -44,6 +44,9 @@ sealed interface FenixMenuItem {
     /** A menu item allowing to translate the current page. */
     data object Translate : FenixMenuItem
 
+    /** A settings shortcut for pages with a site translation tile. */
+    data object TranslateOptions : FenixMenuItem
+
     /** A menu item allowing to summarize the current page. */
     data object SummarizePage : FenixMenuItem
 

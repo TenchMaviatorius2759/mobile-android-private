@@ -72,6 +72,7 @@ data class BrowserToolbarCFR(
  *   using a bottom toolbar and the user is entering text in a website.
  * @param browserActionsColor Optional `onSurface` color override applied only to the display toolbar's browser actions
  *   (outside the URL bounding box), leaving page actions unchanged.
+ * @param useRufoxAddressStyle Whether to use the Rufox address field treatment.
  * @param showDivider Whether to show the divider on the edge of the toolbar facing the webpage.
  */
 @Composable
@@ -81,6 +82,7 @@ fun BrowserToolbar(
     useMinimalBottomToolbarWhenEnteringText: Boolean = false,
     browserActionsColor: Color? = null,
     showDivider: Boolean = true,
+    useRufoxAddressStyle: Boolean = false,
 ) {
     val uiState by store.observeAsComposableState { it }
     val cfrProperties = browserToolbarCFRProperties(uiState.gravity)
@@ -102,6 +104,7 @@ fun BrowserToolbar(
                 },
             outlineColor = outlineColor,
             showDivider = showDivider,
+            useRufoxAddressStyle = useRufoxAddressStyle,
             suggestion = uiState.editState.suggestion,
             editActionsStart = uiState.editState.editActionsStart,
             editActionsEnd = uiState.editState.editActionsEnd,
@@ -126,6 +129,7 @@ fun BrowserToolbar(
                     onInteraction = { store.dispatch(it) },
                     useMinimalBottomToolbarWhenEnteringText = useMinimalBottomToolbarWhenEnteringText,
                     showDivider = showDivider,
+                    useRufoxAddressStyle = useRufoxAddressStyle,
                 )
             }
 

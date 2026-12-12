@@ -36,8 +36,8 @@ import org.mozilla.fenix.containers.displayName
 import org.mozilla.fenix.utils.rufoxPressScale
 
 /**
- * The page the menu was opened on, at the top of the menu: its site, whether the connection is
- * secure and which container it is in, with a button that copies its link.
+ * The page the menu was opened on, at the top of the menu: its site, whether the connection is secure and which
+ * container it is in, with a button that copies its link.
  *
  * @param url The address of the page.
  * @param isSecure Whether the page was loaded over a secure connection.
@@ -60,16 +60,16 @@ internal fun RufoxMenuSiteCard(
     val colors = MaterialTheme.colorScheme
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         color = colors.surfaceContainerHigh,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Favicon(url = url, size = 40.dp, isPrivate = isPrivate, shape = RoundedCornerShape(12.dp))
+            Favicon(url = url, size = 32.dp, isPrivate = isPrivate, shape = RoundedCornerShape(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = host,
@@ -78,18 +78,25 @@ internal fun RufoxMenuSiteCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Icon(
                         painter =
                             painterResource(
-                                if (isSecure) iconsR.drawable.mozac_ic_lock_20 else iconsR.drawable.mozac_ic_lock_slash_16,
+                                if (isSecure) iconsR.drawable.mozac_ic_lock_20
+                                else iconsR.drawable.mozac_ic_lock_slash_16
                             ),
                         contentDescription = null,
                         tint = if (isSecure) colors.primary else colors.error,
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = stringResource(if (isSecure) R.string.rufox_menu_site_secure else R.string.rufox_menu_site_insecure),
+                        text =
+                            stringResource(
+                                if (isSecure) R.string.rufox_menu_site_secure else R.string.rufox_menu_site_insecure
+                            ),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,
@@ -108,7 +115,8 @@ internal fun RufoxMenuSiteCard(
             }
             FilledTonalIconButton(
                 onClick = {
-                    context.getSystemService(ClipboardManager::class.java)
+                    context
+                        .getSystemService(ClipboardManager::class.java)
                         ?.setPrimaryClip(ClipData.newPlainText(host, url))
                 },
                 interactionSource = copy,
