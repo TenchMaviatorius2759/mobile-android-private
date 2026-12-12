@@ -7008,8 +7008,10 @@
         const settings = UserStorage.settings;
         const tabInfo = _a.getTabInfo(tabURL);
         if (
+            rufoxAllowsRecoloring(tabURL) &&
             _a.isExtensionSwitchedOn() &&
-            isURLEnabled(tabURL, settings, tabInfo) &&
+            // Rufox owns the exceptions; ignore the stale copy written by older versions.
+            isURLEnabled(tabURL, {...settings, disabledFor: [], enabledByDefault: true}, tabInfo) &&
             !topFrameHasDarkTheme
         ) {
             const custom = settings.customThemes.find(({url: urlList}) =>
@@ -7132,26 +7134,52 @@
     };
 
     const APP = "rufox";
-    const MAX_HOST_LENGTH = 253;
-    const MAX_HOSTS = 2000;
     const RETRY_MS = 3000;
     const MAX_RETRY_MS = 30000;
     const ANSWER_TIMEOUT_MS = 5000;
     let retryMs = RETRY_MS;
-    function sanitizeHosts(value) {
+    // Do not recolor anything until the app has supplied the current exceptions.
+    let rufoxExcludedHosts = null;
+    function parseRufoxHosts(value) {
         if (!Array.isArray(value)) {
             return null;
         }
-        return value
-            .filter(
-                (host) =>
-                    typeof host === "string" &&
-                    host.length > 0 &&
-                    host.length <= MAX_HOST_LENGTH
-            )
-            .map((host) => host.trim().toLowerCase())
-            .filter((host) => /^[a-z0-9.*-]+$/.test(host))
-            .slice(0, MAX_HOSTS);
+        return new Set(value.filter((host) =>
+            typeof host === "string" &&
+            host.length <= 253 &&
+            /^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/.test(host)
+        ));
+    }
+    function rufoxAllowsRecoloring(url) {
+        if (rufoxExcludedHosts === null) {
+            return false;
+        }
+        let host;
+        try {
+            host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
+        } catch {
+            return false;
+        }
+        while (host) {
+            if (rufoxExcludedHosts.has(host)) {
+                return false;
+            }
+            const dot = host.indexOf(".");
+            if (dot < 0) {
+                break;
+            }
+            host = host.slice(dot + 1);
+        }
+        return true;
+    }
+    function updateRufoxExceptions(hosts) {
+        if (hosts === null && rufoxExcludedHosts === null) {
+            return;
+        }
+        rufoxExcludedHosts = hosts;
+        TabManager.sendMessage().catch((error) =>
+            logWarn("Could not refresh Rufox site themes", error)
+        );
     }
     // Rufox: the app answers every connection with the list of exceptions. GeckoView can drop a
     // connection made before the app is listening without reporting it, so a connection that stays
@@ -7169,6 +7197,7 @@
                 return;
             }
             closed = true;
+            updateRufoxExceptions(null);
             try {
                 port.disconnect();
             } catch {}
@@ -7184,20 +7213,24 @@
             return;
         }
         port.onMessage.addListener((message) => {
-            if (!message || typeof message !== "object") {
+            if (closed || !message || typeof message !== "object") {
                 return;
             }
-            const hosts = sanitizeHosts(message.disabledFor);
-            if (hosts) {
+            const hosts = parseRufoxHosts(message.disabledFor);
+            if (hosts !== null) {
                 answered = true;
                 retryMs = RETRY_MS;
-                Extension.changeSettings({
-                    disabledFor: hosts,
-                    enabledByDefault: true
-                });
+                updateRufoxExceptions(hosts);
             }
         });
         port.onDisconnect.addListener(reconnect);
+        // Request the snapshot only after the listener is ready.
+        try {
+            port.postMessage({type: "getSiteExceptions"});
+        } catch {
+            reconnect();
+            return;
+        }
         setTimeout(() => {
             if (!answered) {
                 reconnect();
