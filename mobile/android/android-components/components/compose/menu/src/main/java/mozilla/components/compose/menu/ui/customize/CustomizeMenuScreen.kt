@@ -6,6 +6,7 @@ package mozilla.components.compose.menu.ui.customize
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,15 +21,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -37,12 +37,12 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.zIndex
-import kotlinx.coroutines.isActive
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.isActive
 import mozilla.components.compose.base.button.OutlinedButton
 import mozilla.components.compose.base.button.TextButton
 import mozilla.components.compose.base.text.Text
@@ -55,6 +55,7 @@ import mozilla.components.compose.menu.store.CustomizableMenuAction.MenuStructur
 import mozilla.components.compose.menu.store.CustomizableMenuState
 import mozilla.components.compose.menu.store.CustomizableMenuStore
 import mozilla.components.compose.menu.store.MenuEvent
+import mozilla.components.compose.menu.store.toggleGroupVisibility
 import mozilla.components.compose.menu.ui.MenuItemIconRes
 import mozilla.components.lib.state.ext.observeAsComposableState
 import mozilla.components.ui.icons.R as iconsR
@@ -66,8 +67,8 @@ import mozilla.components.ui.icons.R as iconsR
  * @param modifier The [Modifier] to be applied to the layout.
  * @param onResetToDefault Callback invoked when the "Reset to default" button is clicked.
  * @param onPreviewClick Callback invoked when the "Preview" button is clicked.
- * @param header Shown above the sections and scrolled with them. It is drawn above the sections, so what is dragged
- *   in it stays visible over them.
+ * @param header Shown above the sections and scrolled with them. It is drawn above the sections, so what is dragged in
+ *   it stays visible over them.
  */
 @Composable
 fun CustomizeMenuContent(
@@ -141,11 +142,14 @@ fun CustomizeMenuContent(
                         MenuStructureChanged(
                             items = (newShown + newHidden).mapNotNull { byId[it] },
                             hiddenGroupIds = newHidden.toSet(),
-                        ),
+                        )
                     )
                 }
             }
 
+            val toggleVisibility: (String) -> Unit = { groupId ->
+                store.state.toggleGroupVisibility(groupId)?.let(store::dispatch)
+            }
             ReorderableSections(
                 groups = shownGroups,
                 keys = keys,
@@ -155,6 +159,7 @@ fun CustomizeMenuContent(
                 mandatoryGroupIds = menuState.mandatoryGroupIds,
                 isHidden = false,
                 onDrop = onDrop,
+                onToggleVisibility = toggleVisibility,
             )
 
             CustomizeMenuHiddenSections(
@@ -173,6 +178,7 @@ fun CustomizeMenuContent(
                     mandatoryGroupIds = emptySet(),
                     isHidden = true,
                     onDrop = onDrop,
+                    onToggleVisibility = toggleVisibility,
                 )
             }
 
@@ -196,11 +202,11 @@ private fun ReorderableSections(
     mandatoryGroupIds: Set<String>,
     isHidden: Boolean,
     onDrop: () -> Unit,
+    onToggleVisibility: (String) -> Unit,
 ) {
     Column(
         modifier =
-            Modifier
-                .fillMaxWidth()
+            Modifier.fillMaxWidth()
                 .padding(
                     top = AcornTheme.layout.space.static100,
                     start = AcornTheme.layout.space.static200,
@@ -219,12 +225,19 @@ private fun ReorderableSections(
                             group.id in mandatoryGroupIds -> CustomizeMenuGroupState.MANDATORY
                             else -> CustomizeMenuGroupState.SHOWN
                         },
-                    // The drag detector goes outside the moving layer, so the finger is tracked in the list's coordinates.
+                    // The drag detector goes outside the moving layer, so the finger is tracked in the list's
+                    // coordinates.
                     modifier =
-                        Modifier
-                            .dragSection(group.id, dragState, onDrop = onDrop)
+                        Modifier.dragSection(group.id, dragState, onDrop = onDrop)
                             .reorderable(group.id, keys, preview, dragState, gap),
                     handleModifier = Modifier.sectionHandle(group.id, dragState),
+                    onToggleVisibility =
+                        if (group.id in mandatoryGroupIds) {
+                            null
+                        } else {
+                            { if (dragState.dragged == null) onToggleVisibility(group.id) }
+                        },
+                    visibilityToggleEnabled = dragState.dragged == null,
                 )
             }
         }

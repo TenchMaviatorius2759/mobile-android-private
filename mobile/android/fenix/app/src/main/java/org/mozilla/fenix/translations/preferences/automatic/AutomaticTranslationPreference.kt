@@ -4,31 +4,29 @@
 
 package org.mozilla.fenix.translations.preferences.automatic
 
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import java.util.Locale
-import mozilla.components.compose.base.InfoCard
-import mozilla.components.compose.base.InfoType
 import mozilla.components.compose.base.theme.PreviewThemeProvider
 import mozilla.components.compose.base.theme.Theme
 import mozilla.components.concept.engine.translate.Language
+import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
-import org.mozilla.fenix.compose.list.TextListItem
 import org.mozilla.fenix.theme.FirefoxTheme
+import org.mozilla.fenix.translations.settings.TranslationActionRow
 
 /**
  * Automatic Translate preference screen.
@@ -43,66 +41,37 @@ fun AutomaticTranslationPreference(
     hasLanguageError: Boolean = false,
     onItemClick: (AutomaticTranslationItemPreference) -> Unit,
 ) {
-    Surface {
-        LazyColumn {
+    Surface(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
-                TextListItem(
-                    label = stringResource(R.string.automatic_translation_header_preference),
-                    modifier =
-                        Modifier.padding(start = 56.dp)
-                            .semantics { heading() }
-                            .defaultMinSize(minHeight = 76.dp)
-                            .wrapContentHeight(),
-                    maxLabelLines = Int.MAX_VALUE,
+                Text(
+                    text = stringResource(R.string.automatic_translation_header_preference),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
             if (hasLanguageError) {
                 item {
-                    CouldNotLoadLanguagesErrorWarning()
-                }
-            }
-
-            items(automaticTranslationListPreferences) { item: AutomaticTranslationItemPreference ->
-                var description: String? = null
-                if (
-                    item.automaticTranslationOptionPreference !is AutomaticTranslationOptionPreference.OfferToTranslate
-                ) {
-                    description = stringResource(item.automaticTranslationOptionPreference.titleId)
-                }
-
-                item.language.localizedDisplayName?.let {
-                    TextListItem(
-                        label = it,
-                        description = description,
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .padding(start = 56.dp)
-                                .defaultMinSize(minHeight = 56.dp)
-                                .wrapContentHeight(),
-                        onClick = {
-                            onItemClick(item)
-                        },
+                    Text(
+                        text = stringResource(R.string.automatic_translation_error_warning_text),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
+
+            items(automaticTranslationListPreferences, key = { it.language.code }) { item ->
+                TranslationActionRow(
+                    label = item.language.localizedDisplayName ?: item.language.code,
+                    description = stringResource(item.automaticTranslationOptionPreference.titleId),
+                    icon = iconsR.drawable.mozac_ic_translate_24,
+                    onClick = { onItemClick(item) },
+                )
+            }
         }
     }
-}
-
-@Composable
-private fun CouldNotLoadLanguagesErrorWarning() {
-    val modifier =
-        Modifier.fillMaxWidth()
-            .padding(start = 72.dp, end = 16.dp, bottom = 16.dp, top = 16.dp)
-            .defaultMinSize(minHeight = 56.dp)
-            .wrapContentHeight()
-
-    InfoCard(
-        description = stringResource(id = R.string.automatic_translation_error_warning_text),
-        type = InfoType.Warning,
-        verticalRowAlignment = Alignment.CenterVertically,
-        modifier = modifier,
-    )
 }
 
 @Composable

@@ -28,7 +28,7 @@ class AutomaticTranslationPreferenceFragment : Fragment(), SystemInsetsPaddedFra
 
     override fun onResume() {
         super.onResume()
-        showToolbar(getString(R.string.automatic_translation_toolbar_title_preference))
+        showToolbar(getString(R.string.rufox_translator_auto_models))
     }
 
     override fun onCreateView(

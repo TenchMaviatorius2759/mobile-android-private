@@ -5,6 +5,7 @@
 package mozilla.components.compose.menu.ui.customize
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -12,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -34,6 +36,8 @@ internal fun CustomizeMenuGroupContent(
     modifier: Modifier = Modifier,
     state: CustomizeMenuGroupState = CustomizeMenuGroupState.SHOWN,
     handleModifier: Modifier = Modifier,
+    onToggleVisibility: (() -> Unit)? = null,
+    visibilityToggleEnabled: Boolean = true,
 ) {
     val isHidden = state == CustomizeMenuGroupState.HIDDEN
     val contentAlpha = if (isHidden) DISABLED_ALPHA else 1f
@@ -43,7 +47,21 @@ internal fun CustomizeMenuGroupContent(
             modifier = modifier,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val groupModifier = Modifier.weight(1f).let { if (isHidden) it.hiddenSectionBorder() else it }
+            val groupModifier =
+                Modifier.weight(1f)
+                    .let { if (isHidden) it.hiddenSectionBorder() else it }
+                    .let {
+                        if (onToggleVisibility == null) {
+                            it
+                        } else {
+                            it.toggleable(
+                                value = !isHidden,
+                                enabled = visibilityToggleEnabled,
+                                role = Role.Switch,
+                                onValueChange = { onToggleVisibility() },
+                            )
+                        }
+                    }
 
             when (group) {
                 is MenuItemsGroup.Grid ->

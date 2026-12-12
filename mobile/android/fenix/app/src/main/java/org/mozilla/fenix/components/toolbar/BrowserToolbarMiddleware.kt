@@ -26,6 +26,7 @@ import mozilla.components.browser.state.action.EngineAction
 import mozilla.components.browser.state.search.SearchEngine
 import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.selector.selectedTab
+import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.SecurityInfo
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.store.BrowserStore
@@ -1170,15 +1171,21 @@ class BrowserToolbarMiddleware(
             ?.let { runCatching { java.net.URI(it).host }.getOrNull() }
             ?.takeIf { it.isNotEmpty() }
 
-    private fun isRufoxTranslateAvailable(): Boolean {
+    private fun isRufoxTranslateAvailable(
+        state: BrowserState = browserStore.state,
+    ): Boolean {
         val translator = uiContext.components.core.rufoxPageTranslator
+        val tab = state.selectedTab
         return when (translator.provider) {
             RufoxTranslationProvider.GOOGLE,
             RufoxTranslationProvider.YANDEX,
-            -> translator.shouldOffer(browserStore.state.selectedTab?.content?.url)
-            RufoxTranslationProvider.FIREFOX ->
+            -> translator.shouldOffer(tab?.content?.url, state.translationEngine.neverTranslateSites.orEmpty())
+            RufoxTranslationProvider.FIREFOX -> {
+                val language = tab?.translationsState?.translationEngineState?.detectedLanguages?.documentLangTag
                 browserScreenStore.state.pageTranslationStatus.isTranslationPossible &&
-                    !translator.isNeverTranslated(browserStore.state.selectedTab?.content?.url)
+                    !translator.isNeverTranslated(tab?.content?.url, state.translationEngine.neverTranslateSites.orEmpty()) &&
+                    !translator.isExcludedLanguage(language)
+            }
         }
     }
 
@@ -1214,7 +1221,7 @@ class BrowserToolbarMiddleware(
         val translator = uiContext.components.core.rufoxPageTranslator
         browserStore.observeWhileActive {
             combine(this, translator.pageLanguages, translator.changes) { state, _, _ ->
-                translator.shouldOffer(state.selectedTab?.content?.url)
+                isRufoxTranslateAvailable(state)
             }
                 .distinctUntilChanged()
                 .collect { updateEndPageActions(store) }

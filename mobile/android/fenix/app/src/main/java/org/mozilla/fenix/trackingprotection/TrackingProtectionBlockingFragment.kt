@@ -15,6 +15,7 @@ import org.mozilla.fenix.databinding.FragmentTrackingProtectionBlockingBinding
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
+import org.mozilla.fenix.settings.rufox.styleRufoxSettingsRows
 import org.mozilla.fenix.utils.Settings
 
 /**
@@ -43,6 +44,15 @@ class TrackingProtectionBlockingFragment :
         setTotalCookieProtectionText()
 
         updateCategoryVisibility(args.protectionMode, settings)
+        styleRufoxSettingsRows(
+            binding.categorySocialMedia,
+            binding.categoryCookies,
+            binding.categoryCryptominers,
+            binding.categoryFingerprinters,
+            binding.categoryTrackingContent,
+            binding.categoryRedirectTrackers,
+            binding.categorySuspectedFingerprinters,
+        )
     }
 
     /**

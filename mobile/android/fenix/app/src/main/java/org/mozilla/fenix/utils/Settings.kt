@@ -3211,6 +3211,15 @@ class Settings(
             default = setOf(),
         )
 
+    var rufoxTranslateNeverLanguages by
+        stringSetPreference("rufox_translate_never_languages", default = setOf())
+
+    var rufoxTranslationLanguageExceptionsMigrated by
+        booleanPreference("rufox_translation_language_exceptions_migrated", default = false)
+
+    var rufoxTranslationSiteExceptionsMigrated by
+        booleanPreference("rufox_translation_site_exceptions_migrated", default = false)
+
     var lastSavedInFolderGuid by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_last_folder_saved_in),

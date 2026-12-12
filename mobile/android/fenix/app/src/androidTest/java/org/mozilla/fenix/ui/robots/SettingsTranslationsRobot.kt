@@ -12,7 +12,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnySibling
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
+import java.net.URI
 import org.mozilla.fenix.R
 import org.mozilla.fenix.helpers.Constants.RETRY_COUNT
 import org.mozilla.fenix.helpers.Constants.TAG
@@ -34,14 +36,14 @@ class SettingsTranslationsRobot(private val composeTestRule: ComposeTestRule) {
     fun clickDownloadLanguagesButton() {
         Log.i(TAG, "clickDownloadLanguagesButton: Trying to click the \"Download languages\" button")
         composeTestRule
-            .onNodeWithText(getStringResource(R.string.translation_settings_download_language))
+            .onNodeWithText(getStringResource(R.string.rufox_translator_models))
             .performClick()
         Log.i(TAG, "clickDownloadLanguagesButton: Clicked the \"Download languages\" button")
     }
 
     fun clickLanguageToDownload(languageToDownload: String) {
         Log.i(TAG, "clickLanguageToDownload: Trying to click the $languageToDownload language download button")
-        composeTestRule.onNodeWithContentDescription("$languageToDownload", substring = true).performClick()
+        composeTestRule.onNodeWithText(languageToDownload).performClick()
         Log.i(TAG, "clickLanguageToDownload: Clicked the $languageToDownload language download button")
     }
 
@@ -50,11 +52,13 @@ class SettingsTranslationsRobot(private val composeTestRule: ComposeTestRule) {
         Log.i(TAG, "verifyDownloadedLanguage: Waiting until $downloadedLanguage is downloaded")
         composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
-                .onAllNodes(hasContentDescription("$downloadedLanguage", substring = true))
-                .fetchSemanticsNodes()
-                .isNotEmpty()
+                .onAllNodes(
+                    hasClickAction() and hasAnyDescendant(hasText(downloadedLanguage)) and
+                        hasAnyDescendant(hasText(getStringResource(R.string.rufox_translator_model_remove), substring = true)),
+                    useUnmergedTree = true,
+                ).fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithContentDescription("$downloadedLanguage", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText(downloadedLanguage).assertIsDisplayed()
         Log.i(TAG, "verifyDownloadedLanguage: Verified that $downloadedLanguage is downloaded")
     }
 
@@ -82,7 +86,7 @@ class SettingsTranslationsRobot(private val composeTestRule: ComposeTestRule) {
     fun clickAutomaticTranslationButton() {
         Log.i(TAG, "clickAutomaticTranslationButton: Trying to click the \"Automatic translation\" button")
         composeTestRule
-            .onNodeWithText(getStringResource(R.string.translation_settings_automatic_translation))
+            .onNodeWithText(getStringResource(R.string.rufox_translator_auto_models))
             .performClick()
         Log.i(TAG, "clickAutomaticTranslationButton: Clicked the \"Automatic translation\" button")
     }
@@ -90,9 +94,18 @@ class SettingsTranslationsRobot(private val composeTestRule: ComposeTestRule) {
     fun clickNeverTranslateTheseSitesButton() {
         Log.i(TAG, "clickNeverTranslateTheseSitesButton: Trying to click the \"Never translate these sites\" button")
         composeTestRule
-            .onNodeWithText(getStringResource(R.string.translation_settings_automatic_never_translate_sites))
+            .onNodeWithText(getStringResource(R.string.rufox_translator_site_exclusions))
             .performClick()
         Log.i(TAG, "clickNeverTranslateTheseSitesButton: Clicked the \"Never translate these sites\" button")
+    }
+
+    private fun siteHost(url: String): String = URI(url).host.removePrefix("www.")
+
+    private fun siteRemoveLabel(url: String): String =
+        getStringResource(R.string.rufox_translator_site_remove, siteHost(url))
+
+    fun closeSiteExclusionsDialog() {
+        composeTestRule.onNodeWithText(getStringResource(android.R.string.ok)).performClick()
     }
 
     fun verifyNeverTranslateThisSiteRemoveButton(url: String) {
@@ -100,13 +113,13 @@ class SettingsTranslationsRobot(private val composeTestRule: ComposeTestRule) {
             TAG,
             "verifyNeverTranslateThisSiteRemoveButton: Trying to verify that the \"Remove $url\" button is displayed",
         )
-        composeTestRule.onNodeWithContentDescription("Remove $url").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(siteRemoveLabel(url)).assertIsDisplayed()
         Log.i(TAG, "verifyNeverTranslateThisSiteRemoveButton: Verified that the \"Remove $url\" button is displayed")
     }
 
     fun clickNeverTranslateThisSiteRemoveButton(url: String) {
         Log.i(TAG, "clickNeverTranslateThisSiteRemoveButton: Trying to click the \"Remove $url\" button is displayed")
-        composeTestRule.onNodeWithContentDescription("Remove $url").performClick()
+        composeTestRule.onNodeWithContentDescription(siteRemoveLabel(url)).performClick()
         Log.i(TAG, "clickNeverTranslateThisSiteRemoveButton: Clicked the \"Remove $url\" button is displayed")
     }
 
@@ -115,7 +128,7 @@ class SettingsTranslationsRobot(private val composeTestRule: ComposeTestRule) {
             TAG,
             "verifyDeleteNeverTranslateThisSiteDialog: Trying to verify that the \"Delete $url?\" dialog is displayed",
         )
-        assertUIObjectExists(itemContainingText("Delete $url?"))
+        assertUIObjectExists(itemContainingText("Delete ${siteHost(url)}?"))
         Log.i(TAG, "verifyDeleteNeverTranslateThisSiteDialog: Verified that the \"Delete $url?\" dialog is displayed")
     }
 

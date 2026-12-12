@@ -120,6 +120,9 @@ import org.mozilla.fenix.utils.RufoxMotion
 
 private const val EXPANDED_OFFSET = 56
 private const val HIDING_FRICTION = 0.9f
+private const val EXPANDED_HIDING_FRICTION = 0.65f
+private const val EXPANDED_DISMISS_VELOCITY = 650
+private const val DEFAULT_DISMISS_VELOCITY = 500
 private const val MENU_ANIMATION_DURATION = 300L
 private const val MENU_ANIMATION_START_OFFSET_RATIO = 0.2f
 private const val PRIVATE_HOME_MENU_BACKGROUND_ALPHA = 100
@@ -130,7 +133,7 @@ private const val EDITOR_HEIGHT_RATIO = 0.8f
 class MenuFragment : BottomSheetDialogFragment() {
     private val args by navArgs<MenuFragmentArgs>()
     private val snackbarHostState = SnackbarHostState()
-    private var bottomSheetBehavior: BottomSheetBehavior<View>? = null
+    private var bottomSheetBehavior: BottomSheetBehavior<View>? by mutableStateOf(null)
 
     private val ipProtectionSnackbarBinding = ViewBoundFeatureWrapper<IPProtectionSnackbarBinding>()
 
@@ -276,7 +279,19 @@ class MenuFragment : BottomSheetDialogFragment() {
                     }
                 }
             }
-            LaunchedEffect(editing) { bottomSheetBehavior?.isDraggable = !editing }
+            val behavior = bottomSheetBehavior
+            val isFullyExpanded = expanded.value && args.accessPoint == MenuAccessPoint.Browser
+            LaunchedEffect(behavior, editing, isFullyExpanded) {
+                behavior?.apply {
+                    isDraggable = !editing
+                    // The full-height peek means the collapsed position is the same as the resting one.
+                    // Enabling it here makes even nested-scroll flings respect Material's hide threshold.
+                    skipCollapsed = !isFullyExpanded
+                    hideFriction = if (isFullyExpanded) EXPANDED_HIDING_FRICTION else HIDING_FRICTION
+                    significantVelocityThreshold =
+                        if (isFullyExpanded) EXPANDED_DISMISS_VELOCITY else DEFAULT_DISMISS_VELOCITY
+                }
+            }
             if (editing) BackHandler { editing = false }
 
             Box(

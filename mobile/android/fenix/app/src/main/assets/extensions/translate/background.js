@@ -90,7 +90,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
 });
 
 function reportLanguage(message, sender) {
-  const url = sender.tab && sender.frameId === 0 ? sender.tab.url : null;
+  const url = sender.tab && sender.frameId === 0 ? sender.url : null;
   const lang = String(message.lang || "");
   if (!port || !url || url.length > 4096 || !/^[a-z]{2,3}$/.test(lang)) {
     return;

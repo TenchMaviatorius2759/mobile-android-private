@@ -4,156 +4,125 @@
 
 package org.mozilla.fenix.translations.settings
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
-import mozilla.components.compose.base.InfoCard
-import mozilla.components.compose.base.InfoType
-import mozilla.components.compose.base.LinkText
-import mozilla.components.compose.base.LinkTextState
-import mozilla.components.compose.base.theme.PreviewThemeProvider
-import mozilla.components.compose.base.theme.Theme
-import mozilla.components.concept.engine.translate.TranslationError
+import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
-import org.mozilla.fenix.compose.list.SwitchListItem
-import org.mozilla.fenix.compose.list.TextListItem
-import org.mozilla.fenix.settings.SupportUtils
-import org.mozilla.fenix.theme.FirefoxTheme
-import org.mozilla.fenix.translations.TranslationSettingsScreenOption
-import org.mozilla.fenix.translations.TranslationSwitchItem
+import org.mozilla.fenix.translations.RufoxTranslationProvider
 
-/**
- * Translation Settings Fragment.
- *
- * @param state The state of the translations settings screen.
- * @param pageSettingsError Could not load page settings error.
- * @param onAutomaticTranslationClicked Invoked when the user clicks on the "Automatic Translation" button.
- * @param onNeverTranslationClicked Invoked when the user clicks on the "Never Translation" button.
- * @param onDownloadLanguageClicked Invoked when the user clicks on the "Download Language" button.
- * @param onFeatureControlToggled Invoked when the user toggles the translations feature on or off.
- * @param onNavigateToUrl Invoked when the user performs an action requiring navigating to a web page.
- */
-@Suppress("LongMethod", "CognitiveComplexMethod")
+@Immutable
+internal data class RufoxTranslationSettingsState(
+    val provider: RufoxTranslationProvider,
+    val localEnabled: Boolean,
+    val offerLocalTranslation: Boolean?,
+    val allowMeteredDownloads: Boolean,
+    val languageExclusions: Int,
+    val siteExclusions: Int,
+)
+
 @Composable
-fun TranslationSettings(
-    state: TranslationsSettingsState,
-    pageSettingsError: TranslationError? = null,
-    onAutomaticTranslationClicked: () -> Unit,
-    onNeverTranslationClicked: () -> Unit,
-    onDownloadLanguageClicked: () -> Unit,
-    onFeatureControlToggled: (enabled: Boolean) -> Unit = {},
-    onNavigateToUrl: (url: String) -> Unit = {},
+internal fun TranslationSettings(
+    state: RufoxTranslationSettingsState,
+    onSelectProvider: (RufoxTranslationProvider) -> Unit,
+    onToggleLocal: (Boolean) -> Unit,
+    onOfferLocalTranslation: (Boolean) -> Unit,
+    onAllowMeteredDownloads: (Boolean) -> Unit,
+    onOpenModels: () -> Unit,
+    onOpenAutomatic: () -> Unit,
+    onOpenLanguageExclusions: () -> Unit,
+    onOpenSiteExclusions: () -> Unit,
 ) {
-    val showHeader = state.showAutomaticTranslations || state.showNeverTranslate || state.showDownloads
-
-    Surface {
-        LazyColumn {
-            item {
-                TranslationsControlSwitchItem(
-                    enabled = state.translationsEnabled,
-                    onFeatureControlToggled = onFeatureControlToggled,
-                    onNavigateToUrl = onNavigateToUrl,
-                )
+    Surface(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item("provider") {
+                ProviderSection(state.provider, onSelectProvider)
             }
 
-            item {
-                RufoxTranslationProviderSection()
-            }
-
-            items(state.switchItems) { item: TranslationSwitchItem ->
-                SwitchListItem(
-                    label = item.textLabel,
-                    checked = item.isChecked,
-                    enabled = state.translationsEnabled,
-                    maxLabelLines = Int.MAX_VALUE,
-                    showSwitchAfter = true,
-                ) { checked ->
-                    item.onStateChange.invoke(
-                        item.type,
-                        checked,
+            item("exceptions") {
+                TranslationSection(stringResource(R.string.rufox_translator_exclusions)) {
+                    TranslationActionRow(
+                        label = stringResource(R.string.rufox_translator_language_exclusions),
+                        description = exceptionCount(state.languageExclusions),
+                        icon = iconsR.drawable.mozac_ic_translate_24,
+                        onClick = onOpenLanguageExclusions,
+                    )
+                    TranslationActionRow(
+                        label = stringResource(R.string.rufox_translator_site_exclusions),
+                        description = exceptionCount(state.siteExclusions),
+                        icon = iconsR.drawable.mozac_ic_globe_24,
+                        onClick = onOpenSiteExclusions,
                     )
                 }
             }
 
-            if (pageSettingsError != null) {
-                item {
-                    TranslationPageSettingsErrorWarning()
-                }
-            } else {
-                if (showHeader) {
-                    item {
-                        Spacer(modifier = Modifier.size(32.dp))
-                        Text(
-                            text = stringResource(id = R.string.translation_settings_translation_preference),
-                            modifier =
-                                Modifier.fillMaxWidth()
-                                    .padding(
-                                        horizontal = FirefoxTheme.layout.space.dynamic200,
-                                        vertical = FirefoxTheme.layout.space.static100,
-                                    )
-                                    .semantics { heading() },
-                            color =
-                                MaterialTheme.colorScheme.onSurface.copy(
-                                    alpha = if (state.translationsEnabled) 1.0f else 0.3f
-                                ),
-                            style = FirefoxTheme.typography.headline8,
-                        )
-                    }
-                }
-
-                if (state.showAutomaticTranslations) {
-                    item {
-                        TextListItem(
-                            label = stringResource(id = R.string.translation_settings_automatic_translation),
-                            enabled = state.translationsEnabled,
-                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).wrapContentHeight(),
-                            onClick = { onAutomaticTranslationClicked() },
-                        )
-                    }
-                }
-
-                if (state.showNeverTranslate) {
-                    item {
-                        TextListItem(
-                            label = stringResource(id = R.string.translation_settings_automatic_never_translate_sites),
-                            enabled = state.translationsEnabled,
-                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).wrapContentHeight(),
-                            onClick = { onNeverTranslationClicked() },
-                        )
-                    }
-                }
-
-                if (state.showDownloads) {
-                    item {
-                        TextListItem(
-                            label = stringResource(id = R.string.translation_settings_download_language),
-                            enabled = state.translationsEnabled,
-                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).wrapContentHeight(),
-                            onClick = { onDownloadLanguageClicked() },
-                        )
-                    }
+            item("offline") {
+                TranslationSection(stringResource(R.string.rufox_translator_offline)) {
+                    TranslationToggle(
+                        label = stringResource(R.string.rufox_translator_local_enabled),
+                        description = stringResource(R.string.rufox_translator_local_enabled_desc),
+                        checked = state.localEnabled,
+                        onChange = onToggleLocal,
+                    )
+                    TranslationActionRow(
+                        label = stringResource(R.string.rufox_translator_models),
+                        description = stringResource(R.string.rufox_translator_models_desc),
+                        icon = iconsR.drawable.mozac_ic_download_24,
+                        enabled = state.localEnabled,
+                        onClick = onOpenModels,
+                    )
+                    TranslationActionRow(
+                        label = stringResource(R.string.rufox_translator_auto_models),
+                        description = stringResource(R.string.rufox_translator_auto_models_desc),
+                        icon = iconsR.drawable.mozac_ic_translate_24,
+                        enabled = state.localEnabled,
+                        onClick = onOpenAutomatic,
+                    )
+                    TranslationToggle(
+                        label = stringResource(R.string.translation_settings_offer_to_translate),
+                        description = stringResource(R.string.rufox_translator_offer_local_desc),
+                        checked = state.offerLocalTranslation == true,
+                        enabled = state.localEnabled && state.offerLocalTranslation != null,
+                        onChange = onOfferLocalTranslation,
+                    )
+                    TranslationToggle(
+                        label = stringResource(R.string.translation_settings_always_download),
+                        checked = state.allowMeteredDownloads,
+                        enabled = state.localEnabled,
+                        onChange = onAllowMeteredDownloads,
+                    )
                 }
             }
         }
@@ -161,103 +130,169 @@ fun TranslationSettings(
 }
 
 @Composable
-private fun TranslationsControlSwitchItem(
-    enabled: Boolean = false,
-    onFeatureControlToggled: (enabled: Boolean) -> Unit,
-    onNavigateToUrl: (url: String) -> Unit,
+private fun ProviderSection(
+    selected: RufoxTranslationProvider,
+    onSelect: (RufoxTranslationProvider) -> Unit,
 ) {
-    SwitchListItem(
-        label = stringResource(R.string.translation_settings_control_title),
-        description = stringResource(R.string.translation_settings_control_description),
-        checked = enabled,
-        maxLabelLines = Int.MAX_VALUE,
-        maxDescriptionLines = Int.MAX_VALUE,
-        showSwitchAfter = true,
-        onClick = onFeatureControlToggled,
-    )
-    Box(
-        modifier =
-            Modifier.heightIn(min = 32.dp).fillMaxWidth().padding(horizontal = FirefoxTheme.layout.space.dynamic200)
+    TranslationSection(
+        title = stringResource(R.string.rufox_translation_provider_header),
+        modifier = Modifier.selectableGroup(),
     ) {
-        LinkText(
-            text = stringResource(R.string.translation_settings_control_learn_more),
-            linkTextStates =
-                listOf(
-                    LinkTextState(
-                        text = stringResource(R.string.translation_settings_control_learn_more),
-                        url = resolveTranslationsSumoUrl(),
-                        onClick = onNavigateToUrl,
-                    )
+        listOf(
+            RufoxTranslationProvider.FIREFOX,
+            RufoxTranslationProvider.GOOGLE,
+            RufoxTranslationProvider.YANDEX,
+        ).forEach { provider ->
+            val isSelected = provider == selected
+            val isLocal = provider == RufoxTranslationProvider.FIREFOX
+            TranslationChoiceRow(
+                label = stringResource(if (isLocal) R.string.rufox_translator_on_device else provider.title),
+                description = stringResource(
+                    if (isLocal) R.string.rufox_translator_on_device_desc else provider.description
                 ),
-            textAlign = TextAlign.Start,
-            linkTextDecoration = TextDecoration.Underline,
-        )
+                selected = isSelected,
+                onClick = { onSelect(provider) },
+            )
+        }
     }
 }
 
-/** Resolves a [SupportUtils.SumoTopic] to a url */
 @Composable
-private fun resolveTranslationsSumoUrl(): String {
-    return SupportUtils.getSumoURLForTopic(LocalContext.current, SupportUtils.SumoTopic.TRANSLATIONS)
+internal fun TranslationChoiceRow(
+    label: String,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                .heightIn(min = 60.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            TranslationRowText(label, description, modifier = Modifier.weight(1f))
+        }
+    }
 }
 
 @Composable
-private fun TranslationPageSettingsErrorWarning() {
-    val modifier =
-        Modifier.fillMaxWidth()
-            .padding(start = 72.dp, end = 16.dp, bottom = 16.dp, top = 16.dp)
-            .defaultMinSize(minHeight = 56.dp)
-            .wrapContentHeight()
+internal fun TranslationSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TranslationSectionTitle(title)
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                content()
+            }
+        }
+    }
+}
 
-    InfoCard(
-        description = stringResource(id = R.string.translation_option_bottom_sheet_error_warning_text),
-        type = InfoType.Warning,
-        verticalRowAlignment = Alignment.CenterVertically,
-        modifier = modifier,
+@Composable
+internal fun TranslationSectionTitle(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).semantics { heading() },
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleSmall,
     )
 }
 
-/** Return a list of Translation option switch list item. */
 @Composable
-internal fun getTranslationSettingsSwitchList(): List<TranslationSwitchItem> {
-    return mutableListOf<TranslationSwitchItem>().apply {
-        add(
-            TranslationSwitchItem(
-                type = TranslationSettingsScreenOption.OfferToTranslate(hasDivider = false),
-                textLabel = stringResource(R.string.translation_settings_offer_to_translate),
-                isChecked = true,
-                isEnabled = true,
-                onStateChange = { _, _ -> },
-            )
-        )
-        add(
-            TranslationSwitchItem(
-                type = TranslationSettingsScreenOption.AlwaysDownloadInSavingMode(hasDivider = true),
-                textLabel = stringResource(R.string.translation_settings_always_download),
-                isChecked = false,
-                isEnabled = true,
-                onStateChange = { _, _ -> },
-            )
-        )
+internal fun TranslationActionRow(
+    label: String,
+    description: String?,
+    @DrawableRes icon: Int,
+    enabled: Boolean = true,
+    showChevron: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            TranslationRowText(label, description, modifier = Modifier.weight(1f), enabled = enabled)
+            if (showChevron) {
+                Icon(painterResource(iconsR.drawable.mozac_ic_chevron_right_16), contentDescription = null)
+            }
+        }
     }
 }
 
-@Preview
 @Composable
-private fun TranslationSettingsPreview(@PreviewParameter(PreviewThemeProvider::class) theme: Theme) {
-    FirefoxTheme(theme) {
-        TranslationSettings(
-            state =
-                TranslationsSettingsState(
-                    showAutomaticTranslations = true,
-                    showNeverTranslate = true,
-                    showDownloads = true,
-                    translationsEnabled = true,
-                    switchItems = getTranslationSettingsSwitchList(),
-                ),
-            onAutomaticTranslationClicked = {},
-            onDownloadLanguageClicked = {},
-            onNeverTranslationClicked = {},
-        )
+private fun TranslationToggle(
+    label: String,
+    checked: Boolean,
+    description: String? = null,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TranslationRowText(label, description, modifier = Modifier.weight(1f), enabled = enabled)
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        }
     }
 }
+
+@Composable
+private fun TranslationRowText(
+    label: String,
+    description: String?,
+    modifier: Modifier,
+    enabled: Boolean = true,
+) {
+    val alpha = if (enabled) 1f else 0.38f
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+        if (description != null) {
+            Text(
+                description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
+            )
+        }
+    }
+}
+
+@Composable
+private fun exceptionCount(count: Int): String =
+    if (count == 0) {
+        stringResource(R.string.rufox_translator_no_exclusions)
+    } else {
+        pluralStringResource(R.plurals.rufox_translator_exclusion_count, count, count)
+    }

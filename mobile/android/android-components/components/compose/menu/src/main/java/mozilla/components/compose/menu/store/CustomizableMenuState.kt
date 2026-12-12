@@ -5,6 +5,7 @@
 package mozilla.components.compose.menu.store
 
 import mozilla.components.compose.menu.data.MenuItemsGroup
+import mozilla.components.compose.menu.store.CustomizableMenuAction.MenuStructureChanged
 import mozilla.components.lib.state.State
 
 /**
@@ -22,3 +23,14 @@ data class CustomizableMenuState(
     val hiddenGroupIds: Set<String> = emptySet(),
     val isCustomized: Boolean = false,
 ) : State
+
+internal fun CustomizableMenuState.toggleGroupVisibility(groupId: String): MenuStructureChanged? {
+    if (groupId in mandatoryGroupIds) return null
+    val group = menuGroups.firstOrNull { it.id == groupId } ?: return null
+    val (hidden, shown) = menuGroups.filterNot { it.id == groupId }.partition { it.id in hiddenGroupIds }
+    return if (groupId in hiddenGroupIds) {
+        MenuStructureChanged(shown + group + hidden, hiddenGroupIds - groupId)
+    } else {
+        MenuStructureChanged(shown + hidden + group, hiddenGroupIds + groupId)
+    }
+}

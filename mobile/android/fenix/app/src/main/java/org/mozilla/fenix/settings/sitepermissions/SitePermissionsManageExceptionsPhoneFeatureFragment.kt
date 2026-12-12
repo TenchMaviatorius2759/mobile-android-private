@@ -33,6 +33,7 @@ import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.settings.PhoneFeature
 import org.mozilla.fenix.settings.quicksettings.AutoplayValue
+import org.mozilla.fenix.settings.rufox.styleRufoxSettingsRows
 import org.mozilla.fenix.settings.setStartCheckedIndicator
 import org.mozilla.fenix.settings.update
 import org.mozilla.fenix.utils.Settings
@@ -62,6 +63,11 @@ class SitePermissionsManageExceptionsPhoneFeatureFragment : Fragment(), SystemIn
             initNormalFeature()
         }
 
+        styleRufoxSettingsRows(
+            rootView.findViewById(R.id.ask_to_allow_radio),
+            rootView.findViewById(R.id.block_radio),
+            rootView.findViewById(R.id.optional_radio),
+        )
         bindBlockedByAndroidContainer()
         initClearPermissionsButton()
         return rootView

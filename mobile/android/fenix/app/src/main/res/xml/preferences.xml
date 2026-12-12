@@ -92,7 +92,7 @@
             android:key="@string/pref_key_translation"
             app:iconSpaceReserved="false"
             app:isPreferenceVisible="false"
-            android:title="@string/preferences_translations" />
+            android:title="@string/rufox_translator_title" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_page_summaries"

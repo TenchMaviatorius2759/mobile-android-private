@@ -11,6 +11,7 @@ import mozilla.components.compose.menu.store.CustomizableMenuAction.MenuStructur
 import mozilla.components.compose.menu.store.CustomizableMenuAction.Update
 import mozilla.components.lib.state.Middleware
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CustomizableMenuStoreTest {
@@ -87,6 +88,39 @@ class CustomizableMenuStoreTest {
 
         assertEquals(initialState, store.state)
     }
+
+    @Test
+    fun `WHEN a shown group is tapped THEN move only that group to the end of the hidden section`() {
+        val store = CustomizableMenuStore(initialState = visibilityState())
+        store.state.toggleGroupVisibility("a")?.let(store::dispatch)
+
+        assertEquals(groups("required", "b", "c", "d", "a"), store.state.menuGroups)
+        assertEquals(setOf("c", "d", "a"), store.state.hiddenGroupIds)
+    }
+
+    @Test
+    fun `WHEN a hidden group is tapped THEN move it to the end of the shown section`() {
+        val store = CustomizableMenuStore(initialState = visibilityState())
+        store.state.toggleGroupVisibility("c")?.let(store::dispatch)
+
+        assertEquals(groups("a", "required", "b", "c", "d"), store.state.menuGroups)
+        assertEquals(setOf("d"), store.state.hiddenGroupIds)
+    }
+
+    @Test
+    fun `WHEN a mandatory or missing group is tapped THEN do not update the structure`() {
+        val state = visibilityState()
+
+        assertNull(state.toggleGroupVisibility("required"))
+        assertNull(state.toggleGroupVisibility("missing"))
+    }
+
+    private fun visibilityState() =
+        CustomizableMenuState(
+            menuGroups = groups("a", "required", "b", "c", "d"),
+            mandatoryGroupIds = setOf("required"),
+            hiddenGroupIds = setOf("c", "d"),
+        )
 
     private fun groups(vararg ids: String) = ids.map { MenuItemsGroup.Row(id = it, items = emptyList()) }
 

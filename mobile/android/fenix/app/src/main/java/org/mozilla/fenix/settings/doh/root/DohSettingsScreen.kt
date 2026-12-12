@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,6 +56,7 @@ import org.mozilla.fenix.settings.doh.CustomProviderErrorState
 import org.mozilla.fenix.settings.doh.DohSettingsState
 import org.mozilla.fenix.settings.doh.ProtectionLevel
 import org.mozilla.fenix.settings.doh.Provider
+import org.mozilla.fenix.settings.rufox.rufoxSettingsSegmentShape
 import org.mozilla.fenix.theme.FirefoxTheme
 
 /**
@@ -87,7 +87,10 @@ internal fun DohSettingsScreen(
     onMaxInfoClicked: () -> Unit = {},
 ) {
     Surface {
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             DohSummary(onLearnMoreClicked = onLearnMoreClicked)
 
             DohSelection(
@@ -101,9 +104,13 @@ internal fun DohSettingsScreen(
                 onMaxInfoClicked = onMaxInfoClicked,
             )
 
-            HorizontalDivider(modifier = Modifier.padding(8.dp))
-
-            ExceptionsRow(onExceptionsClicked = onExceptionsClicked)
+            Spacer(modifier = Modifier.height(9.dp))
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                ExceptionsRow(onExceptionsClicked = onExceptionsClicked)
+            }
         }
     }
 }
@@ -117,7 +124,7 @@ private fun DohSummary(onLearnMoreClicked: (String) -> Unit) {
         )
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -151,6 +158,8 @@ private fun DohSummary(onLearnMoreClicked: (String) -> Unit) {
 private fun DohProtectionLevel(
     modifier: Modifier = Modifier,
     selected: Boolean,
+    first: Boolean,
+    last: Boolean,
     label: String,
     summary: String,
     showInfoIcon: Boolean,
@@ -158,41 +167,46 @@ private fun DohProtectionLevel(
     onInfoClick: () -> Unit = {},
     onClick: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            modifier.padding(
-                start = 72.dp,
-                top = 6.dp,
-                end = 16.dp,
-                bottom = 6.dp,
-            ),
+    Surface(
+        modifier = modifier,
+        shape = rufoxSettingsSegmentShape(first, last),
+        color =
+            if (selected) {
+                MaterialTheme.colorScheme.secondaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
     ) {
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-        )
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Column(
-            modifier = Modifier.weight(1f).align(Alignment.Top),
-            horizontalAlignment = Alignment.Start,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 6.dp),
         ) {
-            ProviderSummary(label, summary)
+            RadioButton(
+                selected = selected,
+                onClick = onClick,
+            )
 
-            provider?.invoke()
-        }
+            Spacer(modifier = Modifier.width(8.dp))
 
-        if (showInfoIcon) {
-            IconButton(
-                onClick = onInfoClick,
-                contentDescription = stringResource(R.string.preference_doh_info_description),
+            Column(
+                modifier = Modifier.weight(1f).align(Alignment.Top),
+                horizontalAlignment = Alignment.Start,
             ) {
-                Icon(
-                    painter = painterResource(iconsR.drawable.mozac_ic_information_24),
-                    contentDescription = null,
-                )
+                ProviderSummary(label, summary)
+
+                provider?.invoke()
+            }
+
+            if (showInfoIcon) {
+                IconButton(
+                    onClick = onInfoClick,
+                    contentDescription = stringResource(R.string.preference_doh_info_description),
+                ) {
+                    Icon(
+                        painter = painterResource(iconsR.drawable.mozac_ic_information_24),
+                        contentDescription = null,
+                    )
+                }
             }
         }
     }
@@ -210,12 +224,14 @@ private fun DohSelection(
     onIncreasedInfoClicked: () -> Unit,
     onMaxInfoClicked: () -> Unit,
 ) {
-    state.allProtectionLevels.forEach { protectionLevel ->
+    state.allProtectionLevels.forEachIndexed { index, protectionLevel ->
         when (protectionLevel) {
             is ProtectionLevel.Default ->
                 DohProtectionLevel(
                     modifier = Modifier.fillMaxWidth(),
                     selected = protectionLevel == state.selectedProtectionLevel,
+                    first = index == 0,
+                    last = index == state.allProtectionLevels.lastIndex,
                     label = stringResource(R.string.preference_doh_default_protection),
                     summary =
                         stringResource(
@@ -233,6 +249,8 @@ private fun DohSelection(
                 DohProtectionLevel(
                     modifier = Modifier.fillMaxWidth(),
                     selected = protectionLevel == state.selectedProtectionLevel,
+                    first = index == 0,
+                    last = index == state.allProtectionLevels.lastIndex,
                     label = stringResource(R.string.preference_doh_increased_protection),
                     summary = stringResource(R.string.preference_doh_increased_protection_summary),
                     showInfoIcon = true,
@@ -269,6 +287,8 @@ private fun DohSelection(
                 DohProtectionLevel(
                     modifier = Modifier.fillMaxWidth(),
                     selected = protectionLevel == state.selectedProtectionLevel,
+                    first = index == 0,
+                    last = index == state.allProtectionLevels.lastIndex,
                     label = stringResource(R.string.preference_doh_max_protection),
                     summary =
                         stringResource(
@@ -309,6 +329,8 @@ private fun DohSelection(
                 DohProtectionLevel(
                     modifier = Modifier.fillMaxWidth(),
                     selected = protectionLevel == state.selectedProtectionLevel,
+                    first = index == 0,
+                    last = index == state.allProtectionLevels.lastIndex,
                     label = stringResource(R.string.preference_doh_off),
                     summary = stringResource(R.string.preference_doh_off_summary),
                     showInfoIcon = false,

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<resources>
+    <string name="rufox_translator_title">Переводчик</string>
+    <string name="rufox_translator_on_device">На устройстве</string>
+    <string name="rufox_translator_on_device_desc">Использует языковые модели на устройстве. Текст страниц не отправляется сервисам перевода.</string>
+    <string name="rufox_translator_exclusions">Исключения</string>
+    <string name="rufox_translator_language_exclusions">Исключённые языки</string>
+    <string name="rufox_translator_language_exclusions_desc">Rufox не предлагает перевод автоматически, если основной язык страницы выбран здесь. Ручной перевод останется доступен.</string>
+    <string name="rufox_translator_search_languages">Поиск языка</string>
+    <string name="rufox_translator_no_languages">Языки не найдены</string>
+    <string name="rufox_translator_site_exclusions">Исключённые сайты</string>
+    <string name="rufox_translator_site_exclusions_desc">Rufox не переводит автоматически и не предлагает перевод на этих сайтах и их поддоменах.</string>
+    <string name="rufox_translator_no_exclusions">Нет исключений</string>
+    <plurals name="rufox_translator_exclusion_count">
+        <item quantity="one">%d исключение</item>
+        <item quantity="few">%d исключения</item>
+        <item quantity="many">%d исключений</item>
+        <item quantity="other">%d исключения</item>
+    </plurals>
+    <string name="rufox_translator_site_example">Адрес сайта, например example.org</string>
+    <string name="rufox_translator_site_invalid">Введите действительный адрес сайта.</string>
+    <string name="rufox_translator_site_add">Добавить сайт</string>
+    <string name="rufox_translator_site_remove">Убрать %1$s из исключений</string>
+    <string name="rufox_translator_offline">Перевод на устройстве</string>
+    <string name="rufox_translator_local_enabled">Использовать локальные модели</string>
+    <string name="rufox_translator_local_enabled_desc">Разрешить перевод и загрузку моделей на устройство.</string>
+    <string name="rufox_translator_models">Языковые модели</string>
+    <string name="rufox_translator_models_desc">Скачивание и удаление моделей для перевода без интернета</string>
+    <string name="rufox_translator_auto_models">Автоперевод на устройстве</string>
+    <string name="rufox_translator_auto_models_desc">Выбрать языки для автоперевода локальными моделями</string>
+    <string name="rufox_translator_offer_local_desc">Предлагать локальный перевод при открытии подходящей страницы</string>
+    <string name="rufox_translator_download_intro">Скачанные модели переводят страницы без подключения к интернету.</string>
+    <string name="rufox_translator_models_loading">Загрузка списка моделей…</string>
+    <string name="rufox_translator_models_empty">Нет доступных языковых моделей.</string>
+    <string name="rufox_translator_model_downloading">Скачивание…</string>
+    <string name="rufox_translator_model_deleting">Удаление…</string>
+    <string name="rufox_translator_model_download_retry">Не удалось скачать. Нажмите, чтобы повторить.</string>
+    <string name="rufox_translator_model_delete_retry">Не удалось удалить. Нажмите, чтобы повторить.</string>
+    <string name="rufox_translator_model_remove">Удалить модель</string>
+    <string name="rufox_translator_model_download">Скачать модель</string>
+</resources>

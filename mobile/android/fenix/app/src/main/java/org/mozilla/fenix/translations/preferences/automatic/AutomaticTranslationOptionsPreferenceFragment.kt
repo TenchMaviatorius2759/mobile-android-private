@@ -10,7 +10,6 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
 import androidx.navigation.fragment.navArgs
-import mozilla.components.browser.state.action.TranslationsAction
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.lib.state.ext.observeAsComposableState
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
@@ -47,11 +46,9 @@ class AutomaticTranslationOptionsPreferenceFragment : Fragment(), SystemInsetsPa
                 AutomaticTranslationOptionsPreference(
                     selectedOption = getAutomaticTranslationOptionPreference(selectedLanguage),
                     onItemClick = {
-                        browserStore.dispatch(
-                            TranslationsAction.UpdateLanguageSettingsAction(
-                                languageCode = args.selectedLanguageCode,
-                                setting = getLanguageSetting(it),
-                            )
+                        requireComponents.core.rufoxPageTranslator.setTranslationLanguagePolicy(
+                            args.selectedLanguageCode,
+                            getLanguageSetting(it),
                         )
                     },
                 )
