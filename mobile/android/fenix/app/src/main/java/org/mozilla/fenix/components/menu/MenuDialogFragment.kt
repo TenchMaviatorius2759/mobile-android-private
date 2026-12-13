@@ -9,18 +9,20 @@ import android.app.Dialog
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import androidx.activity.compose.BackHandler
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -37,13 +39,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat.Type.systemBars
 import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
+import com.google.android.material.R as materialR
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -65,8 +71,10 @@ import mozilla.components.service.fxa.manager.AccountState.NotAuthenticated
 import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
 import mozilla.components.support.base.log.logger.Logger
 import mozilla.components.support.ktx.android.util.dpToPx
+import mozilla.components.support.utils.ext.getWindowInsets
 import mozilla.components.support.utils.ext.isLandscape
 import mozilla.components.support.utils.ext.pixelSizeFor
+import mozilla.components.support.utils.ext.top
 import mozilla.telemetry.glean.private.NoExtras
 import org.mozilla.fenix.GleanMetrics.Events
 import org.mozilla.fenix.GleanMetrics.Vpn
@@ -96,6 +104,7 @@ import org.mozilla.fenix.components.menu.store.SummarizationMenuState
 import org.mozilla.fenix.components.menu.store.TranslationInfo
 import org.mozilla.fenix.components.menu.store.WebExtensionMenuItem
 import org.mozilla.fenix.ext.canGoBackInHistoryOrToStories
+import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.openSetDefaultBrowserOption
 import org.mozilla.fenix.ext.openToBrowser
 import org.mozilla.fenix.ext.requireComponents
@@ -112,11 +121,26 @@ import org.mozilla.fenix.snackbar.FenixSnackbarDelegate
 import org.mozilla.fenix.tabgroups.flow.TabGroupFlowEntryPoint
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
+import org.mozilla.fenix.utils.DELAY_MS_MAIN_MENU
+import org.mozilla.fenix.utils.DELAY_MS_SUB_MENU
+import org.mozilla.fenix.utils.DURATION_MS_MAIN_MENU
+import org.mozilla.fenix.utils.DURATION_MS_SUB_MENU
+import org.mozilla.fenix.utils.contentGrowth
+import org.mozilla.fenix.utils.enterMenu
+import org.mozilla.fenix.utils.enterSubmenu
+import org.mozilla.fenix.utils.exitMenu
+import org.mozilla.fenix.utils.exitSubmenu
 import org.mozilla.fenix.webcompat.DefaultWebCompatReporterMoreInfoSender
 import org.mozilla.fenix.webcompat.middleware.DefaultWebCompatReporterRetrievalService
 
 private const val EXPANDED_OFFSET = 56
 private const val HIDING_FRICTION = 0.9f
+private const val PRIVATE_HOME_MENU_BACKGROUND_ALPHA = 100
+
+private object MenuAnimationConfig {
+    const val DURATION = 300L
+    const val START_OFFSET_RATIO = 0.2f
+}
 
 /** A bottom sheet fragment displaying the menu dialog. */
 @Suppress("LargeClass")
@@ -157,32 +181,72 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         Events.toolbarMenuVisible.record(NoExtras())
-        isPrivate = requireComponents.appStore.state.mode.isPrivate
 
-        return RufoxMenuSheetDialog(requireContext(), theme)
-    }
+        return object : BottomSheetDialog(requireContext(), theme) {
+                override fun onKeyDown(
+                    keyCode: Int,
+                    event: KeyEvent,
+                ): Boolean {
+                    if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MENU) {
+                        // Repeats from a held down hardware key would otherwise keep dismissing
+                        // and reopening the menu.
+                        if (event.repeatCount == 0) {
+                            dismiss()
+                        }
+                        return true
+                    }
+                    return super.onKeyDown(keyCode, event)
+                }
+            }
+            .apply {
+                setOnShowListener {
+                    val safeActivity = activity ?: return@setOnShowListener
+                    val appStore = safeActivity.components.appStore
+                    isPrivate = appStore.state.mode.isPrivate
 
-    override fun onStart() {
-        val menuDialog = dialog as? BottomSheetDialog
-        if (menuDialog != null && bottomSheetBehavior == null) {
-            bottomSheetBehavior =
-                menuDialog.prepareRufoxMenuSheet(
-                    maxWidth = calculateMenuSheetWidth(),
-                    fullPeekHeight = resources.displayMetrics.heightPixels,
-                    heightForTopInset = ::calculateMenuSheetHeight,
-                    hideFriction = HIDING_FRICTION,
-                    initialInsets = activity?.window?.decorView?.let(::menuSystemBars),
-                )
-            menuDialog.prepareRufoxMenuWindow(
-                privateHome = args.accesspoint == MenuAccessPoint.Home && isPrivate,
-            )
-        }
-        super.onStart()
-    }
+                    if (isPrivate && args.accesspoint == MenuAccessPoint.Home) {
+                        window?.setBackgroundDrawable(
+                            Color.BLACK.toDrawable().mutate().apply {
+                                alpha = PRIVATE_HOME_MENU_BACKGROUND_ALPHA
+                            }
+                        )
+                    }
 
-    override fun onDestroyView() {
-        bottomSheetBehavior = null
-        super.onDestroyView()
+                    val bottomSheet = findViewById<View?>(materialR.id.design_bottom_sheet)
+                    bottomSheet?.let {
+                        ViewCompat.setOnApplyWindowInsetsListener(it) { view, insets ->
+                            val systemBarInsets = insets.getInsets(systemBars())
+                            view.setPadding(0, systemBarInsets.top, 0, systemBarInsets.bottom)
+                            insets
+                        }
+                    }
+                    bottomSheet?.setBackgroundResource(R.drawable.bottom_sheet_with_top_rounded_corners)
+
+                    // https://bugzilla.mozilla.org/show_bug.cgi?id=1982004
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        bottomSheet?.let { sheet ->
+                            sheet.translationY = sheet.height * MenuAnimationConfig.START_OFFSET_RATIO
+                            sheet
+                                .animate()
+                                .translationY(0f)
+                                .setInterpolator(OvershootInterpolator())
+                                .setDuration(MenuAnimationConfig.DURATION)
+                                .start()
+                        }
+                    }
+
+                    bottomSheetBehavior = bottomSheet?.let {
+                        BottomSheetBehavior.from(it).apply {
+                            maxWidth = calculateMenuSheetWidth()
+                            peekHeight = resources.displayMetrics.heightPixels
+                            maxHeight = calculateMenuSheetHeight()
+                            skipCollapsed = true
+                            state = BottomSheetBehavior.STATE_EXPANDED
+                            hideFriction = HIDING_FRICTION
+                        }
+                    }
+                }
+            }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -405,11 +469,36 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                 AnimatedContent(
                     targetState = contentState,
                     transitionSpec = {
-                        fadeIn(tween(durationMillis = 160))
-                            .togetherWith(fadeOut(tween(durationMillis = 160))) using
-                            SizeTransform { _, _ ->
-                                tween(durationMillis = 220, easing = FastOutSlowInEasing)
-                            }
+                        if (contentState == Route.MainMenu) {
+                            (enterMenu(
+                                    duration = DURATION_MS_MAIN_MENU,
+                                    delay = DELAY_MS_MAIN_MENU,
+                                    easing = LinearOutSlowInEasing,
+                                ))
+                                .togetherWith(exitSubmenu(DURATION_MS_MAIN_MENU, FastOutLinearInEasing)) using
+                                SizeTransform { initialSize, targetSize ->
+                                    contentGrowth(initialSize, targetSize, DURATION_MS_MAIN_MENU)
+                                }
+                        } else {
+                            enterSubmenu(
+                                    duration = DURATION_MS_SUB_MENU,
+                                    delay = DELAY_MS_SUB_MENU,
+                                    easing = LinearOutSlowInEasing,
+                                )
+                                .togetherWith(
+                                    exitMenu(
+                                        duration = DURATION_MS_SUB_MENU,
+                                        easing = FastOutLinearInEasing,
+                                    )
+                                ) using
+                                SizeTransform { initialSize, targetSize ->
+                                    contentGrowth(
+                                        initialSize = initialSize,
+                                        targetSize = targetSize,
+                                        duration = DURATION_MS_SUB_MENU,
+                                    )
+                                }
+                        }
                     },
                     label = "MenuDialogAnimation",
                 ) { route ->
@@ -1088,7 +1177,9 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
         }
     }
 
-    private fun calculateMenuSheetHeight(topBarHeight: Int = dialog?.currentMenuTopInset() ?: 0): Int {
+    private fun calculateMenuSheetHeight(): Int {
+        val bottomSheet = dialog?.findViewById<View?>(materialR.id.design_bottom_sheet)
+        val topBarHeight = bottomSheet?.getWindowInsets()?.top() ?: 0
 
         val orientationMaxHeight =
             if (requireContext().isLandscape()) {

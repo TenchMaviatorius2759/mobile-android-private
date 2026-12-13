@@ -4,8 +4,6 @@
 
 package org.mozilla.fenix.components.menu.compose
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -91,16 +88,16 @@ private fun MenuBottomSheetHandle(
             bottomEnd = CornerSize(0.dp),
         ),
 ) {
-    val handleColor by animateColorAsState(
-        targetValue = if (isMenuDragBarDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
-        animationSpec = tween(durationMillis = 150),
-        label = "menuHandleColor",
-    )
     Column(
         modifier =
             Modifier.fillMaxWidth()
                 .background(
-                    color = handleColor,
+                    color =
+                        if (isMenuDragBarDark) {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        } else {
+                            Color.Transparent
+                        },
                     shape = cornerShape,
                 )
                 .verticalScroll(rememberScrollState()),

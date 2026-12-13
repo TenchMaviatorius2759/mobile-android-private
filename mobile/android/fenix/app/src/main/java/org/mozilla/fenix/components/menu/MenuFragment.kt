@@ -6,14 +6,16 @@ package org.mozilla.fenix.components.menu
 
 import android.app.Dialog
 import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -60,11 +62,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat.Type.systemBars
 import androidx.fragment.compose.content
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
+import com.google.android.material.R as materialR
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -83,8 +89,10 @@ import mozilla.components.lib.state.ext.observeAsComposableState
 import mozilla.components.lib.state.helpers.StoreProvider.Companion.composableStore
 import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
 import mozilla.components.support.ktx.android.util.dpToPx
+import mozilla.components.support.utils.ext.getWindowInsets
 import mozilla.components.support.utils.ext.isLandscape
 import mozilla.components.support.utils.ext.pixelSizeFor
+import mozilla.components.support.utils.ext.top
 import mozilla.telemetry.glean.private.NoExtras
 import org.mozilla.fenix.GleanMetrics.Events
 import org.mozilla.fenix.R
@@ -108,12 +116,16 @@ import org.mozilla.fenix.ipprotection.ui.IPProtectionSnackbarBinding
 import org.mozilla.fenix.snackbar.FenixSnackbarDelegate
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
+import org.mozilla.fenix.utils.RufoxMotion
 
 private const val EXPANDED_OFFSET = 56
 private const val HIDING_FRICTION = 0.9f
 private const val EXPANDED_HIDING_FRICTION = 0.65f
 private const val EXPANDED_DISMISS_VELOCITY = 650
 private const val DEFAULT_DISMISS_VELOCITY = 500
+private const val MENU_ANIMATION_DURATION = 300L
+private const val MENU_ANIMATION_START_OFFSET_RATIO = 0.2f
+private const val PRIVATE_HOME_MENU_BACKGROUND_ALPHA = 100
 private const val COLLAPSED_HEIGHT_RATIO = 0.62f
 private const val EDITOR_HEIGHT_RATIO = 0.8f
 
@@ -128,30 +140,71 @@ class MenuFragment : BottomSheetDialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         Events.toolbarMenuVisible.record(NoExtras())
 
-        return RufoxMenuSheetDialog(requireContext(), theme)
-    }
+        return object : BottomSheetDialog(requireContext(), theme) {
+                override fun onKeyDown(
+                    keyCode: Int,
+                    event: KeyEvent,
+                ): Boolean {
+                    if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MENU) {
+                        // Repeats from a held down hardware key would otherwise keep dismissing
+                        // and reopening the menu.
+                        if (event.repeatCount == 0) {
+                            dismiss()
+                        }
+                        return true
+                    }
+                    return super.onKeyDown(keyCode, event)
+                }
+            }
+            .apply {
+                setOnShowListener {
+                    val safeActivity = activity ?: return@setOnShowListener
+                    val isPrivate = safeActivity.components.appStore.state.mode.isPrivate
 
-    override fun onStart() {
-        val menuDialog = dialog as? BottomSheetDialog
-        if (menuDialog != null && bottomSheetBehavior == null) {
-            bottomSheetBehavior =
-                menuDialog.prepareRufoxMenuSheet(
-                    maxWidth = calculateMenuSheetWidth(),
-                    fullPeekHeight = resources.displayMetrics.heightPixels,
-                    heightForTopInset = ::calculateMenuSheetHeight,
-                    hideFriction = HIDING_FRICTION,
-                    initialInsets = activity?.window?.decorView?.let(::menuSystemBars),
-                )
-            menuDialog.prepareRufoxMenuWindow(
-                privateHome = args.accessPoint == MenuAccessPoint.Home && requireComponents.appStore.state.mode.isPrivate,
-            )
-        }
-        super.onStart()
-    }
+                    if (isPrivate && args.accessPoint == MenuAccessPoint.Home) {
+                        window?.setBackgroundDrawable(
+                            Color.BLACK.toDrawable().mutate().apply {
+                                alpha = PRIVATE_HOME_MENU_BACKGROUND_ALPHA
+                            }
+                        )
+                    }
 
-    override fun onDestroyView() {
-        bottomSheetBehavior = null
-        super.onDestroyView()
+                    val bottomSheet = findViewById<View?>(materialR.id.design_bottom_sheet)
+
+                    bottomSheet?.let {
+                        ViewCompat.setOnApplyWindowInsetsListener(it) { view, insets ->
+                            val systemBarInsets = insets.getInsets(systemBars())
+                            view.setPadding(0, systemBarInsets.top, 0, systemBarInsets.bottom)
+                            insets
+                        }
+                    }
+                    bottomSheet?.setBackgroundResource(R.drawable.bottom_sheet_with_top_rounded_corners)
+
+                    // https://bugzilla.mozilla.org/show_bug.cgi?id=1982004
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        bottomSheet?.let { sheet ->
+                            sheet.translationY = sheet.height * MENU_ANIMATION_START_OFFSET_RATIO
+                            sheet
+                                .animate()
+                                .translationY(0f)
+                                .setInterpolator(OvershootInterpolator())
+                                .setDuration(MENU_ANIMATION_DURATION)
+                                .start()
+                        }
+                    }
+
+                    bottomSheetBehavior = bottomSheet?.let {
+                        BottomSheetBehavior.from(it).apply {
+                            maxWidth = calculateMenuSheetWidth()
+                            peekHeight = resources.displayMetrics.heightPixels
+                            maxHeight = calculateMenuSheetHeight()
+                            skipCollapsed = true
+                            state = BottomSheetBehavior.STATE_EXPANDED
+                            hideFriction = HIDING_FRICTION
+                        }
+                    }
+                }
+            }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -277,74 +330,67 @@ class MenuFragment : BottomSheetDialogFragment() {
                             bottomEnd = CornerSize(0.dp),
                         ),
                 ) {
-                    Box(
-                        modifier =
-                            Modifier.fillMaxWidth().animateContentSize(
-                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                                alignment = Alignment.BottomStart,
-                            ),
-                    ) {
-                        if (editing) {
-                            RufoxMenuEditInPlace(
-                                height = screenHeight * EDITOR_HEIGHT_RATIO,
-                                onDone = { editing = false },
-                            )
-                        } else {
-                            val store =
-                                if (args.accessPoint == MenuAccessPoint.Browser) {
-                                    val customization by
-                                        requireComponents.menuCustomizationRepository.customizedMenuInfo.collectAsState()
-                                    val tiles by RufoxMenuTiles.ids.collectAsState()
-                                    key(customization, tiles) {
-                                        val scope = rememberCoroutineScope()
-                                        remember(scope) { buildMenuStore(MenuState(menuGroups = emptyList()), scope) }
-                                    }
-                                } else {
-                                    requireNotNull(menuStore)
+                    if (editing) {
+                        RufoxMenuEditInPlace(
+                            height = screenHeight * EDITOR_HEIGHT_RATIO,
+                            onDone = { editing = false },
+                        )
+                    } else {
+                        val store =
+                            if (args.accessPoint == MenuAccessPoint.Browser) {
+                                val customization by
+                                    requireComponents.menuCustomizationRepository.customizedMenuInfo.collectAsState()
+                                val tiles by RufoxMenuTiles.ids.collectAsState()
+                                key(customization, tiles) {
+                                    val scope = rememberCoroutineScope()
+                                    remember(scope) { buildMenuStore(MenuState(menuGroups = emptyList()), scope) }
                                 }
-                            val tab by requireComponents.core.store.observeAsComposableState { it.selectedTab }
-                            val page = tab?.takeIf { t ->
-                                args.accessPoint == MenuAccessPoint.Browser &&
-                                    (t.content.url.startsWith("https://") || t.content.url.startsWith("http://"))
+                            } else {
+                                requireNotNull(menuStore)
                             }
-                            Box(
-                                modifier =
-                                    Modifier.then(
-                                            if (expanded.value || args.accessPoint == MenuAccessPoint.External) {
-                                                Modifier
-                                            } else {
-                                                Modifier.heightIn(max = screenHeight * COLLAPSED_HEIGHT_RATIO)
-                                            }
-                                        )
-                                        .nestedScroll(expandOnScroll)
-                            ) {
-                                Menu(
-                                    store = store,
-                                    modifier = Modifier.testTag(MenuTestTag.MAIN_MENU),
-                                    onHeaderDarkBackgroundChanged = { isHeaderDark = it },
-                                    header =
-                                        page?.let { t ->
-                                            @Composable {
-                                                RufoxMenuSiteCard(
-                                                    url = t.content.url,
-                                                    isSecure = t.content.securityInfo.isSecure,
-                                                    contextId = t.contextId,
-                                                    isPrivate = t.content.private,
-                                                    onLinkCopied = {
-                                                        val label =
-                                                            getString(
-                                                                R.string.browser_toolbar_url_copied_to_clipboard_snackbar
-                                                            )
-                                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                                        viewLifecycleOwner.lifecycleScope.launch {
-                                                            snackbarHostState.showSnackbar(label)
-                                                        }
-                                                    },
-                                                )
-                                            }
-                                        },
-                                )
-                            }
+                        val tab by requireComponents.core.store.observeAsComposableState { it.selectedTab }
+                        val page = tab?.takeIf { t ->
+                            args.accessPoint == MenuAccessPoint.Browser &&
+                                (t.content.url.startsWith("https://") || t.content.url.startsWith("http://"))
+                        }
+                        Box(
+                            modifier =
+                                Modifier.animateContentSize(RufoxMotion.defaultSpatial())
+                                    .then(
+                                        if (expanded.value || args.accessPoint == MenuAccessPoint.External) {
+                                            Modifier
+                                        } else {
+                                            Modifier.heightIn(max = screenHeight * COLLAPSED_HEIGHT_RATIO)
+                                        }
+                                    )
+                                    .nestedScroll(expandOnScroll)
+                        ) {
+                            Menu(
+                                store = store,
+                                modifier = Modifier.testTag(MenuTestTag.MAIN_MENU),
+                                onHeaderDarkBackgroundChanged = { isHeaderDark = it },
+                                header =
+                                    page?.let { t ->
+                                        @Composable {
+                                            RufoxMenuSiteCard(
+                                                url = t.content.url,
+                                                isSecure = t.content.securityInfo.isSecure,
+                                                contextId = t.contextId,
+                                                isPrivate = t.content.private,
+                                                onLinkCopied = {
+                                                    val label =
+                                                        getString(
+                                                            R.string.browser_toolbar_url_copied_to_clipboard_snackbar
+                                                        )
+                                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                                    viewLifecycleOwner.lifecycleScope.launch {
+                                                        snackbarHostState.showSnackbar(label)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    },
+                            )
                         }
                     }
                 }
@@ -429,7 +475,9 @@ class MenuFragment : BottomSheetDialogFragment() {
         }
     }
 
-    private fun calculateMenuSheetHeight(topBarHeight: Int = dialog?.currentMenuTopInset() ?: 0): Int {
+    private fun calculateMenuSheetHeight(): Int {
+        val bottomSheet = dialog?.findViewById<View?>(materialR.id.design_bottom_sheet)
+        val topBarHeight = bottomSheet?.getWindowInsets()?.top() ?: 0
 
         val orientationMaxHeight =
             if (requireContext().isLandscape()) {
