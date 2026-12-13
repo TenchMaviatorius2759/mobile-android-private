@@ -1,0 +1,186 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+html:has(certificate-section) {
+  background-color: light-dark(#fbf8fd, #1d1b1f);
+  color: light-dark(#232026, #f2f0f8);
+}
+
+body:has(certificate-section) {
+  box-sizing: border-box;
+  padding: clamp(0.75rem, 4vw, 1.5rem);
+}
+
+:host(certificate-section) {
+  --rufox-cert-surface: light-dark(#eeebf1, #252428);
+  --rufox-cert-row: light-dark(#fbf7fd, #312f33);
+  --rufox-cert-text: light-dark(#232026, #f2f0f8);
+  --rufox-cert-secondary-text: light-dark(#524c59, #c9c4cf);
+  --rufox-cert-active: light-dark(#e9ddff, #4d397f);
+  --rufox-cert-on-active: light-dark(#2b153f, #f2e8ff);
+  --rufox-cert-row-end-radius: 1rem;
+  display: block;
+  min-inline-size: 0;
+  color: var(--rufox-cert-text);
+}
+
+:host(certificate-section) h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.5rem, 6vw, 2.25rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+:host(certificate-section) .certificate-tabs {
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border: none;
+  border-radius: 1.5rem;
+  background-color: var(--rufox-cert-surface);
+  padding: 0.25rem;
+  box-shadow: none;
+}
+
+:host(certificate-section) .certificate-tabs:empty {
+  display: none;
+}
+
+:host(certificate-section) .certificate-tabs > .tab[role="tab"] {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  min-block-size: 3rem;
+  border: none;
+  border-radius: 1.25rem;
+  padding: 0.5rem 0.75rem;
+  background-color: transparent;
+  color: var(--rufox-cert-text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+:host(certificate-section) .certificate-tabs > .tab[role="tab"]:hover {
+  background-color: var(--rufox-cert-row);
+}
+
+:host(certificate-section) .certificate-tabs > .tab[role="tab"].selected {
+  background-color: var(--rufox-cert-active);
+  color: var(--rufox-cert-on-active);
+  font-weight: 700;
+}
+
+:host(certificate-section) .certificate-tabs > .tab[role="tab"]:focus-visible,
+:host(certificate-section) .info-groups:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -2px;
+}
+
+:host(certificate-section) .info-groups {
+  margin-block: 0.875rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1.5rem;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+:host(info-group) {
+  display: block;
+  min-inline-size: 0;
+  margin-block-end: 0.75rem;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 1.5rem;
+  background-color: var(--rufox-cert-surface);
+}
+
+:host(info-group) .extension {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem 0.75rem 0.5rem;
+  text-align: start;
+}
+
+:host(info-group) #critical-info {
+  flex: none;
+}
+
+:host(info-group) .info-group-title {
+  color: var(--rufox-cert-text);
+  font-size: 1.125rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+:host(info-group) .info-group-title-hr {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  :host(certificate-section) .certificate-tabs > .tab[role="tab"].selected {
+    border: 2px solid Highlight;
+  }
+
+  :host(info-group) {
+    border: 1px solid CanvasText;
+  }
+}
+
+:host(info-item) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  column-gap: 1rem;
+  margin-block: 0.125rem;
+  padding: 0.55rem 0.75rem;
+  min-inline-size: 0;
+  border-radius: 0.375rem;
+  background-color: var(--rufox-cert-row);
+  line-height: 1.5;
+}
+
+:host(info-item:last-of-type) {
+  border-end-start-radius: var(--rufox-cert-row-end-radius);
+  border-end-end-radius: var(--rufox-cert-row-end-radius);
+}
+
+:host(info-item) :is(label, .info) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+:host(info-item) label {
+  text-align: start;
+  color: var(--rufox-cert-secondary-text);
+}
+
+:host(info-item) .hex {
+  font-family: ui-monospace, monospace;
+  white-space: normal;
+  overflow: visible;
+  unicode-bidi: isolate;
+  user-select: text;
+}
+
+:host(info-item.download) .info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+:host(info-item.download) .download-link-chain {
+  margin: 0;
+}
+
+@media (width <= 38rem) {
+  :host(info-item) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.15rem;
+  }
+}

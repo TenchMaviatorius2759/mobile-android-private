@@ -19,6 +19,7 @@ dependencies {
     implementation project(':components:feature-tabs')
     implementation project(':components:support-ktx')
     implementation project(':components:support-utils')
+    implementation project(':components:ui-icons')
     implementation project(':components:ui-widgets')
 
     implementation platform(libs.androidx.compose.bom)

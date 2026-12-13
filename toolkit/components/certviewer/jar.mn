@@ -3,8 +3,11 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 toolkit.jar:
-  content/global/certviewer/certviewer.html  (content/certviewer.html)
+* content/global/certviewer/certviewer.html  (content/certviewer.html)
   content/global/certviewer/certviewer.css   (content/certviewer.css)
+#ifdef ANDROID
+  content/global/certviewer/certviewer-android.css (content/certviewer-android.css)
+#endif
   content/global/certviewer/certviewer.mjs   (content/certviewer.mjs)
   content/global/certviewer/components/      (content/components/*.mjs)
   content/global/certviewer/components/      (content/components/*.css)

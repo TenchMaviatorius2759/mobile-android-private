@@ -81,6 +81,30 @@ export class InfoItem extends HTMLElement {
     });
   }
 
+  wrapHexOnAndroid(info) {
+    info.classList.add("hex");
+
+    // Break colon-separated values between bytes without changing copied text.
+    let text = info.textContent;
+    if (!/^(?:[0-9a-f]{2}:)+[0-9a-f]{2}$/i.test(text)) {
+      return;
+    }
+    let parts = text.match(/(?:[0-9a-f]{2}:){1,4}|[0-9a-f]{2}$/gi);
+    // Keep the final byte with its group when possible.
+    if (parts.length > 1 && parts.at(-2).length < 12) {
+      let last = parts.pop();
+      parts[parts.length - 1] += last;
+    }
+    let content = document.createDocumentFragment();
+    for (let [index, part] of parts.entries()) {
+      if (index > 0) {
+        content.append(document.createElement("wbr"));
+      }
+      content.append(part);
+    }
+    info.replaceChildren(content);
+  }
+
   render() {
     let label = this.shadowRoot.querySelector("label");
     let labelId = this.item.labelId;
@@ -119,7 +143,11 @@ export class InfoItem extends HTMLElement {
     this.classList.add(labelId);
 
     if (this.item.isHex) {
-      this.addLongHexOverflow(info);
+      if (document.documentElement.classList.contains("rufox-cert-android")) {
+        this.wrapHexOnAndroid(info);
+      } else {
+        this.addLongHexOverflow(info);
+      }
     }
 
     if (labelId === "download") {

@@ -4,7 +4,11 @@
 
 <!doctype html>
 
+#ifdef ANDROID
+<html class="rufox-cert-android">
+#else
 <html>
+#endif
   <head>
     <meta name="viewport" content="width=device-width" />
     <meta
@@ -31,6 +35,12 @@
       rel="stylesheet"
       href="chrome://global/content/certviewer/certviewer.css"
     />
+#ifdef ANDROID
+    <link
+      rel="stylesheet"
+      href="chrome://global/content/certviewer/certviewer-android.css"
+    />
+#endif
     <title id="certTitle">about:certificate</title>
   </head>
   <body>
@@ -39,6 +49,12 @@
         rel="stylesheet"
         href="chrome://global/content/certviewer/components/certificate-section.css"
       />
+#ifdef ANDROID
+      <link
+        rel="stylesheet"
+        href="chrome://global/content/certviewer/certviewer-android.css"
+      />
+#endif
       <h1 class="title"></h1>
     </template>
 
@@ -57,6 +73,12 @@
         rel="stylesheet"
         href="chrome://global/content/certviewer/components/info-item.css"
       />
+#ifdef ANDROID
+      <link
+        rel="stylesheet"
+        href="chrome://global/content/certviewer/certviewer-android.css"
+      />
+#endif
       <label></label>
       <span class="info"></span>
     </template>
@@ -66,6 +88,12 @@
         rel="stylesheet"
         href="chrome://global/content/certviewer/components/info-group.css"
       />
+#ifdef ANDROID
+      <link
+        rel="stylesheet"
+        href="chrome://global/content/certviewer/certviewer-android.css"
+      />
+#endif
       <span class="extension">
         <img
           src="chrome://global/skin/icons/error.svg"

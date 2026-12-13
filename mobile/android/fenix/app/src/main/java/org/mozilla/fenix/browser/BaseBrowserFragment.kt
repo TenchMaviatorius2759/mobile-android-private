@@ -648,6 +648,7 @@ abstract class BaseBrowserFragment :
                     engineView = binding.engineView,
                     useCases = context.components.useCases.contextMenuUseCases,
                     tabId = customTabSessionId,
+                    expressivePresentation = true,
                     shouldHide = {
                         val state = requireComponents.appStore.state
                         state.isPrivateScreenLocked && state.mode.isPrivate
