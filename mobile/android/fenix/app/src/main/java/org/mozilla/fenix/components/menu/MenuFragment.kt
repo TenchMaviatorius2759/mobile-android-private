@@ -143,7 +143,7 @@ class MenuFragment : BottomSheetDialogFragment() {
                     initialInsets = activity?.window?.decorView?.let(::menuSystemBars),
                 )
             menuDialog.prepareRufoxMenuWindow(
-                privateHome = args.accesspoint == MenuAccessPoint.Home && requireComponents.appStore.state.mode.isPrivate,
+                privateHome = args.accessPoint == MenuAccessPoint.Home && requireComponents.appStore.state.mode.isPrivate,
             )
         }
         super.onStart()
