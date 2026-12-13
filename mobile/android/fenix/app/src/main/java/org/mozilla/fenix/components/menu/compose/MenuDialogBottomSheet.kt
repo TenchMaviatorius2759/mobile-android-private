@@ -4,6 +4,8 @@
 
 package org.mozilla.fenix.components.menu.compose
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -50,10 +54,8 @@ fun MenuDialogBottomSheet(
     Box {
         Column(
             modifier =
-                Modifier.background(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = cornerShape,
-                    )
+                Modifier.clip(cornerShape)
+                    .background(MaterialTheme.colorScheme.surface)
                     .nestedScroll(rememberNestedScrollInteropConnection())
         ) {
             if (menuHandleState.visible) {
@@ -88,16 +90,16 @@ private fun MenuBottomSheetHandle(
             bottomEnd = CornerSize(0.dp),
         ),
 ) {
+    val handleColor by animateColorAsState(
+        targetValue = if (isMenuDragBarDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+        animationSpec = tween(durationMillis = 150),
+        label = "menuHandleColor",
+    )
     Column(
         modifier =
             Modifier.fillMaxWidth()
                 .background(
-                    color =
-                        if (isMenuDragBarDark) {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        } else {
-                            Color.Transparent
-                        },
+                    color = handleColor,
                     shape = cornerShape,
                 )
                 .verticalScroll(rememberScrollState()),
