@@ -4,8 +4,11 @@
 
 package mozilla.components.compose.menu
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,12 +83,16 @@ fun Menu(
             onHeaderDarkBackgroundChanged?.invoke(isHeaderDark)
         }
 
-        val stickyBackgroundColor =
-            if (isScrollable) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            }
+        val stickyBackgroundColor by animateColorAsState(
+            targetValue =
+                if (isScrollable) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+            animationSpec = tween(durationMillis = 150),
+            label = "stickyMenuBackground",
+        )
 
         Column {
             if (attribution?.showAtTop == true) {
@@ -151,14 +158,16 @@ private fun MenuContent(
         verticalArrangement = Arrangement.spacedBy(AcornTheme.layout.space.static150),
     ) {
         if (header != null) {
-            item(key = MENU_HEADER_KEY) { header() }
+            item(key = MENU_HEADER_KEY) {
+                Box(modifier = Modifier.animateItem(placementSpec = null)) { header() }
+            }
         }
         scrollableGroups.forEach { group ->
             item(key = group.id) {
                 MenuGroupContent(
                     group,
                     onInteraction,
-                    Modifier.padding(horizontal = AcornTheme.layout.space.static100),
+                    Modifier.animateItem(placementSpec = null).padding(horizontal = AcornTheme.layout.space.static100),
                 )
             }
         }
