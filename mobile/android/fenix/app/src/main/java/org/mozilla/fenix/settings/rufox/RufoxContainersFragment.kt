@@ -75,6 +75,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
@@ -88,8 +89,10 @@ import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.NavGraphDirections
 import org.mozilla.fenix.R
 import org.mozilla.fenix.containers.RufoxContainerBadge
+import org.mozilla.fenix.containers.RufoxContainerDetails
 import org.mozilla.fenix.containers.RufoxContainers
 import org.mozilla.fenix.containers.displayName
+import org.mozilla.fenix.containers.rufoxContainerDetails
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
@@ -114,12 +117,12 @@ class RufoxContainersFragment : Fragment(), SystemInsetsPaddedFragment {
             setContent {
                 FirefoxTheme {
                     val containers by RufoxContainers.containers.collectAsState()
-                    val tabCounts by requireComponents.core.store.observeAsComposableState { state ->
-                        state.normalTabs.groupingBy { it.contextId }.eachCount()
+                    val tabDetails by requireComponents.core.store.observeAsComposableState { state ->
+                        state.rufoxContainerDetails()
                     }
                     RufoxContainersScreen(
                         containers = containers,
-                        tabCounts = tabCounts,
+                        tabDetails = tabDetails,
                         actions =
                             ContainerActions(
                                 open = ::openTab,
@@ -232,7 +235,7 @@ private val innerCorner = 6.dp
 @Composable
 private fun RufoxContainersScreen(
     containers: List<RufoxContainers.Container>,
-    tabCounts: Map<String?, Int>,
+    tabDetails: Map<String, RufoxContainerDetails>,
     actions: ContainerActions,
 ) {
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
@@ -257,10 +260,9 @@ private fun RufoxContainersScreen(
             )
         }
         itemsIndexed(containers, key = { _, it -> it.contextId }) { index, container ->
-            val count = tabCounts[container.contextId] ?: 0
             ContainerCard(
                 container = container,
-                tabCount = count,
+                details = tabDetails[container.contextId] ?: RufoxContainerDetails.Empty,
                 isFirst = index == 0,
                 isLast = index == containers.lastIndex,
                 isExpanded = expanded == container.contextId,
@@ -404,7 +406,7 @@ private const val INTRO_BADGES = 5
 @Composable
 private fun ContainerCard(
     container: RufoxContainers.Container,
-    tabCount: Int,
+    details: RufoxContainerDetails,
     isFirst: Boolean,
     isLast: Boolean,
     isExpanded: Boolean,
@@ -426,7 +428,11 @@ private fun ContainerCard(
     val chevron by animateFloatAsState(if (isExpanded) 180f else 0f, RufoxMotion.defaultSpatial(), label = "chevron")
     // No bounce here: a spring overshooting below zero would make the padding negative.
     val spacing by animateDpAsState(if (isExpanded) 6.dp else 0.dp, RufoxMotion.effects(), label = "spacing")
-    val showActions = stringResource(R.string.rufox_containers_show_actions)
+    val toggleDetails =
+        stringResource(
+            if (isExpanded) R.string.rufox_container_hide_details else R.string.rufox_container_show_details,
+        )
+    val tabCount = details.tabCount
     val interaction = remember { MutableInteractionSource() }
 
     Surface(
@@ -443,7 +449,7 @@ private fun ContainerCard(
                             interactionSource = interaction,
                             indication = ripple(),
                             role = Role.Button,
-                            onClickLabel = showActions,
+                            onClickLabel = toggleDetails,
                             onClick = onToggle,
                         )
                         .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
@@ -490,17 +496,109 @@ private fun ContainerCard(
                 enter = expandVertically(RufoxMotion.defaultSpatial()) + fadeIn(RufoxMotion.effects()),
                 exit = shrinkVertically(RufoxMotion.defaultSpatial()) + fadeOut(RufoxMotion.effects()),
             ) {
-                FlowRow(
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ActionButton(R.string.rufox_containers_edit, iconsR.drawable.mozac_ic_edit_24, onEdit)
-                    if (tabCount > 0) {
-                        ActionButton(R.string.rufox_containers_close_tabs, iconsR.drawable.mozac_ic_cross_24, onCloseTabs)
+                    ContainerDetailsPanel(container, details)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ActionButton(R.string.rufox_containers_edit, iconsR.drawable.mozac_ic_edit_24, onEdit)
+                        if (tabCount > 0) {
+                            ActionButton(R.string.rufox_containers_close_tabs, iconsR.drawable.mozac_ic_cross_24, onCloseTabs)
+                        }
+                        ActionButton(R.string.rufox_containers_clear, iconsR.drawable.mozac_ic_data_clearance_24, onClear)
+                        ActionButton(R.string.rufox_containers_delete, iconsR.drawable.mozac_ic_delete_24, onDelete, danger = true)
                     }
-                    ActionButton(R.string.rufox_containers_clear, iconsR.drawable.mozac_ic_data_clearance_24, onClear)
-                    ActionButton(R.string.rufox_containers_delete, iconsR.drawable.mozac_ic_delete_24, onDelete, danger = true)
+                }
+            }
+        }
+    }
+}
+
+private const val OPEN_SITE_PREVIEW_LIMIT = 6
+
+@Composable
+private fun ContainerDetailsPanel(
+    container: RufoxContainers.Container,
+    details: RufoxContainerDetails,
+) {
+    var showAll by rememberSaveable(container.contextId) { mutableStateOf(false) }
+    val sites = details.sites
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text =
+                    stringResource(
+                        if (container.defaultNameRes == null) {
+                            R.string.rufox_container_type_custom
+                        } else {
+                            R.string.rufox_container_type_builtin
+                        }
+                    ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.rufox_container_open_sites),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            if (sites.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.rufox_container_no_open_sites),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                (if (showAll) sites else sites.take(OPEN_SITE_PREVIEW_LIMIT)).forEach { site ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = site.host,
+                            modifier = Modifier.weight(1f),
+                            style =
+                                MaterialTheme.typography.bodyMedium.copy(
+                                    textDirection = TextDirection.Ltr
+                                ),
+                        )
+                        Text(
+                            text =
+                                pluralStringResource(
+                                    R.plurals.rufox_tabs_count,
+                                    site.tabCount,
+                                    site.tabCount,
+                                ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (sites.size > OPEN_SITE_PREVIEW_LIMIT) {
+                    TextButton(onClick = { showAll = !showAll }) {
+                        Text(
+                            text =
+                                if (showAll) {
+                                    stringResource(R.string.rufox_container_show_fewer_sites)
+                                } else {
+                                    stringResource(
+                                        R.string.rufox_container_show_all_sites,
+                                        sites.size,
+                                    )
+                                }
+                        )
+                    }
                 }
             }
         }
