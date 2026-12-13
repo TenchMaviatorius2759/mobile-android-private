@@ -5,7 +5,7 @@
 package mozilla.components.compose.menu.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -59,7 +59,7 @@ import mozilla.components.compose.menu.store.MenuEvent
 import mozilla.components.compose.menu.ui.MenuItemState.DEFAULT
 import mozilla.components.ui.icons.R as iconsR
 
-private const val ANIMATION_DURATION_MS = 300
+private const val ANIMATION_DURATION_MS = 220
 
 /**
  * A menu item that can be expanded to show others or collapsed to hide them.
@@ -197,14 +197,14 @@ private fun MenuItemAnimation(
                 animationSpec =
                     tween(
                         durationMillis = ANIMATION_DURATION_MS,
-                        easing = LinearEasing,
+                        easing = FastOutSlowInEasing,
                     ),
             ) +
                 fadeIn(
                     animationSpec =
                         tween(
                             durationMillis = ANIMATION_DURATION_MS,
-                            easing = LinearEasing,
+                            easing = FastOutSlowInEasing,
                         )
                 ),
         exit =
@@ -213,14 +213,14 @@ private fun MenuItemAnimation(
                 animationSpec =
                     tween(
                         durationMillis = ANIMATION_DURATION_MS,
-                        easing = LinearEasing,
+                        easing = FastOutSlowInEasing,
                     ),
             ) +
                 fadeOut(
                     animationSpec =
                         tween(
                             durationMillis = ANIMATION_DURATION_MS,
-                            easing = LinearEasing,
+                            easing = FastOutSlowInEasing,
                         )
                 ),
     ) {
