@@ -4,7 +4,9 @@
 
 package mozilla.components.feature.contextmenu
 
+import android.os.Build
 import android.view.LayoutInflater
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
@@ -50,6 +52,30 @@ class ContextMenuFragmentTest {
 
         verify(fragment).createDialogTitleView(any())
         verify(fragment).createDialogContentView(any())
+    }
+
+    @Test
+    fun `Expressive menu configures motion and background before it is shown`() {
+        val fragment = spy(
+            ContextMenuFragment.create(
+                tab = createTab("https://www.mozilla.org"),
+                title = "https://www.mozilla.org",
+                ids = listOf("link"),
+                labels = listOf("Copy link"),
+                additionalNote = null,
+                expressivePresentation = true,
+            ),
+        )
+        doReturn(testContext).`when`(fragment).requireContext()
+
+        val window = assertNotNull(fragment.onCreateDialog(null).window)
+        val attributes = window.attributes
+        assertEquals(R.style.Mozac_ContextMenu_ExpressiveMotion, attributes.windowAnimations)
+        assertTrue(attributes.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            assertTrue(attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0)
+            assertTrue(attributes.blurBehindRadius > 0)
+        }
     }
 
     @Test
