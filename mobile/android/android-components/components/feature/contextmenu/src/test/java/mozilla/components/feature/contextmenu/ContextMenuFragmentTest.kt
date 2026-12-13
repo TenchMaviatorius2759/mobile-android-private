@@ -16,6 +16,7 @@ import mozilla.components.support.test.any
 import mozilla.components.support.test.mock
 import mozilla.components.support.test.robolectric.testContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -146,6 +147,42 @@ class ContextMenuFragmentTest {
         holder.labelView.performClick()
 
         verify(fragment).onItemSelected(0)
+    }
+
+    @Test
+    fun `Expressive menu rows keep readable labels and dispatch their original action`() {
+        val linkId = "mozac.feature.contextmenu.copy_link"
+        val fragment = spy(
+            ContextMenuFragment.create(
+                tab = createTab("https://www.mozilla.org"),
+                title = "https://www.mozilla.org",
+                ids = listOf(linkId, "custom-action"),
+                labels = listOf("Copy link", "Open with a custom action"),
+                additionalNote = null,
+                expressivePresentation = true,
+            ),
+        )
+        doNothing().`when`(fragment).dismiss()
+        val feature: ContextMenuFeature = mock()
+        fragment.feature = feature
+
+        val view = fragment.createDialogContentView(LayoutInflater.from(testContext))
+        val adapter = view.findViewById<RecyclerView>(R.id.recyclerView).adapter as ContextMenuAdapter
+        val holder = adapter.onCreateViewHolder(LinearLayout(testContext), 0)
+
+        adapter.bindViewHolder(holder, 0)
+        assertEquals("Copy link", holder.labelView.text)
+        val minTouchHeight = (48 * testContext.resources.displayMetrics.density).toInt()
+        assertTrue(holder.labelView.minHeight >= minTouchHeight)
+        assertNotNull(holder.labelView.compoundDrawablesRelative[0])
+        holder.labelView.performClick()
+        verify(feature).onMenuItemSelected(fragment.sessionId, linkId)
+
+        adapter.bindViewHolder(holder, 1)
+        assertEquals("Open with a custom action", holder.labelView.text)
+        assertNotNull(holder.labelView.compoundDrawablesRelative[0])
+        holder.labelView.performClick()
+        verify(feature).onMenuItemSelected(fragment.sessionId, "custom-action")
     }
 
     @Test

@@ -48,6 +48,7 @@ internal const val FRAGMENT_TAG = "mozac_feature_contextmenu_dialog"
  * @param mainDispatcher The [CoroutineDispatcher] used for observing the [BrowserStore].
  * @param additionalNote which it will be attached to the bottom of context menu but for a specific [HitResult]
  * @param shouldHide Whether the context menu should be hidden.
+ * @param expressivePresentation Whether to use the compact, illustrated menu.
  */
 class ContextMenuFeature(
     private val fragmentManager: FragmentManager,
@@ -59,6 +60,7 @@ class ContextMenuFeature(
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val additionalNote: (HitResult) -> String? = { null },
     private val shouldHide: () -> Boolean = { false },
+    private val expressivePresentation: Boolean = false,
 ) : LifecycleAwareFeature {
     private var scope: CoroutineScope? = null
 
@@ -115,7 +117,15 @@ class ContextMenuFeature(
         // We know that we are going to show a context menu. Now is the time to perform the haptic feedback.
         engineView.asView().performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
 
-        val fragment = ContextMenuFragment.create(tab, hitResult.getLink(), ids, labels, additionalNote(hitResult))
+        val fragment =
+            ContextMenuFragment.create(
+                tab = tab,
+                title = hitResult.getLink(),
+                ids = ids,
+                labels = labels,
+                additionalNote = additionalNote(hitResult),
+                expressivePresentation = expressivePresentation,
+            )
         fragment.feature = this
         emitDisplayFact(labels.joinToString())
         fragment.show(fragmentManager, FRAGMENT_TAG)
