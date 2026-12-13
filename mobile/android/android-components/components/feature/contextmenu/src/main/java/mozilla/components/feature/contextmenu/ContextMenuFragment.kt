@@ -80,26 +80,23 @@ class ContextMenuFragment : DialogFragment() {
             (builder.background as? MaterialShapeDrawable)
                 ?.setCornerSize(resources.getDimension(R.dimen.mozac_contextmenu_dialog_corner))
         }
-        return builder.create()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        if (!expressivePresentation) return
-
-        // This is compositor-managed blur, never a bitmap or a RenderEffect on the web view.
-        // On unsupported devices or when the system disables cross-window blur, the dim stays.
-        dialog?.window?.apply {
-            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setDimAmount(EXPRESSIVE_DIM_AMOUNT)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                attributes = attributes.apply {
-                    blurBehindRadius = context.resources
-                        .getDimensionPixelSize(R.dimen.mozac_contextmenu_blur_radius)
+        val dialog = builder.create()
+        if (expressivePresentation) {
+            dialog.window?.apply {
+                // Set the compositor effects before the first frame of the dialog.
+                setWindowAnimations(R.style.Mozac_ContextMenu_ExpressiveMotion)
+                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                setDimAmount(EXPRESSIVE_DIM_AMOUNT)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    attributes = attributes.apply {
+                        blurBehindRadius = context.resources
+                            .getDimensionPixelSize(R.dimen.mozac_contextmenu_blur_radius)
+                    }
                 }
             }
         }
+        return dialog
     }
 
     @SuppressLint("InflateParams")

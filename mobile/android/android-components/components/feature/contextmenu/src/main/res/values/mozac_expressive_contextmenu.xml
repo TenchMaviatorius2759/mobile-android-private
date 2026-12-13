@@ -7,4 +7,8 @@
     <dimen name="mozac_contextmenu_group_corner">20dp</dimen>
     <dimen name="mozac_contextmenu_item_corner">6dp</dimen>
     <dimen name="mozac_contextmenu_blur_radius">24dp</dimen>
+    <style name="Mozac.ContextMenu.ExpressiveMotion" parent="">
+        <item name="android:windowEnterAnimation">@anim/mozac_contextmenu_enter</item>
+        <item name="android:windowExitAnimation">@anim/mozac_contextmenu_exit</item>
+    </style>
 </resources>
