@@ -137,8 +137,14 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
         }
     }
 
-    suspend fun list(): List<RufoxCookie> {
-        val reply = request(JSONObject().put("cmd", "list"))
+    suspend fun list(): List<RufoxCookie> = readCookies(JSONObject().put("cmd", "list"))
+
+    /** Unpartitioned cookies for this site in the regular, non-container cookie store. */
+    suspend fun listUnpartitionedSite(baseDomain: String): List<RufoxCookie> =
+        readCookies(JSONObject().put("cmd", "listUnpartitionedSite").put("domain", baseDomain))
+
+    private suspend fun readCookies(message: JSONObject): List<RufoxCookie> {
+        val reply = request(message)
         val array = reply.optJSONArray("cookies") ?: JSONArray()
         return (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(RufoxCookie::fromJson) }
     }

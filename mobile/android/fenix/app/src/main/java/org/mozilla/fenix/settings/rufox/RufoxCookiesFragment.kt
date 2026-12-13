@@ -69,6 +69,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mozilla.components.support.base.log.logger.Logger
@@ -85,6 +87,12 @@ import org.mozilla.fenix.theme.FirefoxTheme
  * @property cookies The cookies of that site and its subdomains.
  */
 internal data class RufoxCookieSite(val baseDomain: String, val cookies: List<RufoxCookie>)
+
+private sealed interface CookieExport {
+    data class Bulk(val cookies: List<RufoxCookie>, val filtered: Boolean) : CookieExport
+
+    data class Site(val baseDomain: String) : CookieExport
+}
 
 /** A step of importing a cookie file. */
 internal sealed interface RufoxCookieImport {
@@ -191,19 +199,40 @@ class RufoxCookiesFragment : Fragment(), SystemInsetsPaddedFragment {
         autoDelete = enabled
     }
 
-    private fun export(cookies: List<RufoxCookie>, password: String?) {
+    private fun export(export: CookieExport, password: String?) {
         lifecycleScope.launch {
-            val text =
-                withContext(Dispatchers.Default) {
-                    if (password == null) {
-                        RufoxCookieTransfer.toPlainJson(cookies)
-                    } else {
-                        RufoxCookieTransfer.encrypt(cookies, password.toCharArray())
+            try {
+                val cookies =
+                    when (export) {
+                        is CookieExport.Bulk -> export.cookies
+                        is CookieExport.Site -> {
+                            require(password != null && password.length >= MIN_PASSWORD)
+                            // Never reuse the screen's grouped list: it includes partitioned cookies.
+                            manager.listUnpartitionedSite(export.baseDomain)
+                        }
                     }
+                if (cookies.isEmpty()) {
+                    toast(getString(R.string.rufox_cookies_export_site_empty))
+                    return@launch
                 }
-            pendingExport = text to cookies.size
-            val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
-            createFile.launch("rufox-cookies-$date.json")
+                val text =
+                    withContext(Dispatchers.Default) {
+                        if (password == null) {
+                            RufoxCookieTransfer.toPlainJson(cookies)
+                        } else {
+                            RufoxCookieTransfer.encrypt(cookies, password.toCharArray())
+                        }
+                    }
+                pendingExport = text to cookies.size
+                val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+                val prefix = if (export is CookieExport.Site) "rufox-site-cookies" else "rufox-cookies"
+                createFile.launch("$prefix-$date.json")
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                pendingExport = null
+                logger.warn("Could not prepare cookie export", e)
+                toast(getString(R.string.rufox_cookies_export_failed))
+            }
         }
     }
 
@@ -372,7 +401,7 @@ private fun RufoxCookiesScreen(
     onRemoveAll: () -> Unit,
     onKeep: (String, Boolean) -> Unit,
     onAutoDelete: (Boolean) -> Unit,
-    onExport: (List<RufoxCookie>, String?) -> Unit,
+    onExport: (CookieExport, String?) -> Unit,
     onImport: () -> Unit,
     onUnlock: (JSONObject, String) -> Unit,
     onConfirmImport: (List<RufoxCookie>) -> Unit,
@@ -382,8 +411,7 @@ private fun RufoxCookiesScreen(
     var expanded by remember { mutableStateOf(emptySet<String>()) }
     var details by remember { mutableStateOf<RufoxCookie?>(null) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
-    var exporting by remember { mutableStateOf<List<RufoxCookie>?>(null) }
-    var exportFiltered by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf<CookieExport?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         when {
@@ -428,8 +456,7 @@ private fun RufoxCookiesScreen(
                             FilledTonalButton(
                                 modifier = Modifier.weight(1f),
                                 onClick = {
-                                    exportFiltered = needle.isNotEmpty()
-                                    exporting = visible.flatMap { it.cookies }
+                                    exporting = CookieExport.Bulk(visible.flatMap { it.cookies }, needle.isNotEmpty())
                                 },
                                 enabled = visible.isNotEmpty(),
                             ) {
@@ -510,6 +537,24 @@ private fun RufoxCookiesScreen(
                             )
                         }
                         if (open) {
+                            item(key = "export:${site.baseDomain}") {
+                                Box(
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .clip(rufoxSettingsSegmentShape(first = false, last = false))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            .padding(horizontal = 8.dp)
+                                ) {
+                                    TextButton(onClick = { exporting = CookieExport.Site(site.baseDomain) }) {
+                                        Icon(
+                                            painter = painterResource(iconsR.drawable.mozac_ic_download_24),
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = 8.dp),
+                                        )
+                                        Text(text = stringResource(R.string.rufox_cookies_export_site))
+                                    }
+                                }
+                            }
                             itemsIndexed(
                                 site.cookies,
                                 key = { index, _ -> "c:${site.baseDomain}:$index" },
@@ -553,13 +598,12 @@ private fun RufoxCookiesScreen(
         )
     }
 
-    exporting?.let { cookies ->
+    exporting?.let { export ->
         ExportDialog(
-            count = cookies.size,
-            filtered = exportFiltered,
+            export = export,
             onExport = { password ->
                 exporting = null
-                onExport(cookies, password)
+                onExport(export, password)
             },
             onDismiss = { exporting = null },
         )
@@ -682,10 +726,15 @@ private fun RemoveDialog(what: Confirm, onRemove: (everything: Boolean) -> Unit,
 }
 
 @Composable
-private fun ExportDialog(count: Int, filtered: Boolean, onExport: (password: String?) -> Unit, onDismiss: () -> Unit) {
+private fun ExportDialog(
+    export: CookieExport,
+    onExport: (password: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     var noPassword by remember { mutableStateOf(false) }
+    val withoutPassword = export is CookieExport.Bulk && noPassword
     val tooShort = password.length < MIN_PASSWORD
     val mismatch = password != repeat
     AlertDialog(
@@ -695,10 +744,16 @@ private fun ExportDialog(count: Int, filtered: Boolean, onExport: (password: Str
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     text =
-                        stringResource(
-                            if (filtered) R.string.rufox_cookies_export_found else R.string.rufox_cookies_export_all,
-                            count,
-                        ),
+                        when (export) {
+                            is CookieExport.Bulk ->
+                                stringResource(
+                                    if (export.filtered) R.string.rufox_cookies_export_found
+                                    else R.string.rufox_cookies_export_all,
+                                    export.cookies.size,
+                                )
+                            is CookieExport.Site ->
+                                stringResource(R.string.rufox_cookies_export_site_scope, export.baseDomain)
+                        },
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
@@ -707,7 +762,7 @@ private fun ExportDialog(count: Int, filtered: Boolean, onExport: (password: Str
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (!noPassword) {
+                if (!withoutPassword) {
                     PasswordField(
                         value = password,
                         label = R.string.rufox_cookies_password,
@@ -721,12 +776,14 @@ private fun ExportDialog(count: Int, filtered: Boolean, onExport: (password: Str
                         onChange = { repeat = it },
                     )
                 }
-                CheckRow(
-                    checked = noPassword,
-                    text = stringResource(R.string.rufox_cookies_no_password),
-                    onChange = { noPassword = it },
-                )
-                if (noPassword) {
+                if (export is CookieExport.Bulk) {
+                    CheckRow(
+                        checked = noPassword,
+                        text = stringResource(R.string.rufox_cookies_no_password),
+                        onChange = { noPassword = it },
+                    )
+                }
+                if (withoutPassword) {
                     Text(
                         text = stringResource(R.string.rufox_cookies_no_password_hint),
                         style = MaterialTheme.typography.bodySmall,
@@ -737,8 +794,8 @@ private fun ExportDialog(count: Int, filtered: Boolean, onExport: (password: Str
         },
         confirmButton = {
             TextButton(
-                onClick = { onExport(if (noPassword) null else password) },
-                enabled = noPassword || (!tooShort && !mismatch),
+                onClick = { onExport(if (withoutPassword) null else password) },
+                enabled = withoutPassword || (!tooShort && !mismatch),
             ) {
                 Text(text = stringResource(R.string.rufox_cookies_save))
             }
