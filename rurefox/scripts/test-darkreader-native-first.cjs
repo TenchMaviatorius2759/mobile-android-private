@@ -113,6 +113,8 @@ test("disabling the feature cancels its pending callbacks", () => {
 test("known site hints take precedence when applicable", () => {
     const native = setup();
     native.start([{systemTheme: true}]);
+    assert.deepEqual(native.calls, []);
+    native.ready();
     assert.deepEqual(native.calls, ["native"]);
     const light = setup();
     light.start([{noDarkTheme: true}]);
