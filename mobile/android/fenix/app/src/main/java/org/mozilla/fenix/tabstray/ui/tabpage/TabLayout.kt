@@ -1179,6 +1179,7 @@ private fun TabListItemContent(
                             onEditTabGroupClick = { onEditTabGroupClick(tab) },
                             onCloseTabGroupClick = { onCloseTabGroupClick(tab) },
                             onShareTabGroupClick = { onShareTabGroupClick(tab) },
+                            privateGroup = tab.tabs.any { it.private },
                             onUngroupTabGroupClick = { onUngroupTabGroupClick(tab) },
                         )
                     }
@@ -1701,6 +1702,7 @@ private fun ReorderableTabList(
                                             onEditTabGroupClick = { onEditTabGroupClick(tab) },
                                             onCloseTabGroupClick = { onCloseTabGroupClick(tab) },
                                             onShareTabGroupClick = { onShareTabGroupClick(tab) },
+                                            privateGroup = tab.tabs.any { it.private },
                                             onUngroupTabGroupClick = { onUngroupTabGroupClick(tab) },
                                         )
                                     }

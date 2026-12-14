@@ -4,6 +4,7 @@
 
 package org.mozilla.fenix.tabgroups
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -65,6 +66,7 @@ fun ExpandedTabGroup(
     displayTabsInGrid: Boolean,
     itemInteractionHandler: ItemInteractionHandler,
 ) {
+    val privateGroup = group.tabs.any { it.private }
     Column(
         modifier =
             Modifier.testTag(TabsTrayTestTag.TAB_GROUP_BOTTOM_SHEET_ROOT)
@@ -77,6 +79,7 @@ fun ExpandedTabGroup(
             title = group.title,
             groupTheme = group.theme,
             groupTabsSize = group.tabs.size,
+            privateGroup = privateGroup,
             actions = actions,
         )
 
@@ -84,7 +87,7 @@ fun ExpandedTabGroup(
             tabs = group.tabs,
             displayTabsInGrid = displayTabsInGrid,
             dragAndDropEnabled = false,
-            reorderingEnabled = true,
+            reorderingEnabled = !privateGroup,
             displayTabGroupOnboarding = false,
             liveReorderEnabled = true,
             selectedItemIndex = group.initialScrollIndex,
@@ -112,6 +115,7 @@ private fun ViewTabGroupHeader(
     title: String,
     groupTabsSize: Int,
     groupTheme: TabGroupTheme,
+    privateGroup: Boolean,
     actions: ExpandedTabGroupActions,
 ) {
     Row(
@@ -159,12 +163,16 @@ private fun ViewTabGroupHeader(
 
         val onAddNewTabClick = actions.onAddNewTabClick
         if (onAddNewTabClick != null) {
-            AddTabToGroupButton(onClick = onAddNewTabClick)
+            AddTabToGroupButton(
+                onClick = onAddNewTabClick,
+                labelRes = if (privateGroup) R.string.rufox_private_group_members else R.string.add_tab,
+            )
 
             Spacer(modifier = Modifier.width(FirefoxTheme.layout.space.static100))
         }
 
         TabGroupMenuButton(
+            privateGroup = privateGroup,
             includeCloseOption = true,
             includeUngroupOption = true,
             onDeleteTabGroupClick = actions.onDeleteTabGroupClick,
@@ -179,11 +187,12 @@ private fun ViewTabGroupHeader(
 @Composable
 private fun AddTabToGroupButton(
     onClick: () -> Unit,
+    @StringRes labelRes: Int,
     modifier: Modifier = Modifier,
 ) {
     IconButton(
         onClick = onClick,
-        contentDescription = stringResource(id = R.string.add_tab),
+        contentDescription = stringResource(id = labelRes),
         modifier = modifier.testTag(TabsTrayTestTag.BOTTOM_SHEET_ADD_TAB_BUTTON),
     ) {
         Icon(

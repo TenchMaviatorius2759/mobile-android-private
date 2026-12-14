@@ -221,6 +221,7 @@ private fun TabGroupCardBody(
 
                 TabGroupOptionButton(
                     selectionState = selectionState,
+                    privateGroup = group.tabs.any { it.private },
                     onEditTabGroupClick = onEditTabGroupClick,
                     onCloseTabGroupClick = onCloseTabGroupClick,
                     onShareTabGroupClick = { onShareTabGroupClick(group) },
@@ -260,6 +261,7 @@ private fun TabGroupCardBody(
 @Composable
 private fun TabGroupOptionButton(
     selectionState: TabsTrayItemSelectionState,
+    privateGroup: Boolean,
     onEditTabGroupClick: () -> Unit,
     onCloseTabGroupClick: () -> Unit,
     onShareTabGroupClick: () -> Unit,
@@ -274,6 +276,7 @@ private fun TabGroupOptionButton(
     } else {
         TabGroupMenuButton(
             modifier = Modifier.size(TabHeaderIconTouchTargetSize),
+            privateGroup = privateGroup,
             includeCloseOption = true,
             includeUngroupOption = true,
             onDeleteTabGroupClick = onDeleteTabGroupClick,

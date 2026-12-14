@@ -45,6 +45,7 @@ import mozilla.components.compose.base.snackbar.SnackbarVisuals
 import mozilla.components.compose.base.snackbar.displaySnackbar
 import mozilla.components.compose.draggable.ItemInteractionHandler
 import mozilla.components.compose.draggable.NoOpItemInteractionHandler
+import org.mozilla.fenix.tabgroups.PrivateTabGroups
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
 import org.mozilla.fenix.tabstray.data.TabsTrayItem
 import org.mozilla.fenix.tabstray.data.createTab
@@ -117,12 +118,14 @@ import org.mozilla.fenix.theme.FirefoxTheme
  * @param onUnlockPbmClick Invoked when user clicks on the Unlock button.
  * @param onShareTabGroupClick Invoked when the user clicks to share a tab group.
  * @param trackersBlockedCount The number of trackers blocked to display in the footer card.
+ * @param privateTabGroups In-memory groups used only on the private tabs page.
+ * @param onClosePrivateGroupTabs Removes the live private tabs of a group.
  * @param onManageContainers Opens the existing container settings.
  * @param onPrivacyReportTapped Invoked when the trackers blocked pill is tapped.
  */
 @Suppress("LongMethod", "LongParameterList")
 @Composable
-fun TabsTray(
+internal fun TabsTray(
     state: TabsTrayState,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
@@ -169,6 +172,8 @@ fun TabsTray(
     trackersBlockedCount: Int? = null,
     onPrivacyReportTapped: (() -> Unit)? = null,
     onManageContainers: () -> Unit = {},
+    privateTabGroups: PrivateTabGroups? = null,
+    onClosePrivateGroupTabs: (String) -> Unit = {},
 ) {
     val shouldShowTabGroupsPage = state.config.tabGroupsEnabled
     val pagerState =
@@ -347,6 +352,9 @@ fun TabsTray(
                                 onItemLongClick = onItemLongClick,
                                 itemInteractionHandler = itemInteractionHandler,
                                 onUnlockPbmClick = onUnlockPbmClick,
+                                groups = privateTabGroups,
+                                isSelected = state.selectedPage == Page.PrivateTabs,
+                                onCloseGroupTabs = onClosePrivateGroupTabs,
                             )
                         }
 
