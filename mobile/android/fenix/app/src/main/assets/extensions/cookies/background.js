@@ -6,10 +6,12 @@
 
 // Talks only to the Rufox app over native messaging: no content scripts, no
 // network. The app asks for the cookie list, for single cookies to be removed and
-// for imported cookies to be written; whole sites and "remove all" go through
+// for imported cookies to be written; a site export uses an exact normal-store query.
+// Whole sites and "remove all" go through
 // GeckoView's StorageController instead.
 
 const APP = "rufox";
+const DEFAULT_STORE = "firefox-default";
 const MAX_REMOVE = 500;
 const MAX_SET = 500;
 const MAX_COOKIE_BYTES = 8192;
@@ -42,7 +44,11 @@ async function listCookies() {
   // partitionKey: {} also returns cookies that Total Cookie Protection keeps
   // in per-site jars.
   const cookies = await browser.cookies.getAll({ partitionKey: {} });
-  return cookies.map(c => ({
+  return cookies.map(toCookieJson);
+}
+
+function toCookieJson(c) {
+  return {
     name: c.name,
     value: c.value,
     domain: c.domain,
@@ -55,7 +61,51 @@ async function listCookies() {
     storeId: c.storeId,
     firstPartyDomain: c.firstPartyDomain || "",
     partitionTopLevelSite: (c.partitionKey && c.partitionKey.topLevelSite) || "",
-  }));
+  };
+}
+
+function siteHost(domain) {
+  if (!isString(domain, 253)) {
+    return null;
+  }
+  const host = domain.toLowerCase().replace(/^\./, "").replace(/\.$/, "");
+  if (host.startsWith(".") || host.endsWith(".") || host.includes("..")) {
+    return null;
+  }
+  if (DOMAIN.test(host)) {
+    return host;
+  }
+  // IPv6 cookies can have a bracketed or bare IPv6 host.
+  if (!/^(?:\[[a-f0-9:.]+\]|[a-f0-9:.]+)$/.test(host) || !host.includes(":")) {
+    return null;
+  }
+  try {
+    return new URL(`http://${host.startsWith("[") ? host : `[${host}]`}`).hostname;
+  } catch {
+    return null;
+  }
+}
+
+async function listUnpartitionedSite(domain) {
+  const host = siteHost(domain);
+  if (!host) {
+    throw new Error("Invalid cookie site");
+  }
+  // Supplying a domain and no wildcard origin attributes makes Gecko use exact
+  // GetCookiesFromHost rather than GetCookiesWithOriginAttributes. In particular,
+  // the latter can match a GeckoView session context that storeId does not expose.
+  const cookies = await browser.cookies.getAll({
+    domain: host,
+    storeId: DEFAULT_STORE,
+    firstPartyDomain: "",
+  });
+  return cookies.filter(cookie => {
+    const cookieHost = siteHost(cookie.domain);
+    return cookie.storeId === DEFAULT_STORE &&
+      !cookie.firstPartyDomain &&
+      !cookie.partitionKey &&
+      (cookieHost === host || (cookieHost && cookieHost.endsWith(`.${host}`)));
+  }).map(toCookieJson);
 }
 
 function isString(value, max) {
@@ -148,6 +198,8 @@ async function onMessage(message) {
   try {
     if (message.cmd === "list") {
       reply(message.id, { ok: true, cookies: await listCookies() });
+    } else if (message.cmd === "listUnpartitionedSite") {
+      reply(message.id, { ok: true, cookies: await listUnpartitionedSite(message.domain) });
     } else if (message.cmd === "remove" && Array.isArray(message.cookies)) {
       let removed = 0;
       for (const c of message.cookies.slice(0, MAX_REMOVE)) {

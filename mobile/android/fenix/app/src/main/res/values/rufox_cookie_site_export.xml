@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<resources>
+    <string name="rufox_cookies_export_site">Export this site’s cookies</string>
+    <!-- %1$s is the selected site domain. -->
+    <string name="rufox_cookies_export_site_scope">Save a password-protected backup of unpartitioned cookies for %1$s and its subdomains. Cookies from private browsing, containers, and separate site partitions are not included.</string>
+    <string name="rufox_cookies_export_site_empty">No unpartitioned cookies to export for this site.</string>
+</resources>
