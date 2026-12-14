@@ -307,19 +307,24 @@ internal fun RufoxHomeBackground(searchActive: Boolean, fallback: @Composable ()
             contentScale = ContentScale.Crop,
         )
         val dim = RufoxHomePrefs.wallpaperDim + if (searchActive) SEARCH_EXTRA_DIM else 0f
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = (dim + 0.15f).coerceAtMost(1f)),
-                            0.5f to Color.Black.copy(alpha = dim),
-                            1f to Color.Black.copy(alpha = (dim + 0.2f).coerceAtMost(1f)),
-                        ),
-                    ),
-        )
+        RufoxWallpaperScrim(dim)
     }
+}
+
+/** Draw the same wallpaper dimming on Home and in its settings preview. */
+@Composable
+internal fun RufoxWallpaperScrim(dim: Float) {
+    Box(
+        modifier =
+            Modifier.fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = (dim + 0.15f).coerceAtMost(1f)),
+                        0.5f to Color.Black.copy(alpha = dim),
+                        1f to Color.Black.copy(alpha = (dim + 0.2f).coerceAtMost(1f)),
+                    )
+                )
+    )
 }
 
 /**

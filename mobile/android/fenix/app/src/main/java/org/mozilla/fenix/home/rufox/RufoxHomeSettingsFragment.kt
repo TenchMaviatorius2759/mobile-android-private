@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,13 +53,19 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import java.text.NumberFormat
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -196,17 +203,37 @@ private fun RufoxHomeSettingsScreen(
             }
         }
         if (hasWallpaper) {
-            Text(
-                text = stringResource(R.string.rufox_home_wallpaper_dim),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            val dim = RufoxHomePrefs.wallpaperDim
+            val dimLabel = stringResource(R.string.rufox_home_wallpaper_dim)
+            val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+            val percentFormat = remember(locale) { NumberFormat.getPercentInstance(locale) }
+            val dimPercent = percentFormat.format(dim.toDouble())
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = dimLabel,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = dimPercent,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Slider(
-                value = RufoxHomePrefs.wallpaperDim,
+                value = dim,
                 onValueChange = RufoxHomePrefs::saveWallpaperDim,
                 valueRange = 0f..RufoxHomePrefs.MAX_DIM,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier =
+                    Modifier.padding(horizontal = 16.dp).semantics {
+                        contentDescription = dimLabel
+                        stateDescription = dimPercent
+                    },
             )
         }
         Hint(R.string.rufox_home_wallpaper_note)
@@ -274,6 +301,7 @@ private fun WallpaperPreview(importing: Boolean) {
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
+            RufoxWallpaperScrim(RufoxHomePrefs.wallpaperDim)
         }
         if (importing) {
             CircularProgressIndicator(color = if (image != null) Color.White else MaterialTheme.colorScheme.primary)
