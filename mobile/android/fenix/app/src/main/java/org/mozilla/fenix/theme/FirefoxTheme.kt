@@ -38,9 +38,22 @@ import mozilla.components.compose.base.theme.privateColorPalette
 fun FirefoxTheme(
     theme: Theme = getThemeProvider().provideTheme(),
     content: @Composable () -> Unit,
+) = FirefoxTheme(
+    theme = theme,
+    colorSchemeOverride = null,
+    acornColorsOverride = null,
+    content = content,
+)
+
+@Composable
+internal fun FirefoxTheme(
+    theme: Theme,
+    colorSchemeOverride: ColorScheme?,
+    acornColorsOverride: AcornColors?,
+    content: @Composable () -> Unit,
 ) {
     val colors: AcornColors =
-        when (theme) {
+        acornColorsOverride ?: when (theme) {
             Theme.Light -> lightColorPalette
             Theme.Dark -> darkColorPalette
             Theme.Oled -> oledColorPalette
@@ -48,7 +61,7 @@ fun FirefoxTheme(
         }
 
     val colorScheme: ColorScheme =
-        when (theme) {
+        colorSchemeOverride ?: when (theme) {
             Theme.Light -> acornLightColorScheme()
             Theme.Dark -> acornDarkColorScheme()
             Theme.Oled -> acornOledColorScheme()
