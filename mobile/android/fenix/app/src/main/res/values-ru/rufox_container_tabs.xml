@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rufox_tray_manage_containers">Управление контейнерами</string>
+    <string name="rufox_tray_no_container_tabs">Нет открытых вкладок в контейнерах</string>
+    <string name="rufox_tray_unknown_container">Контейнер без имени %1$d</string>
+</resources>

@@ -141,7 +141,7 @@ internal fun TabManagerFloatingToolbar(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                if (state.isFloatingToolbarVisible) {
+                if (state.isFloatingToolbarVisible && state.selectedPage != Page.Containers) {
                     FloatingToolbarFAB(
                         state = state,
                         onOpenNewNormalTabClicked = onOpenNewNormalTabClicked,
@@ -217,24 +217,26 @@ private fun FloatingToolbarActions(
                 }
             }
 
-            IconButton(
-                onClick = {
-                    onMenuShown()
-                    showBottomAppBarMenu = true
-                },
-                contentDescription = stringResource(id = R.string.open_tabs_menu),
-                modifier = Modifier.testTag(TabsTrayTestTag.THREE_DOT_BUTTON),
-            ) {
-                Icon(
-                    painter = painterResource(iconsR.drawable.mozac_ic_more_vertical_round_24),
-                    contentDescription = null,
-                )
+            if (menuItems.isNotEmpty()) {
+                IconButton(
+                    onClick = {
+                        onMenuShown()
+                        showBottomAppBarMenu = true
+                    },
+                    contentDescription = stringResource(id = R.string.open_tabs_menu),
+                    modifier = Modifier.testTag(TabsTrayTestTag.THREE_DOT_BUTTON),
+                ) {
+                    Icon(
+                        painter = painterResource(iconsR.drawable.mozac_ic_more_vertical_round_24),
+                        contentDescription = null,
+                    )
 
-                DropdownMenu(
-                    menuItems = menuItems,
-                    expanded = showBottomAppBarMenu,
-                    onDismissRequest = { showBottomAppBarMenu = false },
-                )
+                    DropdownMenu(
+                        menuItems = menuItems,
+                        expanded = showBottomAppBarMenu,
+                        onDismissRequest = { showBottomAppBarMenu = false },
+                    )
+                }
             }
         }
     }
@@ -273,6 +275,8 @@ internal fun FloatingToolbarFAB(
     var iconModifier: Modifier = Modifier
 
     when (state.selectedPage) {
+        Page.Containers -> return
+
         Page.NormalTabs -> {
             icon = iconsR.drawable.mozac_ic_plus_24
             contentDescription = stringResource(id = R.string.add_tab)

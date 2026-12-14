@@ -30,6 +30,12 @@ import org.json.JSONObject
 import org.mozilla.fenix.R
 import java.util.UUID
 
+/** Identifies a Rufox session even if its saved container metadata is no longer available. */
+internal val String?.rufoxContainerContextId: String?
+    get() = this?.takeIf { RUFOX_CONTEXT_ID.matches(it) }
+
+private val RUFOX_CONTEXT_ID = Regex("^rufox-[a-z0-9-]{1,40}$")
+
 /**
  * Containers, the mobile take on Firefox desktop's Multi-Account Containers. A tab opened in a
  * container gets its own GeckoView session context: cookies, local storage, cache and logins are
@@ -105,7 +111,6 @@ internal object RufoxContainers {
     private const val DEFAULT_COLOR = "blue"
     private const val DEFAULT_ICON = "circle"
     private const val MAX_CONTAINERS = 30
-    private val CONTEXT_ID = Regex("^rufox-[a-z0-9-]{1,40}$")
 
     private val defaults =
         listOf(
@@ -196,7 +201,7 @@ internal object RufoxContainers {
             val array = JSONArray(json)
             (0 until minOf(array.length(), MAX_CONTAINERS)).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val id = item.optString("id").takeIf { CONTEXT_ID.matches(it) } ?: return@mapNotNull null
+                val id = item.optString("id").takeIf { RUFOX_CONTEXT_ID.matches(it) } ?: return@mapNotNull null
                 val builtIn = defaults.firstOrNull { it.contextId == id }
                 val name = item.optString("name").takeIf { item.has("name") }?.let(::cleanName)
                 if (builtIn == null && name == null) return@mapNotNull null

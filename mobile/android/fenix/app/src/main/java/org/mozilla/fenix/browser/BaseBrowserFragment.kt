@@ -260,6 +260,7 @@ import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripMiddleware
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripState
 import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripStore
 import org.mozilla.fenix.tabstray.ext.toDisplayTitle
+import org.mozilla.fenix.containers.rufoxContainerContextId
 import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.theme.ThemeManager
@@ -1993,7 +1994,12 @@ abstract class BaseBrowserFragment :
                 BrowserFragmentDirections.actionGlobalTabManagementFragment(
                     page =
                         when (browsingMode) {
-                            BrowsingMode.Normal -> Page.NormalTabs
+                            BrowsingMode.Normal ->
+                                if (requireComponents.core.store.state.selectedTab?.contextId.rufoxContainerContextId != null) {
+                                    Page.Containers
+                                } else {
+                                    Page.NormalTabs
+                                }
                             BrowsingMode.Private -> Page.PrivateTabs
                         }
                 ),

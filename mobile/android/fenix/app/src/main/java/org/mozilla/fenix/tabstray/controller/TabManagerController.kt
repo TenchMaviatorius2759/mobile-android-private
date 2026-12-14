@@ -56,6 +56,7 @@ import org.mozilla.fenix.ext.nav
 import org.mozilla.fenix.ext.openToBrowser
 import org.mozilla.fenix.ext.potentialInactiveTabs
 import org.mozilla.fenix.ext.removeAllActiveNormalTabs
+import org.mozilla.fenix.containers.rufoxContainerContextId
 import org.mozilla.fenix.home.HomeScreenViewModel.Companion.ALL_ACTIVE_NORMAL_TABS
 import org.mozilla.fenix.home.HomeScreenViewModel.Companion.ALL_NORMAL_TABS
 import org.mozilla.fenix.home.HomeScreenViewModel.Companion.ALL_PRIVATE_TABS
@@ -306,6 +307,7 @@ class DefaultTabManagerController(
     override fun handleTabPageClicked(page: Page) {
         if (page != tabsTrayStore.state.selectedPage) {
             when (page) {
+                Page.Containers -> Unit
                 Page.NormalTabs -> TabsTray.normalModeTapped.record(NoExtras())
                 Page.PrivateTabs -> TabsTray.privateModeTapped.record(NoExtras())
                 Page.TabGroups -> TabsTray.tabGroupModeTapped.record(NoExtras())
@@ -426,7 +428,8 @@ class DefaultTabManagerController(
             if (isPrivate) {
                 tabsTrayStore.state.privateBrowsing.tabs
             } else {
-                tabsTrayStore.state.normalTabsState.items.toTabList()
+                tabsTrayStore.state.normalTabsState.items.toTabList() +
+                    tabsTrayStore.state.containerTabs.values.flatten()
             }
 
         val closingAllActiveTabs = closingTabIds.containsAll(activeTabs.map { it.id })
@@ -724,6 +727,7 @@ class DefaultTabManagerController(
         val numTabs: Int
         TabsTray.closeAllInactiveTabs.record(NoExtras())
         browserStore.state.potentialInactiveTabs
+            .filter { it.contextId.rufoxContainerContextId == null }
             .map { it.id }
             .let {
                 tabsUseCases.removeTabs(it, excludedFallbackTabIds = emptySet())
@@ -757,6 +761,18 @@ class DefaultTabManagerController(
     }
 
     override fun onCloseAllTabsClicked(private: Boolean) {
+        if (!private) {
+            val (containers, normal) =
+                browserStore.state.normalTabs.partition { it.contextId.rufoxContainerContextId != null }
+            if (containers.isNotEmpty()) {
+                // "Close all" on the normal page must not close a container, even when it is inactive.
+                if (normal.isNotEmpty()) {
+                    tabsUseCases.removeTabs(ids = normal.map { it.id }, excludedFallbackTabIds = emptySet())
+                    showUndoSnackbarForMultipleTabs(false, normal.size)
+                }
+                return
+            }
+        }
         closeAllTabs(
             private = private,
             isConfirmed = false,

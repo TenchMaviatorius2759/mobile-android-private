@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import mozilla.components.ui.icons.R as iconsR
 import mozilla.components.ui.tabcounter.TabCounter
 import org.mozilla.fenix.R
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
@@ -77,10 +78,10 @@ internal fun RufoxTabsHeader(
         Text(
             text =
                 stringResource(
-                    if (selectedPage == Page.PrivateTabs) {
-                        R.string.rufox_tabs_title_private
-                    } else {
-                        R.string.rufox_tabs_title_normal
+                    when (selectedPage) {
+                        Page.PrivateTabs -> R.string.rufox_tabs_title_private
+                        Page.Containers -> R.string.rufox_containers_title
+                        else -> R.string.rufox_tabs_title_normal
                     },
                 ),
             style = MaterialTheme.typography.headlineMedium,
@@ -95,7 +96,7 @@ internal fun RufoxTabsHeader(
 }
 
 /**
- * Pill with two toggles for switching between private and normal tabs, shown in the bottom toolbar.
+ * Pill for switching between private, normal, and container tabs, shown in the bottom toolbar.
  * Swiping the tab grid sideways switches pages too.
  *
  * @param selectedPage The page that is currently shown.
@@ -153,6 +154,15 @@ internal fun RufoxTabPageSwitcher(
                     showTabCount = hasTabDataLoaded,
                     contentColor = LocalContentColor.current,
                 )
+            }
+
+            SwitcherItem(
+                selected = selectedPage == Page.Containers,
+                testTag = "CONTAINER_TABS_PAGE_BUTTON",
+                contentDescription = stringResource(R.string.rufox_containers_title),
+                onClick = { onPageClick(Page.Containers) },
+            ) {
+                Icon(painterResource(iconsR.drawable.mozac_ic_fingerprinter_24), null)
             }
         }
     }

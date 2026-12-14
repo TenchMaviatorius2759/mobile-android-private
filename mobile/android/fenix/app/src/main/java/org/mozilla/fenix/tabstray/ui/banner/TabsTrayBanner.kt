@@ -150,10 +150,10 @@ fun TabsTrayBanner(
             RufoxTabsHeader(
                 selectedPage = state.selectedPage,
                 tabCount =
-                    if (state.selectedPage == Page.PrivateTabs) {
-                        state.privateBrowsing.tabs.size
-                    } else {
-                        state.normalTabsState.tabCount
+                    when (state.selectedPage) {
+                        Page.PrivateTabs -> state.privateBrowsing.tabs.size
+                        Page.Containers -> state.containerTabs.values.sumOf { it.size }
+                        else -> state.normalTabsState.tabCount
                     },
             )
         }

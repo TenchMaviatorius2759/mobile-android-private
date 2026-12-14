@@ -17,7 +17,10 @@ enum class Page {
     TabGroups,
 
     /** The page that displays Synced Tabs. */
-    SyncedTabs;
+    SyncedTabs,
+
+    /** The page that displays isolated Rufox container tabs. */
+    Containers;
 
     companion object {
         /**
@@ -46,13 +49,13 @@ enum class Page {
          */
         @Suppress("UNUSED_PARAMETER")
         fun pageToPosition(page: Page, shouldShowTabGroupsPage: Boolean = false): Int =
-            if (page == PrivateTabs) 0 else 1
+            RUFOX_PAGES.indexOf(page.toVisiblePage())
 
         /**
-         * Rufox keeps only the private and normal pages, like Chrome. Tab groups are shown as cards among
+         * Rufox shows private, normal, and container pages. Tab groups are shown as cards among
          * normal tabs, and synced tabs need a Mozilla account, which Rufox does not have.
          */
-        private val RUFOX_PAGES = listOf(PrivateTabs, NormalTabs)
+        private val RUFOX_PAGES = listOf(PrivateTabs, NormalTabs, Containers)
 
         /** Maps pages Rufox does not show, such as [TabGroups] and [SyncedTabs], to [NormalTabs]. */
         fun Page.toVisiblePage(): Page = if (this in RUFOX_PAGES) this else NormalTabs

@@ -23,6 +23,7 @@ import org.mozilla.fenix.tabstray.syncedtabs.SyncedTabsListItem
  * @property mode Whether the browser tab list is in multi-select mode or not with the set of currently selected tabs.
  * @property selectedTabId The ID of the currently selected (active) tab.
  * @property normalTabsState The state of the normal tabs page.
+ * @property containerTabs Open tabs grouped by their Rufox container context.
  * @property inactiveTabs The state of inactive tabs, including the list of tabs and UI flags.
  * @property privateBrowsing The state of private browsing, including tabs and locking status.
  * @property tabGroupState The state of the tab group feature.
@@ -46,6 +47,7 @@ data class TabsTrayState(
     val tabSearchState: TabSearchState = TabSearchState(),
     val backStack: List<TabManagerNavDestination> = listOf(TabManagerNavDestination.Root),
     val hasTabDataLoaded: Boolean = false,
+    val containerTabs: Map<String, List<TabsTrayItem.Tab>> = emptyMap(),
 ) : State {
 
     /** Drops the last entry of [TabsTrayState.backStack]. If [backStack] only has one entry, no changes occur. */
@@ -241,6 +243,7 @@ data class TabsTrayState(
             when {
                 selectedPage == Page.NormalTabs && normalTabsState.items.isNotEmpty() -> true
                 selectedPage == Page.PrivateTabs && privateBrowsing.tabs.isNotEmpty() -> true
+                selectedPage == Page.Containers && containerTabs.isNotEmpty() -> true
                 else -> false
             }
 
@@ -276,7 +279,7 @@ data class TabsTrayState(
             if (mode !is Mode.Normal) return false
 
             return when (selectedPage) {
-                Page.NormalTabs -> true
+                Page.NormalTabs, Page.Containers -> true
                 Page.PrivateTabs -> !privateBrowsing.isLocked
                 Page.TabGroups -> config.homepageAsNewTabEnabled
                 Page.SyncedTabs -> true

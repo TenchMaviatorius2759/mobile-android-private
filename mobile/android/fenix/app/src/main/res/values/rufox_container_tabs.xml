@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rufox_tray_manage_containers">Manage containers</string>
+    <string name="rufox_tray_no_container_tabs">No open container tabs</string>
+    <string name="rufox_tray_unknown_container">Unnamed container %1$d</string>
+</resources>

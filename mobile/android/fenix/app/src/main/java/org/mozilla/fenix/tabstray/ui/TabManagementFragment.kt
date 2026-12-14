@@ -682,6 +682,7 @@ class TabManagementFragment : Fragment() {
             onShareTabGroupClick = { group -> shareTabGroup(group, tabGroupDotColors.getValue(group.theme)) },
             trackersBlockedCount = trackersBlockedCount,
             onPrivacyReportTapped = tabManagerController::onPrivacyReportTapped,
+            onManageContainers = { findNavController().navigate(R.id.rufoxContainersFragment) },
         )
     }
 
@@ -698,10 +699,10 @@ class TabManagementFragment : Fragment() {
     }
 
     private fun handleDeleteAllTabs() {
-        if (tabsTrayStore.state.selectedPage == Page.NormalTabs) {
-            tabsTrayStore.dispatch(TabsTrayAction.CloseAllNormalTabs)
-        } else if (tabsTrayStore.state.selectedPage == Page.PrivateTabs) {
-            tabsTrayStore.dispatch(TabsTrayAction.CloseAllPrivateTabs)
+        when (tabsTrayStore.state.selectedPage) {
+            Page.NormalTabs -> tabsTrayStore.dispatch(TabsTrayAction.CloseAllNormalTabs)
+            Page.PrivateTabs -> tabsTrayStore.dispatch(TabsTrayAction.CloseAllPrivateTabs)
+            else -> return
         }
 
         tabManagerController.onCloseAllTabsClicked(private = tabsTrayStore.state.selectedPage == Page.PrivateTabs)
@@ -772,7 +773,7 @@ class TabManagementFragment : Fragment() {
                                 settings.canShowCfr &&
                                 settings.cfrPopupsEnabled,
                         showAutoCloseDialog =
-                            settings.shouldShowInactiveTabsAutoCloseDialog(tabsSnapshot.inactiveTabs.size),
+                            settings.shouldShowInactiveTabsAutoCloseDialog(tabStorageUpdate.inactiveTabs.size),
                     ),
                 privateBrowsing =
                     TabsTrayState.PrivateBrowsingState(
@@ -1064,7 +1065,12 @@ class TabManagementFragment : Fragment() {
                 true -> getString(R.string.snackbar_private_tab_closed)
                 false -> getString(R.string.snackbar_tab_closed)
             }
-        val page = if (isPrivate) Page.PrivateTabs else Page.NormalTabs
+        val page =
+            when {
+                isPrivate -> Page.PrivateTabs
+                tabsTrayStore.state.selectedPage == Page.Containers -> Page.Containers
+                else -> Page.NormalTabs
+            }
         val undoUseCases = requireComponents.useCases.tabsUseCases.undo
 
         lifecycleScope.launch {
@@ -1286,12 +1292,14 @@ class TabManagementFragment : Fragment() {
      * @param selectedPage: The selected [TabsTray] [Page]
      * @param tabState: The selected [TabsTrayItem.Tab]
      *
-     * Returns true if the selected page is private and the tab is private, or the selected page is normal and the tab
-     * is normal. Returns false otherwise.
+     * Returns true if the current tab is visible on the selected page.
      */
     private fun tabMatchesPage(selectedPage: Page, tabState: TabsTrayItem.Tab?): Boolean {
-        return (selectedPage == Page.NormalTabs && tabState?.private == false) ||
-            (selectedPage == Page.PrivateTabs && tabState?.private == true)
+        if (tabState == null) return false
+        if (tabState.private) return selectedPage == Page.PrivateTabs
+        val inContainer =
+            tabsTrayStore.state.containerTabs.values.any { tabs -> tabs.any { it.id == tabState.id } }
+        return selectedPage == (if (inContainer) Page.Containers else Page.NormalTabs)
     }
 
     /**

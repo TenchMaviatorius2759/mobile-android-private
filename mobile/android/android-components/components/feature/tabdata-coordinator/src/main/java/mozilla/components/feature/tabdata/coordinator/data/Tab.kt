@@ -19,6 +19,7 @@ import android.graphics.Bitmap
  * @property icon The tab's favicon.
  * @property isMediaActive Whether the tab is currently playing media.
  * @property lastAccess Timestamp of the last time this tab was accessed.
+ * @property contextId The engine session context used to isolate the tab’s site data.
  * @property tabGroupId The ID of the group this tab belongs to. Null if the tab is not grouped.
  */
 data class Tab(
@@ -31,4 +32,5 @@ data class Tab(
     val isMediaActive: Boolean = false,
     val lastAccess: Long = 0L,
     val tabGroupId: String? = null,
+    val contextId: String? = null,
 )

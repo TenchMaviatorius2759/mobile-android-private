@@ -10,6 +10,7 @@ import org.mozilla.fenix.tabstray.redux.state.TabsTrayState
 internal fun TabsTrayState.withStorageUpdate(storageUpdate: TabStorageUpdate) =
     copy(
         selectedTabId = storageUpdate.selectedTabId,
+        containerTabs = storageUpdate.containerTabs,
         normalTabsState =
             normalTabsState.copy(
                 items = storageUpdate.normalItems,
