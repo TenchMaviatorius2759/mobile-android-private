@@ -58,6 +58,7 @@ import org.mozilla.fenix.tabstray.ui.banner.TabsTrayBanner
 import org.mozilla.fenix.tabstray.ui.fab.TabManagerFloatingToolbar
 import org.mozilla.fenix.tabstray.ui.syncedtabs.OnTabClick as OnSyncedTabClick
 import org.mozilla.fenix.tabstray.ui.syncedtabs.OnTabCloseClick as OnSyncedTabClose
+import org.mozilla.fenix.tabstray.ui.tabpage.ContainerTabsPage
 import org.mozilla.fenix.tabstray.ui.tabpage.NormalTabsPage
 import org.mozilla.fenix.tabstray.ui.tabpage.PrivateTabsPage
 import org.mozilla.fenix.tabstray.ui.tabpage.SyncedTabsPage
@@ -116,6 +117,7 @@ import org.mozilla.fenix.theme.FirefoxTheme
  * @param onUnlockPbmClick Invoked when user clicks on the Unlock button.
  * @param onShareTabGroupClick Invoked when the user clicks to share a tab group.
  * @param trackersBlockedCount The number of trackers blocked to display in the footer card.
+ * @param onManageContainers Opens the existing container settings.
  * @param onPrivacyReportTapped Invoked when the trackers blocked pill is tapped.
  */
 @Suppress("LongMethod", "LongParameterList")
@@ -166,6 +168,7 @@ fun TabsTray(
     onShareTabGroupClick: (TabsTrayItem.TabGroup) -> Unit,
     trackersBlockedCount: Int? = null,
     onPrivacyReportTapped: (() -> Unit)? = null,
+    onManageContainers: () -> Unit = {},
 ) {
     val shouldShowTabGroupsPage = state.config.tabGroupsEnabled
     val pagerState =
@@ -322,6 +325,16 @@ fun TabsTray(
                                     onAction(TabGroupAction.NewGroupAnimationFinished)
                                 },
                                 dragProcessingState = state.tabGroupState.dragProcessingState,
+                            )
+                        }
+
+                        Page.Containers -> {
+                            ContainerTabsPage(
+                                tabsByContainer = state.containerTabs,
+                                displayTabsInGrid = state.config.displayTabsInGrid,
+                                onItemClick = onItemClick,
+                                onTabClose = onTabClose,
+                                onManageContainers = onManageContainers,
                             )
                         }
 

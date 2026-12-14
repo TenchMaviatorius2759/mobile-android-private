@@ -6,6 +6,7 @@ package org.mozilla.fenix.tabstray
 
 import kotlin.test.assertIs
 import mozilla.components.browser.state.state.createTab
+import mozilla.components.support.test.ext.joinBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -82,46 +83,27 @@ class TabsTrayStoreTest {
     }
 
     @Test
-    fun `WHEN page changes THEN the selectedPage is updated`() {
+    fun `WHEN the Containers page is selected THEN the store preserves it`() {
         val store = TabsTrayStore()
 
-        assertEquals(Page.NormalTabs, store.state.selectedPage)
+        store.dispatch(TabsTrayAction.PageSelected(Page.Containers)).joinBlocking()
 
-        store.dispatch(TabsTrayAction.PageSelected(Page.SyncedTabs))
-
-        assertEquals(Page.SyncedTabs, store.state.selectedPage)
+        assertEquals(Page.Containers, store.state.selectedPage)
     }
 
     @Test
-    fun `WHEN position is converted to page THEN page is correct`() {
-        assert(Page.positionToPage(position = 0) == Page.PrivateTabs)
-        assert(Page.positionToPage(position = 1) == Page.NormalTabs)
-        assert(Page.positionToPage(position = 2) == Page.SyncedTabs)
-        assert(Page.positionToPage(position = -1) == Page.SyncedTabs)
-    }
-
-    @Test
-    fun `WHEN Page is converted to an index THEN the index is correct`() {
-        assert(Page.pageToPosition(page = Page.PrivateTabs) == 0)
-        assert(Page.pageToPosition(page = Page.NormalTabs) == 1)
-        assert(Page.pageToPosition(page = Page.SyncedTabs) == 2)
-    }
-
-    @Test
-    fun `WHEN position is converted to page and tab groups should be shown THEN page is correct`() {
-        assert(Page.positionToPage(position = 0, shouldShowTabGroupsPage = true) == Page.PrivateTabs)
-        assert(Page.positionToPage(position = 1, shouldShowTabGroupsPage = true) == Page.NormalTabs)
-        assert(Page.positionToPage(position = 2, shouldShowTabGroupsPage = true) == Page.TabGroups)
-        assert(Page.positionToPage(position = 3, shouldShowTabGroupsPage = true) == Page.SyncedTabs)
-        assert(Page.positionToPage(position = -1, shouldShowTabGroupsPage = true) == Page.SyncedTabs)
-    }
-
-    @Test
-    fun `WHEN Page is converted to an index and tab groups should be shown THEN the index is correct`() {
-        assert(Page.pageToPosition(page = Page.PrivateTabs, shouldShowTabGroupsPage = true) == 0)
-        assert(Page.pageToPosition(page = Page.NormalTabs, shouldShowTabGroupsPage = true) == 1)
-        assert(Page.pageToPosition(page = Page.TabGroups, shouldShowTabGroupsPage = true) == 2)
-        assert(Page.pageToPosition(page = Page.SyncedTabs, shouldShowTabGroupsPage = true) == 3)
+    fun `WHEN pager positions are converted THEN Containers is to the right of Normal`() {
+        listOf(false, true).forEach { groupsEnabled ->
+            val pages = listOf(Page.PrivateTabs, Page.NormalTabs, Page.Containers)
+            assertEquals(pages, Page.visiblePages(groupsEnabled))
+            pages.forEachIndexed { index, page ->
+                assertEquals(page, Page.positionToPage(index, groupsEnabled))
+                assertEquals(index, Page.pageToPosition(page, groupsEnabled))
+            }
+            assertEquals(Page.NormalTabs, Page.positionToPage(-1, groupsEnabled))
+            assertEquals(1, Page.pageToPosition(Page.SyncedTabs, groupsEnabled))
+            assertEquals(1, Page.pageToPosition(Page.TabGroups, groupsEnabled))
+        }
     }
 
     @Test

@@ -45,6 +45,7 @@ class TabSearchMiddleware(
                             Page.PrivateTabs -> {
                                 state.privateBrowsing.tabs
                             }
+                            Page.Containers -> state.containerTabs.values.flatten()
                             else -> emptyList()
                         }
 

@@ -98,8 +98,8 @@ INVARIANTS: list[tuple[str, str, bool, str]] = [
      "в меню закладок есть «Экспорт закладок»"),
 
     # Вкладки в стиле Chrome
-    (f"{SRC}/tabstray/redux/state/Page.kt", r"RUFOX_PAGES = listOf\(PrivateTabs, NormalTabs\)", True,
-     "в разделе вкладок только «Инкогнито» и «Обычные»"),
+    (f"{SRC}/tabstray/redux/state/Page.kt", r"RUFOX_PAGES = listOf\(PrivateTabs, NormalTabs, Containers\)", True,
+     "в разделе вкладок «Инкогнито», «Обычные» и «Контейнеры» в этом порядке"),
     (f"{SRC}/tabstray/redux/reducer/TabsTrayReducer.kt", r"PageSelected -> state\.copy\(selectedPage = action\.page\.toVisiblePage\(\)\)",
      True, "переход на скрытые страницы ведёт к обычным вкладкам"),
     (f"{SRC}/tabstray/ui/tabstray/TabsTray.kt", r"userScrollEnabled = state\.mode is TabsTrayState\.Mode\.Normal", True,

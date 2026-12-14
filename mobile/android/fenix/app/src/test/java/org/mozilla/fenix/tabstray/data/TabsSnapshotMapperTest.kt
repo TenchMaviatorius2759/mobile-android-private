@@ -315,6 +315,48 @@ class TabsSnapshotMapperTest {
         assertFalse { update.normalItems.single().isHomepageItem }
     }
 
+    @Test
+    fun `WHEN isolated tabs are mapped THEN normal and inactive lists exclude them`() {
+        val work = createTab("work", inactive = true, contextId = "rufox-work")
+        val unknown = createTab("unknown", contextId = "rufox-restored")
+        val privateTab = createTab("private", private = true, contextId = "rufox-work")
+        val update =
+            createSnapshot(
+                selectedTab = work,
+                normalTabs = listOf(createTab("normal"), work, unknown, createTab("inactive", inactive = true)),
+                privateTabs = listOf(privateTab),
+            ).toTabStorageUpdate()
+
+        assertEquals(listOf("normal"), update.normalItems.map { it.id })
+        assertEquals(listOf("inactive"), update.inactiveTabs.map { it.id })
+        assertEquals(listOf("private"), update.privateTabs.map { it.id })
+        assertEquals(
+            mapOf("rufox-work" to listOf("work"), "rufox-restored" to listOf("unknown")),
+            update.containerTabs.mapValues { (_, tabs) -> tabs.map { it.id } },
+        )
+        assertTrue { update.containerTabs.getValue("rufox-work").single().isFocused }
+    }
+
+    @Test
+    fun `WHEN an existing group mixes tab contexts THEN open members remain reachable in separate pages`() {
+        val group = createTabGroup("mixed")
+        val members = listOf(
+            createTab("normal", tabGroupId = group.id),
+            createTab("bank", tabGroupId = group.id, contextId = "rufox-banking"),
+        )
+        val update = createSnapshot(normalTabs = members, tabGroups = listOf(group)).toTabStorageUpdate()
+
+        assertEquals(listOf("normal"), update.normalItems.map { it.id })
+        assertEquals(listOf("bank"), update.containerTabs.getValue("rufox-banking").map { it.id })
+        assertEquals(listOf("normal", "bank"), update.tabGroups.single().tabs.map { it.id })
+
+        val closed =
+            createSnapshot(normalTabs = members, tabGroups = listOf(group.copy(closed = true))).toTabStorageUpdate()
+        assertTrue { closed.normalItems.isEmpty() }
+        assertTrue { closed.containerTabs.isEmpty() }
+        assertEquals(2, closed.tabGroups.single().tabs.size)
+    }
+
     private fun createSnapshot(
         selectedTab: Tab? = null,
         normalTabs: List<Tab> = emptyList(),
@@ -337,6 +379,7 @@ class TabsSnapshotMapperTest {
         isMediaActive: Boolean = false,
         lastAccess: Long = 0L,
         tabGroupId: String? = null,
+        contextId: String? = null,
     ): Tab =
         Tab(
             id = id,
@@ -347,6 +390,7 @@ class TabsSnapshotMapperTest {
             isMediaActive = isMediaActive,
             lastAccess = lastAccess,
             tabGroupId = tabGroupId,
+            contextId = contextId,
         )
 
     private fun createTabGroup(

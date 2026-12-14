@@ -15,6 +15,7 @@ package org.mozilla.fenix.tabstray.data
  * @property inactiveTabs The list of inactive [TabsTrayItem.Tab]s to display in the Tabs Tray.
  * @property privateTabs The list of private [TabsTrayItem]s to display in the Tabs Tray.
  * @property selectedPrivateItemIndex The index of the selected item in the list of private tab items.
+ * @property containerTabs Open tabs grouped by their Rufox container context.
  * @property tabGroups The list of [TabsTrayItem.TabGroup]s to display in the Tabs Tray.
  */
 data class TabStorageUpdate(
@@ -26,4 +27,5 @@ data class TabStorageUpdate(
     val privateTabs: List<TabsTrayItem>,
     val selectedPrivateItemIndex: Int,
     val tabGroups: List<TabsTrayItem.TabGroup>,
+    val containerTabs: Map<String, List<TabsTrayItem.Tab>> = emptyMap(),
 )

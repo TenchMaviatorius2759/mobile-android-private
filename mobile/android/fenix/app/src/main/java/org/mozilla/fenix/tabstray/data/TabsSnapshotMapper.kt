@@ -7,6 +7,7 @@ package org.mozilla.fenix.tabstray.data
 import mozilla.components.feature.tabdata.coordinator.data.Tab
 import mozilla.components.feature.tabdata.coordinator.data.TabGroup
 import mozilla.components.feature.tabdata.coordinator.data.TabsSnapshot
+import org.mozilla.fenix.containers.rufoxContainerContextId
 
 /** A tab group while the display models are being constructed. */
 private class MutableTabGroup(val metaData: TabGroup) {
@@ -28,6 +29,12 @@ fun TabsSnapshot.toTabStorageUpdate(): TabStorageUpdate {
     val tabGroups = tabGroups.associate { it.id to MutableTabGroup(metaData = it) }
     val normalItems: MutableList<Any> = mutableListOf()
     val inactiveTabs: MutableList<TabsTrayItem.Tab> = mutableListOf()
+    val containerTabs = linkedMapOf<String, MutableList<TabsTrayItem.Tab>>()
+    // A group card can close all of its members. Show mixed groups' live tabs separately so
+    // normal-tab actions never operate on a hidden container tab. Keep the saved group intact.
+    val mixedScopeGroupIds = normalTabs.mapNotNull { tab ->
+        tab.tabGroupId?.takeIf { tab.contextId.rufoxContainerContextId != null }
+    }.toSet()
     val groupsIncludedInNormalItems = hashSetOf<String>()
     var normalTabCount = 0
     var selectedNormalItemIndex = 0
@@ -36,8 +43,20 @@ fun TabsSnapshot.toTabStorageUpdate(): TabStorageUpdate {
         val displayTab = tab.toDisplayTab(selectedTabId = selectedTab?.id)
         val assignedGroup = tabGroups[tab.tabGroupId]
 
+        val containerId = tab.contextId.rufoxContainerContextId
+        if (assignedGroup != null && tab.tabGroupId in mixedScopeGroupIds) {
+            assignedGroup.tabs.add(displayTab)
+            if (displayTab.isFocused) {
+                assignedGroup.isFocused = true
+                assignedGroup.initialScrollIndex = assignedGroup.tabs.lastIndex
+            }
+            if (assignedGroup.metaData.closed) return@forEach
+        }
+
         when {
-            assignedGroup != null -> {
+            containerId != null -> containerTabs.getOrPut(containerId) { mutableListOf() }.add(displayTab)
+
+            assignedGroup != null && tab.tabGroupId !in mixedScopeGroupIds -> {
                 if (!assignedGroup.metaData.closed) {
                     normalTabCount++
                 }
@@ -74,6 +93,7 @@ fun TabsSnapshot.toTabStorageUpdate(): TabStorageUpdate {
         privateTabs = displayPrivateTabs,
         selectedPrivateItemIndex = displayPrivateTabs.indexOfFirst { it.isFocused }.coerceAtLeast(0),
         tabGroups = displayTabGroups,
+        containerTabs = containerTabs,
     )
 }
 
