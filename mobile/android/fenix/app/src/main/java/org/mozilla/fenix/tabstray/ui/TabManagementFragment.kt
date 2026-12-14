@@ -683,7 +683,17 @@ class TabManagementFragment : Fragment() {
             trackersBlockedCount = trackersBlockedCount,
             onPrivacyReportTapped = tabManagerController::onPrivacyReportTapped,
             onManageContainers = { findNavController().navigate(R.id.rufoxContainersFragment) },
+            privateTabGroups = requireComponents.privateTabGroups,
+            onClosePrivateGroupTabs = ::closePrivateGroupTabs,
         )
+    }
+
+    private fun closePrivateGroupTabs(groupId: String) {
+        if (requireComponents.appStore.state.isPrivateScreenLocked) return
+        val ids = requireComponents.privateTabGroups.liveMembers(groupId)
+        if (ids.isNotEmpty()) {
+            requireComponents.useCases.tabsUseCases.removeTabs(ids)
+        }
     }
 
     private fun handleItemClick(item: TabsTrayItem, handleTabClick: (TabsTrayItem.Tab) -> Unit) {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rufox_private_group_create">Group private tabs</string>
+    <string name="rufox_private_group_members">Change tabs in group</string>
+    <string name="rufox_private_group_session_only">Private groups are not saved and disappear when their last tab closes.</string>
+    <string name="rufox_private_group_next">Next</string>
+    <string name="rufox_private_group_close_title">Close this private group?</string>
+    <string name="rufox_private_group_close_body">All tabs in “%1$s” will be closed. To keep them open, ungroup them instead.</string>
+    <string name="rufox_private_group_close_confirm">Close tabs</string>
+</resources>

@@ -25,6 +25,7 @@ import mozilla.components.compose.base.theme.Theme
 import mozilla.components.compose.draggable.ItemInteractionHandler
 import org.mozilla.fenix.R
 import org.mozilla.fenix.pbmlock.UnlockPrivateTabsTrayScreen
+import org.mozilla.fenix.tabgroups.PrivateTabGroups
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
 import org.mozilla.fenix.tabstray.data.TabsTrayItem
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState.Mode
@@ -44,6 +45,9 @@ private val EmptyPageWidth = 190.dp
  * @param onItemLongClick Invoked when the user long clicks on a tab.
  * @param itemInteractionHandler Handles tab interactions such as moves and drag and drop.
  * @param onUnlockPbmClick Invoked when user clicks on Unlock button.
+ * @param groups Private groups kept in memory only.
+ * @param isSelected Whether the private page is selected and can present a group sheet.
+ * @param onCloseGroupTabs Closes the live private tabs of a group.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -55,6 +59,9 @@ internal fun PrivateTabsPage(
     onItemLongClick: (TabsTrayItem) -> Unit,
     itemInteractionHandler: ItemInteractionHandler,
     onUnlockPbmClick: () -> Unit,
+    groups: PrivateTabGroups? = null,
+    isSelected: Boolean = true,
+    onCloseGroupTabs: (String) -> Unit = {},
 ) {
     when {
         state.tabs.isEmpty() -> {
@@ -63,6 +70,19 @@ internal fun PrivateTabsPage(
 
         state.isLocked -> {
             UnlockPrivateTabsTrayScreen { onUnlockPbmClick() }
+        }
+
+        config.tabGroupsEnabled && groups != null -> {
+            GroupedPrivateTabsPage(
+                state = state,
+                displayTabsInGrid = config.displayTabsInGrid,
+                privateGroups = groups,
+                isSelected = isSelected,
+                itemInteractionHandler = itemInteractionHandler,
+                onTabClose = onTabClose,
+                onTabClick = onItemClick,
+                onCloseGroupTabs = onCloseGroupTabs,
+            )
         }
 
         else -> {

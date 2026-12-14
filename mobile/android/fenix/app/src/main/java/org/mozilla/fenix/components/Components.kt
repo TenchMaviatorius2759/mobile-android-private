@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import mozilla.components.concept.ai.controls.AIFeatureBlock
 import mozilla.components.concept.ai.controls.AIFeatureRegistry
 import mozilla.components.concept.integrity.IntegrityClient
@@ -107,6 +108,7 @@ import org.mozilla.fenix.settings.RUFOX_REMOVED_PREFERENCES
 import org.mozilla.fenix.settings.emailmasks.middleware.DefaultEmailMasksRepository
 import org.mozilla.fenix.settings.emailmasks.middleware.EmailMasksRepository
 import org.mozilla.fenix.settings.settingssearch.DefaultFenixSettingsIndexer
+import org.mozilla.fenix.tabgroups.PrivateTabGroups
 import org.mozilla.fenix.termsofuse.TermsOfUseManager
 import org.mozilla.fenix.termsofuse.store.DefaultTermsOfUsePromptRepository
 import org.mozilla.fenix.utils.Settings
@@ -591,6 +593,16 @@ class Components(
             settings = settings,
             context = context,
         )
+    }
+
+    internal val privateTabGroups by lazy {
+        PrivateTabGroups {
+            core.store.state.tabs.filter { it.content.private }.mapTo(mutableSetOf()) { it.id }
+        }.also { groups ->
+            applicationScope.launch {
+                core.store.stateFlow.collect { groups.pruneClosedTabs() }
+            }
+        }
     }
 
     val tabDataCoordinator: TabDataCoordinator by lazy {

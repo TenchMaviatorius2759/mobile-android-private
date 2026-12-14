@@ -262,6 +262,7 @@ val gridItemAspectRatio: Float
  * @param onEditTabGroupClick Invoked when the user clicks to edit the selected tab group.
  * @param onCloseTabGroupClick Invoked when the user clicks to close the tab group.
  * @param onShareTabGroupClick Invoked when the user clicks to share the tab group.
+ * @param privateGroup Whether this group belongs to the private session.
  * @param onUngroupTabGroupClick Invoked when the user clicks to ungroup the tab group.
  */
 @Composable
@@ -274,6 +275,7 @@ fun TabGroupMenuButton(
     onCloseTabGroupClick: () -> Unit,
     onShareTabGroupClick: () -> Unit,
     onUngroupTabGroupClick: () -> Unit,
+    privateGroup: Boolean = false,
 ) {
     var showDropdownMenu by remember { mutableStateOf(false) }
     IconButton(
@@ -294,13 +296,15 @@ fun TabGroupMenuButton(
             onDismissRequest = { showDropdownMenu = false },
             menuItems =
                 generateTabGroupMenuItems(
-                    includeCloseOption = includeCloseOption,
+                    includeCloseOption = includeCloseOption && !privateGroup,
+                    includeShareOption = !privateGroup,
                     editTabGroup = onEditTabGroupClick,
                     closeTabGroup = onCloseTabGroupClick,
                     shareTabGroup = onShareTabGroupClick,
                     deleteTabGroup = onDeleteTabGroupClick,
                     includeUngroupOption =
-                        includeUngroupOption && LocalTabManagementFeatureHelper.current.ungroupTabGroupEnabled,
+                        includeUngroupOption &&
+                            (privateGroup || LocalTabManagementFeatureHelper.current.ungroupTabGroupEnabled),
                     ungroupTabGroup = onUngroupTabGroupClick,
                 ),
         )
@@ -337,6 +341,7 @@ fun ListItemDismissButton(
 private fun generateTabGroupMenuItems(
     includeCloseOption: Boolean = false,
     includeUngroupOption: Boolean = false,
+    includeShareOption: Boolean,
     editTabGroup: () -> Unit,
     closeTabGroup: () -> Unit,
     shareTabGroup: () -> Unit,
@@ -384,7 +389,9 @@ private fun generateTabGroupMenuItems(
         if (includeCloseOption) {
             add(closeItem)
         }
-        add(shareItem)
+        if (includeShareOption) {
+            add(shareItem)
+        }
         if (includeUngroupOption) {
             add(ungroupItem)
         }
