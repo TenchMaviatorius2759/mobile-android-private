@@ -4,7 +4,6 @@
 
 package org.mozilla.fenix.tabstray.ui.banner
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,11 +27,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -46,6 +45,9 @@ import mozilla.components.ui.tabcounter.TabCounter
 import org.mozilla.fenix.R
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
 import org.mozilla.fenix.tabstray.redux.state.Page
+import org.mozilla.fenix.tabstray.ui.theme.LocalTabTrayModeMotion
+import org.mozilla.fenix.tabstray.ui.theme.pageHighlightAmount
+import org.mozilla.fenix.tabstray.ui.theme.tabTrayReadableColor
 import org.mozilla.fenix.theme.FirefoxTheme
 
 private val SwitcherHeight = 56.dp
@@ -113,6 +115,16 @@ internal fun RufoxTabPageSwitcher(
     hasTabDataLoaded: Boolean,
     onPageClick: (Page) -> Unit,
 ) {
+    val motion = LocalTabTrayModeMotion.current
+    fun highlight(page: Page): Float =
+        if (motion != null && motion.enabled) {
+            pageHighlightAmount(page, motion.pagerState.currentPage, motion.pagerState.currentPageOffsetFraction)
+        } else if (selectedPage == page) {
+            1f
+        } else {
+            0f
+        }
+
     Card(
         modifier = Modifier.height(SwitcherHeight),
         shape = CircleShape,
@@ -134,6 +146,7 @@ internal fun RufoxTabPageSwitcher(
         ) {
             SwitcherItem(
                 selected = selectedPage == Page.PrivateTabs,
+                highlight = highlight(Page.PrivateTabs),
                 testTag = TabsTrayTestTag.PRIVATE_TABS_PAGE_BUTTON,
                 contentDescription =
                     stringResource(R.string.tabs_header_private_tabs_counter_title, privateTabCount.toString()),
@@ -144,6 +157,7 @@ internal fun RufoxTabPageSwitcher(
 
             SwitcherItem(
                 selected = selectedPage == Page.NormalTabs,
+                highlight = highlight(Page.NormalTabs),
                 testTag = TabsTrayTestTag.NORMAL_TABS_PAGE_BUTTON,
                 contentDescription =
                     stringResource(R.string.tabs_header_normal_tabs_counter_title, normalTabCount.toString()),
@@ -158,6 +172,7 @@ internal fun RufoxTabPageSwitcher(
 
             SwitcherItem(
                 selected = selectedPage == Page.Containers,
+                highlight = highlight(Page.Containers),
                 testTag = "CONTAINER_TABS_PAGE_BUTTON",
                 contentDescription = stringResource(R.string.rufox_containers_title),
                 onClick = { onPageClick(Page.Containers) },
@@ -171,21 +186,22 @@ internal fun RufoxTabPageSwitcher(
 @Composable
 private fun SwitcherItem(
     selected: Boolean,
+    highlight: Float,
     testTag: String,
     contentDescription: String,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val background by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-        label = "rufoxSwitcherBackground",
-    )
-    val contentColor =
-        if (selected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        }
+    val scheme = MaterialTheme.colorScheme
+    val background = scheme.secondaryContainer.copy(alpha = highlight)
+    val contentColor = when (highlight) {
+        0f -> scheme.onSurfaceVariant
+        1f -> scheme.onSecondaryContainer
+        else -> tabTrayReadableColor(
+            lerp(scheme.onSurfaceVariant, scheme.onSecondaryContainer, highlight),
+            background.compositeOver(scheme.surfaceContainerHighest),
+        )
+    }
 
     Box(
         modifier =

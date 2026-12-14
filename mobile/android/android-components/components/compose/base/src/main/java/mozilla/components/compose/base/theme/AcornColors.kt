@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import mozilla.components.ui.colors.NovaColors
 
 /** A custom Color Palette for Mozilla Firefox for Android (Fenix). */
@@ -180,6 +181,20 @@ class AcornColors(
             iconPrivate = iconPrivate,
             sheetOutline = sheetOutline,
         )
+}
+
+/**
+ * Blends Acorn's additional surface roles while preserving the original palettes at both ends.
+ * Other roles follow the closest theme.
+ */
+fun AcornColors.interpolateSurfaces(to: AcornColors, fraction: Float): AcornColors {
+    if (fraction <= 0f) return this
+    if (fraction >= 1f) return to
+    return (if (fraction < 0.5f) this else to).copy(
+        surfaceDimVariant = lerp(surfaceDimVariant, to.surfaceDimVariant, fraction),
+        surfaceContainerSelected = lerp(surfaceContainerSelected, to.surfaceContainerSelected, fraction),
+        sheetOutline = lerp(sheetOutline, to.sheetOutline, fraction),
+    )
 }
 
 val darkColorPalette =

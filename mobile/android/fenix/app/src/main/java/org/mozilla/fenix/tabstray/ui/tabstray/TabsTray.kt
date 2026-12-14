@@ -5,13 +5,13 @@
 package org.mozilla.fenix.tabstray.ui.tabstray
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -63,7 +63,10 @@ import org.mozilla.fenix.tabstray.ui.tabpage.NormalTabsPage
 import org.mozilla.fenix.tabstray.ui.tabpage.PrivateTabsPage
 import org.mozilla.fenix.tabstray.ui.tabpage.SyncedTabsPage
 import org.mozilla.fenix.tabstray.ui.tabpage.TabGroupsPage
+import org.mozilla.fenix.tabstray.ui.theme.LocalTabTrayModeMotion
+import org.mozilla.fenix.tabstray.ui.theme.TAB_TRAY_MODE_MOTION_MS
 import org.mozilla.fenix.tabstray.ui.theme.TabManagerThemeProvider
+import org.mozilla.fenix.tabstray.ui.theme.rememberTabTrayModeMotion
 import org.mozilla.fenix.theme.FirefoxTheme
 
 /**
@@ -171,23 +174,22 @@ fun TabsTray(
     onManageContainers: () -> Unit = {},
 ) {
     val shouldShowTabGroupsPage = state.config.tabGroupsEnabled
-    val pagerState =
-        rememberPagerState(
-            initialPage =
-                Page.pageToPosition(
-                    page = state.selectedPage,
-                    shouldShowTabGroupsPage = shouldShowTabGroupsPage,
-                ),
-            pageCount = { Page.visiblePages(shouldShowTabGroupsPage).size },
-        )
+    val motion = LocalTabTrayModeMotion.current ?: rememberTabTrayModeMotion(state)
+    val pagerState = motion.pagerState
 
-    LaunchedEffect(state.selectedPage, shouldShowTabGroupsPage) {
-        pagerState.animateScrollToPage(
-            Page.pageToPosition(
-                page = state.selectedPage,
-                shouldShowTabGroupsPage = shouldShowTabGroupsPage,
-            )
+    LaunchedEffect(state.selectedPage, shouldShowTabGroupsPage, motion.enabled) {
+        val target = Page.pageToPosition(
+            page = state.selectedPage,
+            shouldShowTabGroupsPage = shouldShowTabGroupsPage,
         )
+        if (motion.enabled) {
+            pagerState.animateScrollToPage(
+                page = target,
+                animationSpec = tween(TAB_TRAY_MODE_MOTION_MS, easing = FastOutSlowInEasing),
+            )
+        } else {
+            pagerState.scrollToPage(target)
+        }
     }
 
     val currentSelectedPage by rememberUpdatedState(state.selectedPage)

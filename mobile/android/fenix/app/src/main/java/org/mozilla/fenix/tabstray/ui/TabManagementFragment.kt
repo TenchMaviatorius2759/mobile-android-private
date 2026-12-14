@@ -138,7 +138,7 @@ import org.mozilla.fenix.tabstray.ui.animation.defaultTransitionSpec
 import org.mozilla.fenix.tabstray.ui.animation.popTransitionSpec
 import org.mozilla.fenix.tabstray.ui.tabsearch.TabSearchScreen
 import org.mozilla.fenix.tabstray.ui.tabstray.TabsTray
-import org.mozilla.fenix.tabstray.ui.theme.TabManagerThemeProvider
+import org.mozilla.fenix.tabstray.ui.theme.TabTrayAppearance
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.theme.ThemeManager
 import org.mozilla.fenix.trackingprotection.TrackersBlockedFeature
@@ -301,7 +301,7 @@ class TabManagementFragment : Fragment() {
                 }
             }
 
-            FirefoxTheme(theme = TabManagerThemeProvider(selectedPage = state.selectedPage).provideTheme()) {
+            TabTrayAppearance(state) {
                 val statusBarColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 val navigationBarColor = MaterialTheme.colorScheme.surface
                 val transitionColor = MaterialTheme.colorScheme.surfaceContainer
