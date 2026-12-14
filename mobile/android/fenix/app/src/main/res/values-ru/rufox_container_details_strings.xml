@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<resources>
+    <string name="rufox_container_show_details">Показать сведения и действия</string>
+    <string name="rufox_container_hide_details">Скрыть сведения и действия</string>
+    <string name="rufox_container_type_custom">Пользовательский контейнер</string>
+    <string name="rufox_container_type_builtin">Встроенный контейнер</string>
+    <string name="rufox_container_open_sites">Сайты в открытых вкладках</string>
+    <string name="rufox_container_no_open_sites">В этом контейнере нет открытых сайтов.</string>
+    <string name="rufox_container_show_all_sites">Показать все сайты (%1$d)</string>
+    <string name="rufox_container_show_fewer_sites">Показать меньше сайтов</string>
+</resources>
