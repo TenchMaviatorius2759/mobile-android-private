@@ -123,6 +123,8 @@ import org.mozilla.fenix.theme.FirefoxTheme
  * @param trackersBlockedCount The number of trackers blocked to display in the footer card.
  * @param privateTabGroups In-memory groups used only on the private tabs page.
  * @param onClosePrivateGroupTabs Removes the live private tabs of a group.
+ * @param onAddNewPrivateTabToGroup Opens a private tab in a private group.
+ * @param onMovePrivateTabs Reorders live private tabs without touching saved groups.
  * @param onManageContainers Opens the existing container settings.
  * @param onPrivacyReportTapped Invoked when the trackers blocked pill is tapped.
  */
@@ -177,6 +179,8 @@ internal fun TabsTray(
     onManageContainers: () -> Unit = {},
     privateTabGroups: PrivateTabGroups? = null,
     onClosePrivateGroupTabs: (String) -> Unit = {},
+    onAddNewPrivateTabToGroup: (String) -> Unit = {},
+    onMovePrivateTabs: (List<String>, List<String>, Boolean) -> Unit = { _, _, _ -> },
 ) {
     val shouldShowTabGroupsPage = state.config.tabGroupsEnabled
     val motion = LocalTabTrayModeMotion.current ?: rememberTabTrayModeMotion(state)
@@ -357,6 +361,8 @@ internal fun TabsTray(
                                 groups = privateTabGroups,
                                 isSelected = state.selectedPage == Page.PrivateTabs,
                                 onCloseGroupTabs = onClosePrivateGroupTabs,
+                                onAddNewTabToGroup = onAddNewPrivateTabToGroup,
+                                onMovePrivateTabs = onMovePrivateTabs,
                             )
                         }
 

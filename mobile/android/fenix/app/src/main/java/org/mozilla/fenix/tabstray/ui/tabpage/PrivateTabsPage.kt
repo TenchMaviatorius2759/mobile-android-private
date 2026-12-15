@@ -48,6 +48,8 @@ private val EmptyPageWidth = 190.dp
  * @param groups Private groups kept in memory only.
  * @param isSelected Whether the private page is selected and can present a group sheet.
  * @param onCloseGroupTabs Closes the live private tabs of a group.
+ * @param onAddNewTabToGroup Opens a private tab in a group.
+ * @param onMovePrivateTabs Reorders live private tabs without touching saved groups.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -62,6 +64,8 @@ internal fun PrivateTabsPage(
     groups: PrivateTabGroups? = null,
     isSelected: Boolean = true,
     onCloseGroupTabs: (String) -> Unit = {},
+    onAddNewTabToGroup: (String) -> Unit = {},
+    onMovePrivateTabs: (List<String>, List<String>, Boolean) -> Unit = { _, _, _ -> },
 ) {
     when {
         state.tabs.isEmpty() -> {
@@ -75,13 +79,14 @@ internal fun PrivateTabsPage(
         config.tabGroupsEnabled && groups != null -> {
             GroupedPrivateTabsPage(
                 state = state,
-                displayTabsInGrid = config.displayTabsInGrid,
+                config = config,
                 privateGroups = groups,
                 isSelected = isSelected,
-                itemInteractionHandler = itemInteractionHandler,
+                onMoveTabs = onMovePrivateTabs,
                 onTabClose = onTabClose,
                 onTabClick = onItemClick,
                 onCloseGroupTabs = onCloseGroupTabs,
+                onAddNewTabToGroup = onAddNewTabToGroup,
             )
         }
 
