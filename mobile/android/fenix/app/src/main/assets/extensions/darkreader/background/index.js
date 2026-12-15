@@ -4943,7 +4943,7 @@
                         const url = sender.url;
                         const tabId = sender.tab.id;
                         const scriptId = message.scriptId;
-                        const tabURL = sender.tab.url;
+                        const tabURL = isTopFrame ? url : sender.tab.url;
                         const documentId = sender.documentId || null;
                         TabManager.stateManager.loadState().then(() => {
                             var _a, _b, _c;
@@ -5266,7 +5266,7 @@
                                 {url, documentId, scriptId, isTop}
                             ]) => {
                                 const frameId = Number(id);
-                                const tabURL = await TabManager.getTabURL(tab);
+                                const tabURL = isTop ? url : await TabManager.getTabURL(tab);
                                 if (
                                     onlyUpdateActiveTab &&
                                     getURLHostOrProtocol(tabURL) !==
@@ -7172,8 +7172,62 @@
         }
         return true;
     }
-    function updateRufoxExceptions(hosts) {
-        if (hosts === null && rufoxExcludedHosts === null) {
+    let rufoxPrepaintRegistration = null;
+    let rufoxPrepaintQueue = Promise.resolve();
+    let rufoxPrepaintRevision = 0;
+    let rufoxPrepaintKey = null;
+
+    // Register before navigation with the current native exclusions, never a site-owned cache.
+    function updateRufoxPrepaint(hosts) {
+        const key = hosts === null ? null : [...hosts].sort().join(",");
+        if (key === rufoxPrepaintKey) {
+            return;
+        }
+        rufoxPrepaintKey = key;
+        const revision = ++rufoxPrepaintRevision;
+        rufoxPrepaintQueue = rufoxPrepaintQueue.then(async () => {
+            if (rufoxPrepaintRegistration) {
+                await rufoxPrepaintRegistration.unregister();
+                rufoxPrepaintRegistration = null;
+            }
+            if (revision !== rufoxPrepaintRevision || hosts === null) {
+                return;
+            }
+            const api = globalThis.browser?.contentScripts;
+            if (!api?.register) {
+                return;
+            }
+            const registration = await api.register({
+                matches: ["http://*/*", "https://*/*"],
+                excludeMatches: [...hosts].flatMap((host) => [
+                    `*://*.${host}/*`,
+                    `*://*.${host}./*`
+                ]),
+                excludeGlobs: ["*.pdf", "*.pdf?*", "*.pdf#*", "*.PDF", "*.PDF?*", "*.PDF#*"],
+                css: [{file: "/inject/rufox-prepaint.css"}],
+                js: [{file: "/inject/rufox-prepaint.js"}],
+                cssOrigin: "user",
+                runAt: "document_start",
+                allFrames: false
+            });
+            rufoxPrepaintRegistration = registration;
+            if (revision !== rufoxPrepaintRevision) {
+                await registration.unregister();
+                rufoxPrepaintRegistration = null;
+            }
+        }).catch((error) =>
+            logWarn("Could not register the Rufox prepaint cover", error)
+        );
+    }
+
+    function updateRufoxExceptions(hosts, prepaintEnabled = false) {
+        updateRufoxPrepaint(prepaintEnabled ? hosts : null);
+        const current = rufoxExcludedHosts;
+        if (
+            current === hosts ||
+            (current && hosts && current.size === hosts.size &&
+                [...current].every((host) => hosts.has(host)))
+        ) {
             return;
         }
         rufoxExcludedHosts = hosts;
@@ -7220,7 +7274,8 @@
             if (hosts !== null) {
                 answered = true;
                 retryMs = RETRY_MS;
-                updateRufoxExceptions(hosts);
+                const enabled = message.recolor === true;
+                updateRufoxExceptions(message.recolor === false ? null : hosts, enabled);
             }
         });
         port.onDisconnect.addListener(reconnect);

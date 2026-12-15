@@ -7787,10 +7787,10 @@
                 getRulesAsync()
                     .then((results) => {
                         isLoadingRules = false;
-                        loadingEnd();
                         if (results) {
                             update();
                         }
+                        loadingEnd();
                     })
                     .catch((err) => {
                         logWarn(err);
@@ -9339,6 +9339,11 @@
             return $color;
         });
     }
+    function finishRufoxPrepaint() {
+        globalThis.rufoxThemeReady = true;
+        globalThis.rufoxPrepaint?.finish();
+    }
+
     function cleanFallbackStyle() {
         var _a, _b;
         const fallback =
@@ -9351,6 +9356,9 @@
             document.querySelector(".darkreader--fallback");
         if (fallback) {
             fallback.textContent = "";
+        }
+        if (document.readyState !== "loading") {
+            finishRufoxPrepaint();
         }
     }
     function updateRootVars() {
@@ -9407,7 +9415,7 @@
     function createManager(element) {
         const loadingStyleId = ++loadingStylesCounter;
         function loadingStart() {
-            if (!isDOMReady() || !documentIsVisible()) {
+            if (!isDOMReady() || !documentIsVisible() || globalThis.rufoxPrepaint) {
                 loadingStyles.add(loadingStyleId);
                 logInfo(
                     `Current amount of styles loading: ${loadingStyles.size}`
@@ -10391,14 +10399,15 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
             applyTheme();
             return;
         }
-        if (hint?.systemTheme && isSystemDarkModeEnabled()) {
-            useNativeTheme();
-            return;
-        }
+        const nativeSystemTheme = hint?.systemTheme && isSystemDarkModeEnabled();
 
         function check() {
             stopNativeThemeCheck();
             if (!(document.documentElement instanceof HTMLHtmlElement)) {
+                return;
+            }
+            if (nativeSystemTheme) {
+                useNativeTheme();
                 return;
             }
             runCheck((hasDarkTheme) => {
@@ -10465,6 +10474,11 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
             removeSVGFilter();
             removeDynamicTheme();
             onDarkThemeDetected();
+            if (document.readyState === "loading" && globalThis.rufoxPrepaint) {
+                document.addEventListener("DOMContentLoaded", finishRufoxPrepaint, {once: true});
+            } else {
+                finishRufoxPrepaint();
+            }
         }
 
         function applyTheme() {
@@ -10497,6 +10511,7 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
         unloaded = true;
         stopConnectionRetry();
         stopNativeThemeCheck();
+        finishRufoxPrepaint();
         removeEventListener("pagehide", onPageHide);
         removeEventListener("freeze", onFreeze);
         removeEventListener("resume", onResume);
@@ -10566,6 +10581,7 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
                             ? "static"
                             : "filter"
                     );
+                    finishRufoxPrepaint();
                 });
                 break;
             }
@@ -10576,6 +10592,7 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
                     removeDynamicTheme();
                     createOrUpdateSVGFilter(svgMatrix, svgReverseMatrix);
                     createOrUpdateStyle(css, "filter");
+                    finishRufoxPrepaint();
                 });
                 break;
             }
@@ -10603,6 +10620,7 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
                 removeDynamicTheme();
                 stopDarkThemeDetector();
                 writeEnabledForHost(false);
+                finishRufoxPrepaint();
                 break;
         }
     }

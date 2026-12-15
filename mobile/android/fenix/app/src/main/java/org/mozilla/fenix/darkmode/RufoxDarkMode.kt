@@ -126,6 +126,7 @@ class RufoxDarkModeController(
         val engine = engine ?: return
         clearLegacyColors(engine)
         applyColorScheme(engine)
+        sendExceptions()
         syncDarkReader(engine)
     }
 
@@ -328,7 +329,11 @@ class RufoxDarkModeController(
     }
 
     private fun sendExceptions(port: Port? = this.port) {
-        port?.postMessage(JSONObject().put("disabledFor", JSONArray(exceptions.sorted())))
+        port?.postMessage(
+            JSONObject()
+                .put("disabledFor", JSONArray(exceptions.sorted()))
+                .put("recolor", shouldRecolorSites())
+        )
     }
 
     companion object {
