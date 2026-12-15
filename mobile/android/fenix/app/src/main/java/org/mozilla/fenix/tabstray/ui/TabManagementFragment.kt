@@ -57,8 +57,10 @@ import androidx.navigation3.ui.NavDisplay
 import com.google.android.material.R as materialR
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import mozilla.appservices.places.BookmarkRoot
 import mozilla.components.compose.base.modifier.thenConditional
 import mozilla.components.compose.base.snackbar.displaySnackbar
@@ -685,7 +687,38 @@ class TabManagementFragment : Fragment() {
             onManageContainers = { findNavController().navigate(R.id.rufoxContainersFragment) },
             privateTabGroups = requireComponents.privateTabGroups,
             onClosePrivateGroupTabs = ::closePrivateGroupTabs,
+            onAddNewPrivateTabToGroup = ::addNewPrivateTabToGroup,
+            onMovePrivateTabs = ::movePrivateTabs,
         )
+    }
+
+    private fun movePrivateTabs(sourceIds: List<String>, targetIds: List<String>, placeAfter: Boolean) {
+        val components = requireComponents
+        if (components.appStore.state.isPrivateScreenLocked) return
+        val privateIds = components.core.store.state.tabs.filter { it.content.private }.map { it.id }
+        val moving = privateIds.filter { it in sourceIds }
+        if (moving.isEmpty()) return
+        val anchors = privateIds.filter { it in targetIds && it !in moving }
+        val destination = (if (placeAfter) anchors.lastOrNull() else anchors.firstOrNull()) ?: return
+        components.useCases.tabsUseCases.moveTabs(moving, destination, placeAfter)
+    }
+
+    private fun addNewPrivateTabToGroup(groupId: String) {
+        val components = requireComponents
+        val groups = components.privateTabGroups
+        if (components.appStore.state.isPrivateScreenLocked || groups.liveMembers(groupId).isEmpty()) return
+        val tabId = components.useCases.fenixBrowserUseCases.addNewHomepageTab(private = true)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ready = withTimeoutOrNull(2_000) {
+                components.core.store.stateFlow.first { state ->
+                    state.tabs.any { it.id == tabId && it.content.private }
+                }
+            }
+            if (ready != null && !components.appStore.state.isPrivateScreenLocked) {
+                groups.addToGroup(groupId, setOf(tabId))
+                tabManagerController.handleNavigateToHome()
+            }
+        }
     }
 
     private fun closePrivateGroupTabs(groupId: String) {

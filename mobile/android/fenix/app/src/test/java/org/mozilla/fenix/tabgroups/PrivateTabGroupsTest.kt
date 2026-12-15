@@ -19,7 +19,7 @@ class PrivateTabGroupsTest {
         store.create("Group", theme, setOf("private-1", "normal", "container", "already-closed"))
 
         val group = store.groups.value.single()
-        assertEquals(setOf("private-1"), group.tabIds)
+        assertEquals(listOf("private-1"), group.tabIds)
         assertEquals("Group", group.title)
     }
 
@@ -30,14 +30,56 @@ class PrivateTabGroupsTest {
     }
 
     @Test
-    fun `editing membership does not steal tabs from another group`() {
-        store.create("First", theme, setOf("private-1"))
+    fun `adding to an existing group moves only live private tabs`() {
+        val first = requireNotNull(store.create("First", theme, setOf("private-1")))
         store.create("Second", theme, setOf("private-2"))
-        val first = store.groups.value.first()
-        store.setMembers(first.id, setOf("private-1", "private-2", "private-3", "normal"))
+        store.addToGroup(first, setOf("private-2", "normal", "private-1", "already-closed"))
 
-        assertEquals(setOf("private-1", "private-3"), store.groups.value.first().tabIds)
-        assertEquals(setOf("private-2"), store.groups.value.last().tabIds)
+        val group = store.groups.value.single()
+        assertEquals(first, group.id)
+        assertEquals(listOf("private-1", "private-2"), group.tabIds)
+    }
+
+    @Test
+    fun `creating a new group moves selected tabs out of existing groups`() {
+        store.create("First", theme, setOf("private-1", "private-2"))
+        val next =
+            requireNotNull(store.create("Second", theme, setOf("private-2", "private-3", "normal")))
+
+        assertEquals(listOf("private-1"), store.groups.value.first().tabIds)
+        assertEquals(listOf("private-2", "private-3"), store.liveMembers(next))
+    }
+
+    @Test
+    fun `stale destination cannot disturb the source group`() {
+        val first = requireNotNull(store.create("First", theme, setOf("private-1")))
+        val second = requireNotNull(store.create("Second", theme, setOf("private-2")))
+        liveIds = setOf("private-1", "private-3")
+        store.addToGroup(second, setOf("private-1"))
+
+        assertEquals(listOf("private-1"), store.liveMembers(first))
+        assertEquals(1, store.groups.value.size)
+    }
+
+    @Test
+    fun `reordering publishes a new member order but rejects foreign tabs`() {
+        val first = requireNotNull(store.create("First", theme, setOf("private-1", "private-2")))
+        store.moveWithinGroup(first, "private-2", "private-1", placeAfter = false)
+        store.moveWithinGroup(first, "private-3", "private-1", placeAfter = true)
+
+        assertEquals(listOf("private-2", "private-1"), store.liveMembers(first))
+    }
+
+    @Test
+    fun `merging groups keeps the destination name and ordered tabs`() {
+        val first = requireNotNull(store.create("From", theme, setOf("private-1", "private-2")))
+        val second = requireNotNull(store.create("Into", theme, setOf("private-3")))
+        store.mergeGroups(first, second)
+
+        val group = store.groups.value.single()
+        assertEquals(second, group.id)
+        assertEquals("Into", group.title)
+        assertEquals(listOf("private-3", "private-1", "private-2"), group.tabIds)
     }
 
     @Test
@@ -48,7 +90,7 @@ class PrivateTabGroupsTest {
 
         assertEquals(listOf("private-2"), store.liveMembers(id))
         store.pruneClosedTabs()
-        assertEquals(setOf("private-2"), store.groups.value.single().tabIds)
+        assertEquals(listOf("private-2"), store.groups.value.single().tabIds)
 
         liveIds = setOf("private-3")
         store.pruneClosedTabs()
@@ -69,6 +111,6 @@ class PrivateTabGroupsTest {
         store.ungroup(id)
         assertTrue(store.groups.value.isEmpty())
         store.create("New", theme, setOf("private-1", "private-2"))
-        assertEquals(setOf("private-1", "private-2"), store.groups.value.single().tabIds)
+        assertEquals(listOf("private-1", "private-2"), store.groups.value.single().tabIds)
     }
 }

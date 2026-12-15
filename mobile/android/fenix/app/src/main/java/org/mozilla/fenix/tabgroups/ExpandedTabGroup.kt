@@ -4,7 +4,6 @@
 
 package org.mozilla.fenix.tabgroups
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -87,7 +86,6 @@ fun ExpandedTabGroup(
             tabs = group.tabs,
             displayTabsInGrid = displayTabsInGrid,
             dragAndDropEnabled = false,
-            reorderingEnabled = !privateGroup,
             displayTabGroupOnboarding = false,
             liveReorderEnabled = true,
             selectedItemIndex = group.initialScrollIndex,
@@ -165,7 +163,6 @@ private fun ViewTabGroupHeader(
         if (onAddNewTabClick != null) {
             AddTabToGroupButton(
                 onClick = onAddNewTabClick,
-                labelRes = if (privateGroup) R.string.rufox_private_group_members else R.string.add_tab,
             )
 
             Spacer(modifier = Modifier.width(FirefoxTheme.layout.space.static100))
@@ -187,12 +184,11 @@ private fun ViewTabGroupHeader(
 @Composable
 private fun AddTabToGroupButton(
     onClick: () -> Unit,
-    @StringRes labelRes: Int,
     modifier: Modifier = Modifier,
 ) {
     IconButton(
         onClick = onClick,
-        contentDescription = stringResource(id = labelRes),
+        contentDescription = stringResource(id = R.string.add_tab),
         modifier = modifier.testTag(TabsTrayTestTag.BOTTOM_SHEET_ADD_TAB_BUTTON),
     ) {
         Icon(
