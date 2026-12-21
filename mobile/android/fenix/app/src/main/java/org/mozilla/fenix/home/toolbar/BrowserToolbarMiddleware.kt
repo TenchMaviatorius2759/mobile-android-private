@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.search.SearchEngine
-import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.store.BrowserStore
@@ -85,6 +84,7 @@ import org.mozilla.fenix.home.goBackFromHomepage
 import org.mozilla.fenix.home.goForwardFromHomepage
 import org.mozilla.fenix.home.privatebrowsing.controller.PrivateBrowsingController
 import org.mozilla.fenix.home.toolbar.DisplayActions.FakeClicked
+import org.mozilla.fenix.containers.rufoxCountableTabs
 import org.mozilla.fenix.home.toolbar.DisplayActions.MenuClicked
 import org.mozilla.fenix.home.toolbar.DisplayActions.PrivateModeClicked
 import org.mozilla.fenix.home.toolbar.DisplayActions.StoriesClicked
@@ -617,7 +617,7 @@ class BrowserToolbarMiddleware(
 
     private fun updateTabsCount(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         browserStore.observeWhileActive {
-            distinctUntilChangedBy { it.tabs.size }
+            distinctUntilChangedBy { it.rufoxCountableTabs(browsingModeManager.mode.isPrivate).size }
                 .collect {
                     updateEndBrowserActions(store)
                     updateNavigationActions(store)
@@ -744,7 +744,7 @@ class BrowserToolbarMiddleware(
         when (action) {
             HomeToolbarAction.TabCounter -> {
                 val isInPrivateMode = browsingModeManager.mode.isPrivate
-                val tabsCount = browserStore.state.getNormalOrPrivateTabs(isInPrivateMode).size
+                val tabsCount = browserStore.state.rufoxCountableTabs(isInPrivateMode).size
 
                 val tabCounterDescription =
                     if (isInPrivateMode) {

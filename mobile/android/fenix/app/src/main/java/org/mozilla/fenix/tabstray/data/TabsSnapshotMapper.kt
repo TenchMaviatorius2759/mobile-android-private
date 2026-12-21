@@ -137,18 +137,21 @@ private fun generateDisplayModels(
     normalItems: List<Any>,
     tabGroups: Map<String, MutableTabGroup>,
 ): Pair<List<TabsTrayItem.TabGroup>, List<TabsTrayItem>> {
-    val displayTabGroups = tabGroups.mapValues { (_, group) ->
-        TabsTrayItem.TabGroup(
-            id = group.metaData.id,
-            title = group.metaData.title,
-            theme = group.metaData.theme.toTabGroupTheme(),
-            tabs = group.tabs,
-            closed = group.metaData.closed,
-            lastModified = group.metaData.lastModified,
-            isFocused = group.isFocused,
-            initialScrollIndex = group.initialScrollIndex,
-        )
-    }
+    val displayTabGroups =
+        tabGroups
+            .filterValues { !it.metaData.closed && it.tabs.isNotEmpty() }
+            .mapValues { (_, group) ->
+                TabsTrayItem.TabGroup(
+                    id = group.metaData.id,
+                    title = group.metaData.title,
+                    theme = group.metaData.theme.toTabGroupTheme(),
+                    tabs = group.tabs,
+                    closed = group.metaData.closed,
+                    lastModified = group.metaData.lastModified,
+                    isFocused = group.isFocused,
+                    initialScrollIndex = group.initialScrollIndex,
+                )
+            }
     val displayNormalItems = normalItems.mapNotNull { item ->
         when (item) {
             is MutableTabGroup -> displayTabGroups[item.metaData.id]

@@ -42,12 +42,12 @@ class TabGroupMiddleware(
         when (action) {
             TabListAction.RemoveAllNormalTabsAction -> {
                 scope.launch {
-                    tabGroupRepository.closeAllTabGroups()
+                    tabGroupRepository.deleteAllTabGroupData()
                 }
             }
             is TabListAction.RemoveAllTabsAction -> {
                 scope.launch {
-                    tabGroupRepository.closeAllTabGroups()
+                    tabGroupRepository.deleteAllTabGroupData()
                 }
             }
             is TabListAction.RemoveTabAction -> {

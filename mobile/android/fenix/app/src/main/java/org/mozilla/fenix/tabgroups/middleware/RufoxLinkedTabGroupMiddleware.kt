@@ -19,6 +19,7 @@ import mozilla.components.lib.state.Middleware
 import mozilla.components.lib.state.Store
 import mozilla.components.support.base.log.logger.Logger
 import org.mozilla.fenix.tabgroups.RufoxPendingTabGroup
+import org.mozilla.fenix.tabgroups.RufoxTabGroupName
 import org.mozilla.fenix.tabstray.data.TabGroupTheme
 import org.mozilla.fenix.utils.Settings
 
@@ -158,7 +159,8 @@ class RufoxLinkedTabGroupMiddleware(
         isBlank() || startsWith("about:") || startsWith("moz-extension:") || startsWith("resource:")
 
     private fun String.siteName(): String =
-        runCatching { Uri.parse(this).host }.getOrNull()?.removePrefix("www.")?.takeIf { it.isNotBlank() }
+        RufoxTabGroupName.fromUrl(this)
+            ?: runCatching { Uri.parse(this).host }.getOrNull()?.removePrefix("www.")?.takeIf { it.isNotBlank() }
             ?: take(MAX_TITLE_LENGTH)
 
     private companion object {

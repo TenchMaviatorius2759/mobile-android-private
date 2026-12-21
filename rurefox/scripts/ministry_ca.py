@@ -373,12 +373,12 @@ inline void AppendRurefoxCert(nsTArray<EnterpriseCert>& aCerts,
                               const uint8_t* aDer, size_t aLength,
                               bool aIsRoot) {{
   nsTArray<uint8_t> existing;
-  for (const auto& cert : aCerts) {{
+  for (size_t i = aCerts.Length(); i > 0; --i) {{
     existing.Clear();
-    cert.CopyBytes(existing);
+    aCerts[i - 1].CopyBytes(existing);
     if (existing.Length() == aLength &&
         memcmp(existing.Elements(), aDer, aLength) == 0) {{
-      return;
+      aCerts.RemoveElementAt(i - 1);
     }}
   }}
   aCerts.AppendElement(EnterpriseCert(aDer, aLength, aIsRoot));

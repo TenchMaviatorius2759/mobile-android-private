@@ -10,7 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import mozilla.components.feature.tabdata.coordinator.TabDataCoordinator
-import mozilla.components.feature.tabdata.coordinator.data.TabsSnapshot
 import mozilla.components.feature.tabdata.coordinator.data.findTab
 import mozilla.components.feature.tabdata.coordinator.data.findTabGroup
 import mozilla.components.lib.state.Middleware
@@ -76,10 +75,16 @@ class TabStorageMiddleware(
     ) {
         when (action) {
             InitAction -> {
-                // Set up the tab data observer and set the Flow collection to the lifetime of main scope
                 mainScope.launch {
                     tabDataCoordinator.tabsSnapshot.filterNotNull().collect { snapshot ->
                         scope.launch {
+                            val staleGroupIds =
+                                snapshot.tabGroups
+                                    .filter { it.closed || it.tabIds.isEmpty() }
+                                    .map { it.id }
+                            if (staleGroupIds.isNotEmpty()) {
+                                tabDataCoordinator.deleteTabGroupsById(tabGroupIds = staleGroupIds)
+                            }
                             val tabStorageUpdate = snapshot.toTabStorageUpdate()
 
                             mainScope.launch {
@@ -123,9 +128,7 @@ class TabStorageMiddleware(
 
             is TabGroupAction.CloseTabGroupClicked ->
                 scope.launch {
-                    val snapshot = tabDataCoordinator.tabsSnapshot.value
-                    tabDataCoordinator.closeTabGroup(tabGroupId = action.group.id)
-                    snapshot?.let { selectTabOutsideClosedGroup(it, action.group.id) }
+                    tabDataCoordinator.deleteTabGroupAndTabs(tabGroupId = action.group.id)
                 }
 
             is TabsTrayAction.ReorderTabsTrayItem -> {
@@ -336,23 +339,5 @@ class TabStorageMiddleware(
             theme = formState.theme.toStorageValue(),
             tabIds = selectedTabIds,
         )
-    }
-
-    /**
-     * Rufox: as in Chrome, the tabs of a closed group leave the screen. If the open tab was one of
-     * them, the nearest tab outside closed groups becomes active: the one before the group, or after.
-     */
-    private fun selectTabOutsideClosedGroup(snapshot: TabsSnapshot, closedGroupId: String) {
-        val groupTabIds = snapshot.tabGroups.firstOrNull { it.id == closedGroupId }?.tabIds?.toSet() ?: return
-        val selectedId = snapshot.selectedTab?.id ?: return
-        if (selectedId !in groupTabIds) return
-
-        val hiddenIds = snapshot.tabGroups.filter { it.closed }.flatMapTo(groupTabIds.toMutableSet()) { it.tabIds }
-        val tabs = snapshot.browsableNormalTabs
-        val position = tabs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
-        val fallback =
-            tabs.subList(0, position).lastOrNull { it.id !in hiddenIds }
-                ?: tabs.drop(position).firstOrNull { it.id !in hiddenIds }
-        fallback?.let { tabDataCoordinator.selectTab(it.id) }
     }
 }

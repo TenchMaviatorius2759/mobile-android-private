@@ -170,7 +170,7 @@ private fun ViewTabGroupHeader(
 
         TabGroupMenuButton(
             privateGroup = privateGroup,
-            includeCloseOption = true,
+            includeCloseOption = false,
             includeUngroupOption = true,
             onDeleteTabGroupClick = actions.onDeleteTabGroupClick,
             onEditTabGroupClick = actions.onEditTabGroupClick,

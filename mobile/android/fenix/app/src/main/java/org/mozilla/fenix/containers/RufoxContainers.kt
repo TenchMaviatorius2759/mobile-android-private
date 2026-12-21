@@ -21,6 +21,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
+import mozilla.components.browser.state.state.BrowserState
+import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.concept.engine.HitResult
 import mozilla.components.feature.contextmenu.ContextMenuCandidate
 import mozilla.components.feature.tabs.TabsUseCases
@@ -30,9 +33,15 @@ import org.json.JSONObject
 import org.mozilla.fenix.R
 import java.util.UUID
 
-/** Identifies a Rufox session even if its saved container metadata is no longer available. */
 internal val String?.rufoxContainerContextId: String?
     get() = this?.takeIf { RUFOX_CONTEXT_ID.matches(it) }
+
+internal fun BrowserState.rufoxCountableTabs(private: Boolean): List<TabSessionState> =
+    if (private) {
+        getNormalOrPrivateTabs(private = true)
+    } else {
+        getNormalOrPrivateTabs(private = false).filter { it.contextId.rufoxContainerContextId == null }
+    }
 
 private val RUFOX_CONTEXT_ID = Regex("^rufox-[a-z0-9-]{1,40}$")
 

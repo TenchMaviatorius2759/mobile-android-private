@@ -20,7 +20,6 @@ import kotlin.math.min
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.search.SearchEngine
-import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
@@ -52,6 +51,7 @@ import org.mozilla.fenix.browser.browsingmode.BrowsingMode.Normal
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode.Private
 import org.mozilla.fenix.components.toolbar.ToolbarPosition
 import org.mozilla.fenix.databinding.TabPreviewBinding
+import org.mozilla.fenix.containers.rufoxCountableTabs
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.isTallWindow
 import org.mozilla.fenix.ext.isWideWindow
@@ -386,9 +386,8 @@ constructor(
     private val currentOpenedTabsCount: Int
         get() {
             val store = context.components.core.store
-            return store.state.selectedTab?.let {
-                store.state.getNormalOrPrivateTabs(it.content.private).size
-            } ?: store.state.tabs.size
+            val isPrivate = store.state.selectedTab?.content?.private == true
+            return store.state.rufoxCountableTabs(isPrivate).size
         }
 
     private fun bindToolbar() {

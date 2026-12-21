@@ -29,56 +29,55 @@ internal interface TabGroupOperationsDao : StoredTabGroupDao, TabGroupAssignment
         upsertTabGroupAssignments(assignments = assignments)
     }
 
-    /** Updates or inserts the provided [TabGroupAssignment] and updates the group's timestamp.. */
+    @Query(
+        "DELETE FROM $TAB_GROUP_TABLE_NAME " +
+            "WHERE closed = 1 OR id NOT IN (SELECT DISTINCT tabGroupId FROM $TAB_GROUP_ASSIGNMENT_TABLE_NAME)",
+    )
+    suspend fun deleteEmptyOrClosedTabGroups()
+
     @Transaction
     suspend fun upsertTabGroupAssignment(assignment: TabGroupAssignment, currentTime: Long) {
         upsertTabGroupAssignment(assignment = assignment)
         touchGroupsForTabs(tabIds = listOf(assignment.id), currentTime = currentTime)
+        deleteEmptyOrClosedTabGroups()
     }
 
-    /** Updates or inserts the provided [TabGroupAssignment]s and updates the group's timestamp. */
     @Transaction
     suspend fun upsertTabGroupAssignments(assignments: List<TabGroupAssignment>, currentTime: Long) {
         upsertTabGroupAssignments(assignments = assignments)
         touchGroupsForTabs(tabIds = assignments.map { it.id }, currentTime = currentTime)
+        deleteEmptyOrClosedTabGroups()
     }
 
-    /** Deletes the specified [TabGroupAssignment] and updates the group's timestamp. */
     @Transaction
     suspend fun deleteTabGroupAssignment(assignment: TabGroupAssignment, currentTime: Long) {
         deleteTabGroupAssignmentById(tabId = assignment.id, currentTime = currentTime)
     }
 
-    /** Deletes all of the [TabGroupAssignment]s who are tied to [tabGroupId]. */
     @Transaction
     suspend fun deleteTabGroupAssignmentsByTabGroupId(tabGroupId: String, currentTime: Long) {
         deleteTabGroupAssignmentsByTabGroupId(tabGroupId = tabGroupId)
         updateTabGroupLastModified(id = tabGroupId, currentTime = currentTime)
+        deleteEmptyOrClosedTabGroups()
     }
 
-    /**
-     * Deletes the [StoredTabGroup] corresponding to [tabGroupId] along with its [TabGroupAssignment]'s, leaving the
-     * previously assigned tabs in place.
-     */
     @Transaction
     suspend fun ungroupTabGroup(tabGroupId: String) {
         deleteTabGroupAssignmentsByTabGroupId(tabGroupId = tabGroupId)
         deleteTabGroupById(id = tabGroupId)
     }
 
-    /** Deletes the [TabGroupAssignment] corresponding to [tabId] and updates the group's timestamp. */
     @Transaction
     suspend fun deleteTabGroupAssignmentById(tabId: String, currentTime: Long) {
         touchGroupForTab(tabId = tabId, currentTime = currentTime)
         deleteTabGroupAssignmentById(tabId = tabId)
+        deleteEmptyOrClosedTabGroups()
     }
 
-    /**
-     * Deletes all of the [TabGroupAssignment]s whose ID is contained in [tabIds] and update their group's timestamp.
-     */
     @Transaction
     suspend fun deleteAllAssignmentsById(tabIds: List<String>, currentTime: Long) {
         touchGroupsForTabs(tabIds = tabIds, currentTime = currentTime)
         deleteAllAssignmentsById(tabIds = tabIds)
+        deleteEmptyOrClosedTabGroups()
     }
 }

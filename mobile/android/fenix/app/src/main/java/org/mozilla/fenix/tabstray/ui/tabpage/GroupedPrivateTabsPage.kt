@@ -37,6 +37,7 @@ import org.mozilla.fenix.tabgroups.EditTabGroup
 import org.mozilla.fenix.tabgroups.ExpandedTabGroup
 import org.mozilla.fenix.tabgroups.ExpandedTabGroupActions
 import org.mozilla.fenix.tabgroups.PrivateTabGroups
+import org.mozilla.fenix.tabgroups.RufoxTabGroupName
 import org.mozilla.fenix.tabgroups.UngroupTabGroupConfirmationDialog
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
 import org.mozilla.fenix.tabstray.data.TabGroupTheme
@@ -264,6 +265,7 @@ internal fun GroupedPrivateTabsPage(
     if (!isSelected) return
     PrivateGroupSheet(
         panel = panel,
+        tabs = tabs,
         groups = groups,
         privateGroups = privateGroups,
         displayTabsInGrid = config.displayTabsInGrid,
@@ -322,6 +324,7 @@ internal fun GroupedPrivateTabsPage(
 @Composable
 private fun PrivateGroupSheet(
     panel: PrivateGroupPanel?,
+    tabs: List<TabsTrayItem.Tab>,
     groups: List<TabsTrayItem.TabGroup>,
     privateGroups: PrivateTabGroups,
     displayTabsInGrid: Boolean,
@@ -365,7 +368,10 @@ private fun PrivateGroupSheet(
                         },
                     )
                 is PrivateGroupPanel.Create -> {
-                    PrivateGroupForm(initial = newTabGroupForm(groups)) { title, theme ->
+                    val tabsById = tabs.associateBy { it.id }
+                    val suggestedName =
+                        RufoxTabGroupName.fromUrls(currentPanel.ids.mapNotNull { tabsById[it]?.url }).orEmpty()
+                    PrivateGroupForm(initial = newTabGroupForm(groups, suggestedName = suggestedName)) { title, theme ->
                         finishGrouping(privateGroups.create(title, theme, currentPanel.ids))
                     }
                 }

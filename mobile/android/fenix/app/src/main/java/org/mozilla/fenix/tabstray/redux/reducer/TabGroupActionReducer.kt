@@ -4,6 +4,7 @@
 
 package org.mozilla.fenix.tabstray.redux.reducer
 
+import org.mozilla.fenix.tabgroups.RufoxTabGroupName
 import org.mozilla.fenix.tabstray.data.TabsTrayItem
 import org.mozilla.fenix.tabstray.navigation.TabManagerNavDestination
 import org.mozilla.fenix.tabstray.navigation.TabManagerNavDestination.CloseTabAndDeleteGroupConfirmationDialog
@@ -31,7 +32,8 @@ object TabGroupActionReducer {
     ): TabsTrayState {
         return when (action) {
             is TabGroupAction.AddToTabGroup -> reduceAddToTabGroup(state)
-            is TabGroupAction.AddToNewTabGroup -> state.navigateToCreateTabGroup()
+            is TabGroupAction.AddToNewTabGroup ->
+                state.navigateToCreateTabGroup(suggestedName = state.suggestedGroupNameForSelection())
             is TabGroupAction.NewTabGroupFabClicked,
             is TabGroupAction.NewTabGroupMenuClicked -> state.navigateToCreateTabGroup(isStarterTabGroup = true)
             is TabGroupAction.OpenCreatedTabGroup -> state.navigateToExpandedTabGroup(action.group)
@@ -89,7 +91,7 @@ object TabGroupActionReducer {
 
     private fun reduceAddToTabGroup(state: TabsTrayState): TabsTrayState {
         return if (state.tabGroupState.groups.isEmpty()) {
-            state.navigateToCreateTabGroup()
+            state.navigateToCreateTabGroup(suggestedName = state.suggestedGroupNameForSelection())
         } else {
             state.copy(backStack = state.backStack + TabManagerNavDestination.AddToTabGroup)
         }
@@ -99,8 +101,10 @@ object TabGroupActionReducer {
         state: TabsTrayState,
         action: TabGroupAction.DragAndDropTwoTabs,
     ): TabsTrayState {
+        val suggestedName =
+            state.suggestedGroupNameForIds(listOf(action.destinationTabId, action.sourceTabId))
         return state
-            .navigateToCreateTabGroup()
+            .navigateToCreateTabGroup(suggestedName = suggestedName)
             .copy(
                 mode =
                     TabsTrayState.Mode.DragAndDrop(
@@ -162,15 +166,34 @@ object TabGroupActionReducer {
         )
     }
 
-    private fun TabsTrayState.navigateToCreateTabGroup(isStarterTabGroup: Boolean = false) =
+    private fun TabsTrayState.navigateToCreateTabGroup(
+        isStarterTabGroup: Boolean = false,
+        suggestedName: String = "",
+    ) =
         copy(
             tabGroupState =
                 tabGroupState.copy(
-                    formState = initializeTabGroupForm(isStarterTabGroup = isStarterTabGroup),
+                    formState =
+                        initializeTabGroupForm(
+                            isStarterTabGroup = isStarterTabGroup,
+                            suggestedName = suggestedName,
+                        ),
                     dragProcessingState = DragProcessingState.EDIT_IN_PROGRESS,
                 ),
             backStack = navigateToEditTabGroup(),
         )
+
+    private fun TabsTrayState.suggestedGroupNameForSelection(): String =
+        RufoxTabGroupName.fromUrls(mode.selectedTabs.map { it.url }).orEmpty()
+
+    private fun TabsTrayState.suggestedGroupNameForIds(tabIds: List<String>): String {
+        val tabsById =
+            (normalTabsState.items.filterIsInstance<TabsTrayItem.Tab>() +
+                normalTabsState.items.filterIsInstance<TabsTrayItem.TabGroup>().flatMap { it.tabs } +
+                inactiveTabs.tabs)
+                .associateBy { it.id }
+        return RufoxTabGroupName.fromUrls(tabIds.mapNotNull { tabsById[it]?.url }).orEmpty()
+    }
 
     private fun TabsTrayState.navigateToExpandedTabGroup(group: TabsTrayItem.TabGroup): TabsTrayState =
         copy(

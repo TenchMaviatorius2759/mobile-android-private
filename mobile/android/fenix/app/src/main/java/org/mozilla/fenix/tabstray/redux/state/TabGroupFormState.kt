@@ -45,24 +45,30 @@ data class TabGroupFormState(
     fun getInitialName(defaultName: String?): String = if (edited || name.isNotBlank()) name else (defaultName ?: "")
 }
 
-/**
- * Returns an initial [TabGroupFormState] for a new tab group, derived from the groups that already exist.
- *
- * Note: Because we need a localized string for the initial name, this is constructed at render time in [EditTabGroup].
- */
-internal fun newTabGroupForm(existingGroups: List<TabGroup>, isStarterTabGroup: Boolean = false) =
-    TabGroupFormState(
+internal fun newTabGroupForm(
+    existingGroups: List<TabGroup>,
+    isStarterTabGroup: Boolean = false,
+    suggestedName: String = "",
+): TabGroupFormState {
+    val activeGroups = existingGroups.filterNot { it.closed }
+    return TabGroupFormState(
         tabGroupId = null,
-        name = "",
-        nextTabGroupNumber = existingGroups.size + 1,
-        theme = existingGroups.maxByOrNull { it.lastModified }?.theme.nextOrDefault(),
+        name = suggestedName,
+        nextTabGroupNumber = activeGroups.size + 1,
+        theme = activeGroups.maxByOrNull { it.lastModified }?.theme.nextOrDefault(),
         edited = false,
         isStarterTabGroup = isStarterTabGroup,
     )
+}
 
-/** Returns an initial [TabGroupFormState] derived from [TabsTrayState]. */
-fun TabsTrayState.initializeTabGroupForm(isStarterTabGroup: Boolean = false) =
-    newTabGroupForm(existingGroups = tabGroupState.groups, isStarterTabGroup = isStarterTabGroup)
+fun TabsTrayState.initializeTabGroupForm(
+    isStarterTabGroup: Boolean = false,
+    suggestedName: String = "",
+) = newTabGroupForm(
+    existingGroups = tabGroupState.groups,
+    isStarterTabGroup = isStarterTabGroup,
+    suggestedName = suggestedName,
+)
 
 /** Returns an initial [TabGroupFormState] derived from a [TabGroup]. */
 fun TabGroup.initializeTabGroupForm() =

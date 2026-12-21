@@ -150,6 +150,8 @@ import org.mozilla.fenix.components.toolbar.DisplayActions.TranslateClicked
 import org.mozilla.fenix.components.toolbar.PageEndActionsInteractions.ReaderModeClicked
 import org.mozilla.fenix.components.toolbar.PageOriginInteractions.OriginClicked
 import org.mozilla.fenix.components.toolbar.TabCounterInteractions.AddNewPrivateTab
+import org.mozilla.fenix.containers.rufoxContainerContextId
+import org.mozilla.fenix.containers.rufoxCountableTabs
 import org.mozilla.fenix.components.toolbar.TabCounterInteractions.AddNewTab
 import org.mozilla.fenix.components.toolbar.TabCounterInteractions.CloseCurrentTab
 import org.mozilla.fenix.components.toolbar.TabCounterInteractions.TabCounterClicked
@@ -389,7 +391,12 @@ class BrowserToolbarMiddleware(
                     BrowserFragmentDirections.actionGlobalTabManagementFragment(
                         page =
                             when (browsingModeManager.mode) {
-                                Normal -> Page.NormalTabs
+                                Normal ->
+                                    if (browserStore.state.selectedTab?.contextId.rufoxContainerContextId != null) {
+                                        Page.Containers
+                                    } else {
+                                        Page.NormalTabs
+                                    }
                                 Private -> Page.PrivateTabs
                             }
                     ),
@@ -1039,7 +1046,7 @@ class BrowserToolbarMiddleware(
 
     private fun observeTabsCountUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         browserStore.observeWhileActive {
-            distinctUntilChangedBy { it.tabs.size }
+            distinctUntilChangedBy { it.rufoxCountableTabs(browsingModeManager.mode.isPrivate).size }
                 .collect {
                     updateEndBrowserActions(store)
                     updateNavigationActions(store)
@@ -1519,7 +1526,7 @@ class BrowserToolbarMiddleware(
 
             ToolbarAction.TabCounter -> {
                 val isInPrivateMode = browsingModeManager.mode.isPrivate
-                val tabsCount = browserStore.state.getNormalOrPrivateTabs(isInPrivateMode).size
+                val tabsCount = browserStore.state.rufoxCountableTabs(isInPrivateMode).size
 
                 val tabCounterDescription =
                     if (isInPrivateMode) {

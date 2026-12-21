@@ -277,7 +277,7 @@ private fun TabGroupOptionButton(
         TabGroupMenuButton(
             modifier = Modifier.size(TabHeaderIconTouchTargetSize),
             privateGroup = privateGroup,
-            includeCloseOption = true,
+            includeCloseOption = false,
             includeUngroupOption = true,
             onDeleteTabGroupClick = onDeleteTabGroupClick,
             onEditTabGroupClick = onEditTabGroupClick,
