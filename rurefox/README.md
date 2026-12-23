@@ -2,11 +2,12 @@
 
 Rufox — личная сборка Firefox для Android: сертификаты Минцифры для
 российских сайтов, своя домашняя страница с ярлыками и обоями,
-экспорт закладок в HTML, вкладки в стиле Chrome со свайпом между обычными
-и инкогнито, контейнеры, менеджер cookie, тёмная тема сайтов,
-многопоточные загрузки, перевод Google и Яндекса на странице, просмотр исходного кода и экран
-about:config с описаниями. Без телеметрии, рекламы, отчётов о сбоях,
-аккаунта Mozilla и библиотек Google.
+импорт и экспорт закладок в HTML, вкладки в стиле Chrome со свайпом между
+инкогнито, обычными и контейнерами, группы вкладок (в том числе в инкогнито),
+менеджер cookie с шифрованным экспортом и автоочисткой, тёмная тема сайтов,
+многопоточные загрузки, перевод Google и Яндекса на странице, редактор меню,
+просмотр исходного кода и экран `about:config` с описаниями. Без телеметрии,
+рекламы, отчётов о сбоях, аккаунта Mozilla и библиотек Google.
 
 Это приватный репозиторий с кодом
 [mozilla-firefox/firefox](https://github.com/mozilla-firefox/firefox),
@@ -93,6 +94,12 @@ git rebase --continue
 | Новый экран «О Rufox» | `settings/about/RufoxAbout.kt` |
 | Без библиотек Google | `fenix/app/build.gradle`, `RufoxNoPushService.kt`, `RufoxNoIntegrityClient.kt` |
 | Перевод на странице | `translations/RufoxTranslationProviders.kt`, `assets/extensions/translate/` |
+| Автоочистка сайтов и шифрованный экспорт cookie (в т.ч. для одного сайта) | `settings/rufox/RufoxSiteCleaner.kt`, `RufoxCookieTransfer.kt` |
+| Новое меню («Для этого сайта», редактор плиток), контекстное меню и просмотрщик сертификатов | `components/menu/`, `RufoxMenuMotion.kt`, `RufoxMenuTilesEditor.kt` |
+| Отдельная страница контейнеров, детали сайтов, исключение контейнеров из счётчиков | `tabstray/ui/tabpage/ContainerTabsPage.kt`, `containers/RufoxContainerDetails.kt` |
+| Группы в инкогнито (в памяти), автоименование по домену, автоудаление пустых групп | `tabgroups/PrivateTabGroups.kt`, `RufoxTabGroupName.kt`, `TabGroupOperationsDao.kt` |
+| Защита от светлой вспышки первого кадра Dark Reader и исключения через GeckoView | `darkmode/RufoxDarkMode.kt`, `assets/extensions/darkreader/` |
+| Локальный журнал отладки (с обрезкой URL до домена) | `debuglog/RufoxDebugLog.kt` |
 
 Имена пакетов по типам сборки:
 
@@ -184,8 +191,8 @@ Gecko от Mozilla за полчаса. Её APK без сертификата �
 ## Сборка у себя
 
 ```sh
-git clone https://github.com/TenchMaviatorius2759/mobile-android
-cd mobile-android
+git clone https://github.com/TenchMaviatorius2759/mobile-android-private
+cd mobile-android-private
 ./mach bootstrap     # выбрать сборку GeckoView/Firefox for Android
 export MOZCONFIG=$PWD/rurefox/mozconfig/release-arm64
 ./mach build
