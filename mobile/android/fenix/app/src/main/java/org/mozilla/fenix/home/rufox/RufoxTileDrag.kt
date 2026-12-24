@@ -1,9 +1,6 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.home.rufox
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -14,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -29,79 +27,127 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
+import kotlin.math.abs
+import org.mozilla.fenix.utils.RufoxMotion
 
-private const val DRAGGED_SCALE = 1.1f
+private const val DRAGGED_SCALE = 1.06f
+private const val MERGE_TARGET_SCALE = 1.08f
+private const val MERGE_CENTER_X_RATIO = 0.34f
+private const val MERGE_CENTER_Y_RATIO = 0.36f
 
-/**
- * Rufox: dragging tiles of a grid into a new order. The grid's slots don't move while a tile is
- * dragged, so they're taken once at the start, and the tile jumps between them as the finger
- * crosses into another slot.
- */
 internal class TileDragState {
-    /** The tile being dragged, or null. */
-    var dragged by mutableStateOf<Long?>(null)
+    var dragged by mutableStateOf<String?>(null)
         private set
 
-    /** How far the dragged tile is drawn from its current slot. */
     var offset by mutableStateOf(Offset.Zero)
         private set
 
-    internal val bounds = mutableMapOf<Long, Rect>()
+    var mergeTarget by mutableStateOf<String?>(null)
+        private set
+
+    internal val bounds = mutableMapOf<String, Rect>()
     private var slots: List<Rect> = emptyList()
 
-    fun start(key: Long, order: List<Long>) {
+    fun start(key: String, order: List<String>) {
         slots = order.map { bounds[it] ?: Rect.Zero }
         dragged = key
         offset = Offset.Zero
+        mergeTarget = null
     }
 
-    /** Moves the tile in slot [from] by [delta]. Returns the slot it now belongs in, if it changed. */
-    fun dragBy(delta: Offset, from: Int): Int? {
+    fun dragBy(
+        delta: Offset,
+        from: Int,
+        order: List<String>,
+        canMerge: (draggedKey: String, targetKey: String) -> Boolean,
+    ): DragUpdate {
         offset += delta
-        val slot = slots.getOrNull(from) ?: return null
+        val draggedKey = dragged ?: return DragUpdate.None
+        val slot = slots.getOrNull(from) ?: return DragUpdate.None
         val center = slot.center + offset
         val to = slots.indexOfFirst { it.contains(center) }
-        if (to < 0 || to == from) return null
+        if (to < 0 || to == from) {
+            mergeTarget = null
+            return DragUpdate.None
+        }
+
+        val targetKey = order.getOrNull(to)
+        if (targetKey != null && canMerge(draggedKey, targetKey)) {
+            val targetRect = slots[to]
+            val dx = center.x - targetRect.center.x
+            val dy = center.y - targetRect.center.y
+            val inCenter =
+                abs(dx) <= targetRect.width * MERGE_CENTER_X_RATIO &&
+                    abs(dy) <= targetRect.height * MERGE_CENTER_Y_RATIO
+            if (inCenter) {
+                val changed = mergeTarget != targetKey
+                mergeTarget = targetKey
+                return if (changed) DragUpdate.MergeHover(targetKey) else DragUpdate.None
+            }
+
+            val approachingFromLeft = slot.center.x < targetRect.center.x && dx < 0f
+            val approachingFromRight = slot.center.x > targetRect.center.x && dx > 0f
+            val sameRow = abs(slot.center.y - targetRect.center.y) < targetRect.height * 0.5f
+            if (sameRow && (approachingFromLeft || approachingFromRight)) {
+                mergeTarget = null
+                return DragUpdate.None
+            }
+        }
+
+        mergeTarget = null
         offset += slot.topLeft - slots[to].topLeft
-        return to
+        return DragUpdate.Move(to)
     }
 
     fun end() {
         dragged = null
         offset = Offset.Zero
+        mergeTarget = null
         slots = emptyList()
+    }
+
+    sealed interface DragUpdate {
+        data object None : DragUpdate
+        data class Move(val to: Int) : DragUpdate
+        data class MergeHover(val targetKey: String) : DragUpdate
     }
 }
 
-/** Places the tile [key]: remembers its slot and draws it under the finger while it's dragged. */
-internal fun Modifier.draggableTile(key: Long, state: TileDragState): Modifier {
+internal fun Modifier.draggableTile(key: String, state: TileDragState): Modifier = composed {
     val isDragged = state.dragged == key
-    return this
+    val isMergeTarget = state.mergeTarget == key
+    val targetScale =
+        when {
+            isDragged -> DRAGGED_SCALE
+            isMergeTarget -> MERGE_TARGET_SCALE
+            else -> 1f
+        }
+    val scale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = RufoxMotion.fastSpatial(),
+        label = "tileDragScale",
+    )
+    this
         .onGloballyPositioned { state.bounds[key] = it.boundsInRoot() }
-        .zIndex(if (isDragged) 1f else 0f)
+        .zIndex(if (isDragged) 2f else if (isMergeTarget) 1f else 0f)
         .graphicsLayer {
             if (isDragged) {
                 translationX = state.offset.x
                 translationY = state.offset.y
-                scaleX = DRAGGED_SCALE
-                scaleY = DRAGGED_SCALE
             }
+            scaleX = scale
+            scaleY = scale
         }
 }
 
-/**
- * Taps, long presses and drags on the tile [key]. A tap calls [onTap]. A long press and release
- * calls [onMenu]. A long press and move drags the tile: [onMove] is called each time it crosses into
- * another slot, [onDrop] when it's let go.
- *
- * @param order Keys of the tiles in their current order.
- */
 @Composable
 internal fun Modifier.tileGestures(
-    key: Long,
+    key: String,
     state: TileDragState,
-    order: () -> List<Long>,
+    order: () -> List<String>,
+    canMerge: (draggedKey: String, targetKey: String) -> Boolean = { _, _ -> false },
     onMove: (from: Int, to: Int) -> Unit,
+    onMerge: (draggedKey: String, targetKey: String) -> Unit = { _, _ -> },
     onDrop: () -> Unit,
     onTap: () -> Unit,
     onMenu: () -> Unit,
@@ -109,7 +155,9 @@ internal fun Modifier.tileGestures(
     val haptics = LocalHapticFeedback.current
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val currentOrder by rememberUpdatedState(order)
+    val currentCanMerge by rememberUpdatedState(canMerge)
     val currentOnMove by rememberUpdatedState(onMove)
+    val currentOnMerge by rememberUpdatedState(onMerge)
     val currentOnDrop by rememberUpdatedState(onDrop)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnMenu by rememberUpdatedState(onMenu)
@@ -128,7 +176,6 @@ internal fun Modifier.tileGestures(
             val down = awaitFirstDown()
             val longPress = awaitLongPressOrCancellation(down.id)
             if (longPress == null) {
-                // Released before the long press: a tap, unless a scroll took the touch.
                 val up = currentEvent.changes.firstOrNull { it.id == down.id }
                 if (up != null && up.changedToUp() && !up.isConsumed) {
                     up.consume()
@@ -144,15 +191,26 @@ internal fun Modifier.tileGestures(
                 val delta = change.positionChange()
                 change.consume()
                 travelled += delta.getDistance()
-                val from = currentOrder().indexOf(key)
-                state.dragBy(delta, from)?.let { to ->
-                    currentOnMove(from, to)
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                val orderNow = currentOrder()
+                val from = orderNow.indexOf(key)
+                when (val update = state.dragBy(delta, from, orderNow, currentCanMerge)) {
+                    is TileDragState.DragUpdate.Move -> {
+                        currentOnMove(from, update.to)
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    is TileDragState.DragUpdate.MergeHover -> {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    TileDragState.DragUpdate.None -> Unit
                 }
             }
+            val mergeTarget = state.mergeTarget
             if (travelled < touchSlop) {
                 state.end()
                 if (finished) currentOnMenu()
+            } else if (finished && mergeTarget != null) {
+                state.end()
+                currentOnMerge(key, mergeTarget)
             } else {
                 currentOnDrop()
                 state.end()

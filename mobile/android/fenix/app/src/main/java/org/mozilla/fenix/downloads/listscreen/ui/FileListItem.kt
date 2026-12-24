@@ -1,31 +1,40 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.downloads.listscreen.ui
 
 import androidx.annotation.FloatRange
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -48,33 +57,14 @@ import mozilla.components.feature.media.R as mediaR
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.compose.SwipeToDismissBackground
-import org.mozilla.fenix.compose.list.SelectableListItem
 import org.mozilla.fenix.compose.rememberSwipeToDismissBoxState
 import org.mozilla.fenix.compose.swipeToDismissFade
 import org.mozilla.fenix.downloads.listscreen.DownloadsListTestTag
 import org.mozilla.fenix.downloads.listscreen.store.FileItem
 import org.mozilla.fenix.downloads.listscreen.store.TimeCategory
 import org.mozilla.fenix.theme.FirefoxTheme
+import org.mozilla.fenix.utils.RufoxMotion
 
-/**
- * [SelectableListItem] used for displaying download items on the downloads screen.
- *
- * @param fileItem [FileItem] representing a download item.
- * @param isSelected The selected state of the item.
- * @param areAfterListItemIconsVisible Whether the menu icon is visible on the download item.
- * @param swipingEnabled Whether swipe-to-dismiss is enabled.
- * @param modifier Modifier to be applied to the [SelectableListItem].
- * @param onClick Invoked when the item is clicked.
- * @param onLongClick Invoked when the item is long clicked.
- * @param onPauseClick Invoked when pause is clicked.
- * @param onResumeClick Invoked when resume is clicked.
- * @param onRetryClick Invoked when retry is clicked.
- * @param onDeleteClick Invoked when delete is clicked. The boolean parameter indicates if the deletion was triggered by
- *   a swipe gesture.
- * @param onShareUrlClick Invoked when share URL is clicked.
- * @param onShareFileClick Invoked when share file is clicked.
- * @param onRenameFileClick Invoked when rename file is clicked.
- */
 @Composable
 @Suppress("LongParameterList")
 internal fun FileListItem(
@@ -83,6 +73,7 @@ internal fun FileListItem(
     areAfterListItemIconsVisible: Boolean,
     swipingEnabled: Boolean,
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(24.dp),
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onPauseClick: (id: String) -> Unit,
@@ -104,7 +95,7 @@ internal fun FileListItem(
         }
 
     SwipeToDismissBox(
-        modifier = modifier,
+        modifier = modifier.clip(shape),
         state = swipeToDismissBoxState,
         backgroundContent = {
             SwipeToDismissBackground(swipeToDismissBoxState)
@@ -117,6 +108,7 @@ internal fun FileListItem(
             isSelected = isSelected,
             areAfterListItemIconsVisible = areAfterListItemIconsVisible,
             swipeToDismissBoxState = swipeToDismissBoxState,
+            shape = shape,
             onClick = onClick,
             onLongClick = onLongClick,
             onPauseClick = onPauseClick,
@@ -137,6 +129,7 @@ private fun FileListItemMainContent(
     isSelected: Boolean,
     areAfterListItemIconsVisible: Boolean,
     swipeToDismissBoxState: SwipeToDismissBoxState,
+    shape: Shape,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onPauseClick: (id: String) -> Unit,
@@ -148,46 +141,117 @@ private fun FileListItemMainContent(
     onRenameFileClick: (FileItem) -> Unit,
 ) {
     val isFailed = fileItem.status == FileItem.Status.Failed
-    val colorScheme = MaterialTheme.colorScheme
-    val tint = if (isFailed) colorScheme.error else colorScheme.onSurfaceVariant
-
-    SelectableListItem(
-        label = fileItem.fileName ?: fileItem.url,
-        description = fileItem.description,
-        icon = if (isFailed) iconsR.drawable.mozac_ic_critical_24 else fileItem.icon,
-        isSelected = isSelected,
-        modifier =
-            Modifier.swipeToDismissFade(swipeToDismissBoxState)
-                .selectableListItemProgressSemantics(status = fileItem.status)
-                .thenConditional(
-                    Modifier.combinedClickable(
-                        onClick = { onClick?.invoke() },
-                        onLongClick = { onLongClick?.invoke() },
-                    )
-                ) {
-                    onClick != null || onLongClick != null
-                },
-        descriptionTextColor = tint,
-        iconTint = tint,
-        labelOverflow = TextOverflow.MiddleEllipsis,
-        afterListItemAction = {
-            if (areAfterListItemIconsVisible) {
-                AfterListItemAction(
-                    fileItem = fileItem,
-                    onPauseClick = onPauseClick,
-                    onResumeClick = onResumeClick,
-                    onRetryClick = onRetryClick,
-                    onDeleteClick = onDeleteClick,
-                    onShareUrlClick = onShareUrlClick,
-                    onShareFileClick = onShareFileClick,
-                    onRenameFileClick = onRenameFileClick,
-                )
-            }
-        },
-        belowListItemContent = {
-            FileListItemProgressIndicator(status = fileItem.status)
-        },
+    val colors = MaterialTheme.colorScheme
+    val cardColor by animateColorAsState(
+        targetValue = if (isSelected) colors.secondaryContainer else colors.surfaceContainerHigh,
+        animationSpec = RufoxMotion.fastEffects(),
+        label = "downloadCardColor",
     )
+    val iconContainerColor =
+        when {
+            isSelected -> colors.primary
+            isFailed -> colors.errorContainer
+            else -> colors.secondaryContainer
+        }
+    val iconTint =
+        when {
+            isSelected -> colors.onPrimary
+            isFailed -> colors.onErrorContainer
+            else -> colors.onSecondaryContainer
+        }
+    val descriptionColor =
+        when {
+            isFailed -> colors.error
+            isSelected -> colors.onSecondaryContainer.copy(alpha = 0.8f)
+            else -> colors.onSurfaceVariant
+        }
+
+    Surface(
+        modifier =
+            Modifier.fillMaxWidth()
+                .swipeToDismissFade(swipeToDismissBoxState)
+                .selectableListItemProgressSemantics(status = fileItem.status),
+        shape = shape,
+        color = cardColor,
+    ) {
+        Column(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .thenConditional(
+                        Modifier.combinedClickable(
+                            onClick = { onClick?.invoke() },
+                            onLongClick = { onLongClick?.invoke() },
+                        )
+                    ) {
+                        onClick != null || onLongClick != null
+                    }
+                    .padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier =
+                        Modifier.size(40.dp)
+                            .clip(if (isSelected) CircleShape else RoundedCornerShape(14.dp))
+                            .background(iconContainerColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter =
+                            painterResource(
+                                when {
+                                    isSelected -> iconsR.drawable.mozac_ic_checkmark_24
+                                    isFailed -> iconsR.drawable.mozac_ic_critical_24
+                                    else -> fileItem.icon
+                                },
+                            ),
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    M3Text(
+                        text = fileItem.fileName ?: fileItem.url,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (isSelected) colors.onSecondaryContainer else colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.MiddleEllipsis,
+                    )
+                    if (fileItem.description.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        M3Text(
+                            text = fileItem.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = descriptionColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                if (areAfterListItemIconsVisible) {
+                    AfterListItemAction(
+                        fileItem = fileItem,
+                        onPauseClick = onPauseClick,
+                        onResumeClick = onResumeClick,
+                        onRetryClick = onRetryClick,
+                        onDeleteClick = onDeleteClick,
+                        onShareUrlClick = onShareUrlClick,
+                        onShareFileClick = onShareFileClick,
+                        onRenameFileClick = onRenameFileClick,
+                    )
+                }
+            }
+
+            FileListItemProgressIndicator(status = fileItem.status)
+        }
+    }
 }
 
 @Composable
@@ -269,18 +333,18 @@ private fun AfterListItemAction(
         }
     }
 
-    Spacer(modifier = Modifier.width(24.dp))
+    Spacer(modifier = Modifier.width(4.dp))
 
     IconButton(
         onClick = { menuExpanded = true },
         contentDescription = stringResource(id = R.string.content_description_menu),
         modifier =
-            Modifier.size(24.dp).testTag("${DownloadsListTestTag.DOWNLOADS_LIST_ITEM_MENU}.${fileItem.fileName}"),
+            Modifier.size(36.dp).testTag("${DownloadsListTestTag.DOWNLOADS_LIST_ITEM_MENU}.${fileItem.fileName}"),
     ) {
         Icon(
             painter = painterResource(id = iconsR.drawable.mozac_ic_more_vertical_round_24),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         DropdownMenu(
@@ -300,15 +364,17 @@ private fun AfterListItemAction(
 
 @Composable
 private fun DownloadProgressIndicator(@FloatRange(from = 0.0, to = 1.0) progress: Float?) {
-    Column {
-        Spacer(modifier = Modifier.height(6.dp))
-
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 54.dp, end = 8.dp, top = 8.dp)) {
         if (progress == null) {
-            LinearProgressIndicator(modifier = Modifier.clearAndSetSemantics {})
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(4.dp).clearAndSetSemantics {},
+                strokeCap = StrokeCap.Round,
+            )
         } else {
             LinearProgressIndicator(
-                modifier = Modifier.clearAndSetSemantics {},
+                modifier = Modifier.fillMaxWidth().height(4.dp).clearAndSetSemantics {},
                 progress = { progress },
+                strokeCap = StrokeCap.Round,
                 drawStopIndicator = {},
             )
         }

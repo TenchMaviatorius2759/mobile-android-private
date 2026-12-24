@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.library.history.viewholders
 
 import android.content.res.ColorStateList
@@ -23,6 +19,7 @@ import org.mozilla.fenix.library.history.HistoryFragmentAction
 import org.mozilla.fenix.library.history.HistoryFragmentState
 import org.mozilla.fenix.library.history.HistoryFragmentStore
 import org.mozilla.fenix.library.history.HistoryItemTimeGroup
+import org.mozilla.fenix.library.history.applyRufoxHistoryCard
 import org.mozilla.fenix.selection.SelectionHolder
 
 class HistoryListItemViewHolder(
@@ -53,17 +50,6 @@ class HistoryListItemViewHolder(
         }
     }
 
-    /**
-     * Displays the data of the given history record.
-     *
-     * @param item Data associated with the view.
-     * @param timeGroup used to form headers for different time frames, like today, yesterday, etc.
-     * @param showTopContent enables the Recent tab button.
-     * @param mode switches between editing and regular modes.
-     * @param isPendingDeletion hides the item unless an undo snackbar action is evoked.
-     * @param groupPendingDeletionCount allows to properly display the number of items inside a history group, taking
-     *   into account pending removal of items inside.
-     */
     fun bind(
         item: History,
         timeGroup: HistoryItemTimeGroup?,
@@ -71,6 +57,8 @@ class HistoryListItemViewHolder(
         mode: HistoryFragmentState.Mode,
         isPendingDeletion: Boolean,
         groupPendingDeletionCount: Int,
+        isFirstInGroup: Boolean = true,
+        isLastInGroup: Boolean = true,
     ) {
         binding.historyLayout.isVisible = !isPendingDeletion
 
@@ -108,7 +96,17 @@ class HistoryListItemViewHolder(
             true
         }
 
-        binding.historyLayout.changeSelected(item in selectionHolder.selectedItems)
+        val isSelected = item in selectionHolder.selectedItems
+        binding.historyLayout.changeSelected(isSelected)
+        if (!isPendingDeletion) {
+            applyRufoxHistoryCard(
+                view = binding.historyLayout,
+                topRadiusDp = if (isFirstInGroup) CARD_OUTER_RADIUS_DP else CARD_INNER_RADIUS_DP,
+                bottomRadiusDp = if (isLastInGroup) CARD_OUTER_RADIUS_DP else CARD_INNER_RADIUS_DP,
+                isSelected = isSelected,
+                bottomMarginDp = if (isLastInGroup) CARD_GROUP_GAP_DP else CARD_ITEM_GAP_DP,
+            )
+        }
 
         if (item is History.Regular && (this.item as? History.Regular)?.url != item.url) {
             binding.historyLayout.iconView.imageTintList = null
@@ -147,6 +145,14 @@ class HistoryListItemViewHolder(
         binding.topSpacer.isVisible = showTopContent
 
         if (showTopContent) {
+            applyRufoxHistoryCard(
+                view = binding.recentlyClosedNavEmpty.recentlyClosedNav,
+                topRadiusDp = CARD_OUTER_RADIUS_DP,
+                bottomRadiusDp = CARD_OUTER_RADIUS_DP,
+                isSelected = false,
+                topMarginDp = 4,
+                bottomMarginDp = 8,
+            )
             val numRecentTabs = itemView.context.components.core.store.state.closedTabs.size
             binding.recentlyClosedNavEmpty.recentlyClosedTabsDescription.text =
                 String.format(
@@ -173,6 +179,10 @@ class HistoryListItemViewHolder(
 
     companion object {
         const val DISABLED_BUTTON_ALPHA = 0.7f
+        private const val CARD_OUTER_RADIUS_DP = 24f
+        private const val CARD_INNER_RADIUS_DP = 6f
+        private const val CARD_ITEM_GAP_DP = 3
+        private const val CARD_GROUP_GAP_DP = 10
 
         @LayoutRes val LAYOUT_ID = R.layout.history_list_item
     }

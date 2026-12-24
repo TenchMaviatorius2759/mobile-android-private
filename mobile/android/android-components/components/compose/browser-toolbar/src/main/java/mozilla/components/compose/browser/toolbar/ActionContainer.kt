@@ -1,20 +1,24 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package mozilla.components.compose.browser.toolbar
 
 import android.graphics.drawable.Drawable
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -23,9 +27,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.theme.AcornTheme
@@ -35,6 +49,7 @@ import mozilla.components.compose.browser.toolbar.concept.Action.ActionButton.St
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButtonRes
 import mozilla.components.compose.browser.toolbar.concept.Action.AnimatedPillActionRes
 import mozilla.components.compose.browser.toolbar.concept.Action.ButtonGroupAction
+import mozilla.components.compose.browser.toolbar.concept.Action.ContainerBadgeAction
 import mozilla.components.compose.browser.toolbar.concept.Action.SearchSelectorAction
 import mozilla.components.compose.browser.toolbar.concept.Action.SearchSelectorAction.ContentDescription.StringContentDescription
 import mozilla.components.compose.browser.toolbar.concept.Action.SearchSelectorAction.ContentDescription.StringResContentDescription
@@ -49,14 +64,6 @@ import mozilla.components.compose.browser.toolbar.ui.SearchSelector
 import mozilla.components.compose.browser.toolbar.ui.TabCounter
 import mozilla.components.ui.icons.R as iconsR
 
-/**
- * A container for displaying [Action]s.
- *
- * @param actions List of [Action]s to display in the container.
- * @param onInteraction Callback for handling [BrowserToolbarEvent]s on user interactions.
- * @param modifier Modifier to apply to the container.
- * @param horizontalArrangement The horizontal arrangement of the layout's children.
- */
 @Composable
 fun ActionContainer(
     actions: List<Action>,
@@ -77,10 +84,67 @@ fun ActionContainer(
                 is TabCounterAction -> TabCounterItem(action, onInteraction)
                 is AnimatedPillActionRes -> AnimatedPillItem(action, onInteraction)
                 is ButtonGroupAction -> ButtonGroupItem(action, onInteraction)
+                is ContainerBadgeAction -> ContainerBadgeItem(action, onInteraction)
             }
         }
     }
 }
+
+@Composable
+private fun ContainerBadgeItem(
+    action: ContainerBadgeAction,
+    onInteraction: (BrowserToolbarEvent) -> Unit,
+) {
+    val baseColor = Color(action.colorArgb)
+    val isLightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val fgColor =
+        if (isLightSurface && baseColor.luminance() > 0.4f) {
+            lerp(baseColor, Color.Black, 0.3f)
+        } else {
+            baseColor
+        }
+    val pillShape = RoundedCornerShape(CONTAINER_PILL_RADIUS)
+
+    Row(
+        modifier =
+            Modifier.padding(horizontal = 4.dp)
+                .height(CONTAINER_PILL_HEIGHT)
+                .clip(pillShape)
+                .background(baseColor.copy(alpha = if (isLightSurface) 0.14f else 0.2f))
+                .border(1.dp, baseColor.copy(alpha = 0.42f), pillShape)
+                .clickable(role = Role.Button) { onInteraction(action.onClick) }
+                .semantics(mergeDescendants = true) {
+                    contentDescription = action.contentDescription
+                    if (action.testTag != null) {
+                        testTag = action.testTag
+                    }
+                }
+                .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(action.drawableResId),
+            contentDescription = null,
+            tint = fgColor,
+            modifier = Modifier.size(14.dp),
+        )
+        if (action.label.isNotBlank()) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = action.label,
+                color = fgColor,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = CONTAINER_PILL_MAX_LABEL_WIDTH),
+            )
+        }
+    }
+}
+
+private val CONTAINER_PILL_HEIGHT = 28.dp
+private val CONTAINER_PILL_RADIUS = 12.dp
+private val CONTAINER_PILL_MAX_LABEL_WIDTH = 84.dp
 
 @Composable
 private fun ButtonGroupItem(
@@ -228,8 +292,6 @@ private fun AnimatedPillItem(
     action: AnimatedPillActionRes,
     onInteraction: (BrowserToolbarEvent) -> Unit,
 ) {
-    // Recreates the composable when switching pills (e.g., "VPN on" -> "VPN off").
-    // Without `key`, Compose reuses the previous pill's state, skipping the new animation.
     key(action.textResId) {
         action.iconDrawable()?.let {
             AnimatedPillButton(

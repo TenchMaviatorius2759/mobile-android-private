@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- This Source Code Form is subject to the terms of the Mozilla Public
-   - License, v. 2.0. If a copy of the MPL was not distributed with this
-   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <resources>
     <string name="rufox_bookmarks_more_options">More options</string>
     <string name="rufox_bookmarks_export_menu">Export bookmarks</string>
@@ -185,7 +182,6 @@
     <string name="rufox_app_theme">App theme</string>
     <string name="rufox_site_theme">Site theme</string>
     <string name="rufox_site_theme_item">Dark theme</string>
-    <!-- Active download progress without an estimate. %1$s is the amount downloaded, %2$s is the file size. -->
     <string name="rufox_download_progress_without_eta">%1$s / %2$s</string>
 
     <string name="rufox_dark_mode_rfp_warning">Fingerprinting protection (privacy.resistFingerprinting) can make sites see a light theme instead of the device theme.</string>
@@ -260,7 +256,6 @@
     <string name="rufox_debug_log_clear">Clear</string>
     <string name="rufox_debug_log_filter">Filter</string>
     <string name="rufox_debug_log_empty">The log is empty. Turn recording on and repeat what led to the bug.</string>
-    <!-- Secret settings -->
     <string name="rufox_secret_settings_category_toolbar_title">Toolbar</string>
     <string name="rufox_secret_settings_category_search_title">Search</string>
     <string name="rufox_secret_settings_category_tabs_title">Tabs</string>
@@ -371,7 +366,6 @@
     <string name="rufox_tab_group_untitled">Untitled</string>
     <string name="rufox_menu_tiles_available">Can be added</string>
     <string name="rufox_menu_tiles_release_to_remove">Release to take the tile out of the menu</string>
-    <!-- Debug info in the secret settings -->
     <string name="rufox_debug_info_build">Build</string>
     <string name="rufox_debug_info_device">Device</string>
     <string name="rufox_debug_info_configuration">Configuration</string>
@@ -417,4 +411,18 @@
     <string name="rufox_menu_edit_title">Edit menu</string>
     <string name="rufox_menu_edit_done">Done</string>
     <string name="rufox_menu_edit_hint">Drag tiles and sections, hide what you don\'t need</string>
+    <string name="rufox_home_folder_new">New folder</string>
+    <string name="rufox_home_folder_name">Folder name</string>
+    <string name="rufox_home_folder_default_name">Folder</string>
+    <string name="rufox_home_folder_rename">Rename</string>
+    <string name="rufox_home_folder_rename_title">Rename folder</string>
+    <string name="rufox_home_folder_add_shortcut">Add shortcut</string>
+    <string name="rufox_home_folder_move_to">Move to folder</string>
+    <string name="rufox_home_folder_move_out">Move to homepage</string>
+    <string name="rufox_home_folder_ungroup">Ungroup</string>
+    <string name="rufox_home_folder_delete">Delete folder</string>
+    <string name="rufox_home_folder_delete_title">Delete folder “%1$s”?</string>
+    <string name="rufox_home_folder_delete_message">The folder and all shortcuts inside it will be deleted.</string>
+    <string name="rufox_home_folder_empty">No shortcuts in this folder yet</string>
+    <string name="rufox_home_folder_pick_title">Choose folder</string>
 </resources>

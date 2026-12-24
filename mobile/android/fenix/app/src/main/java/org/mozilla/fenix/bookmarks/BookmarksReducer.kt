@@ -1,12 +1,7 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.bookmarks
 
 import mozilla.appservices.places.BookmarkRoot
 
-/** Function for reducing a new bookmarks state based on the received action. */
 internal fun bookmarksReducer(state: BookmarksState, action: BookmarksAction) =
     when (action) {
         is BookmarkToEditLoaded ->
@@ -28,6 +23,8 @@ internal fun bookmarksReducer(state: BookmarksState, action: BookmarksAction) =
         is RecursiveSelectionCountLoaded -> state.copy(recursiveSelectedCount = action.count)
         is BookmarkLongClicked -> state.toggleSelectionOf(action.item)
         is FolderLongClicked -> state.toggleSelectionOf(action.item)
+        is DragReorderItem -> state.handleDragReorder(action)
+        is DragMoveIntoFolder -> state.handleDragMoveIntoFolder(action)
         is FolderClicked ->
             when {
                 state.selectedItems.isNotEmpty() && action.item.isDesktopFolder ->
@@ -171,8 +168,6 @@ private fun BookmarksState.handleSelectFolderAction(action: SelectFolderAction):
                 bookmarksSelectFolderState =
                     bookmarksSelectFolderState?.copy(
                         folders = action.folders,
-                        // If filtered folders is not set on Folders loaded, when the search button is
-                        // clicked, nothing will display until the query gets updated.
                         filteredFolders = action.folders,
                         isLoading = false,
                     )
@@ -206,7 +201,6 @@ private fun BookmarksState.handleSelectFolderAction(action: SelectFolderAction):
                         ) ?: this.bookmarksSelectFolderState
                 )
             } else {
-                // we wait for additional items to load when we are expanding a folder
                 this
             }
 
@@ -370,8 +364,6 @@ private fun BookmarksState.withDeletedItemsRemoved(): BookmarksState =
 private fun BookmarksState.updateSelectedFolder(folder: SelectFolderItem): BookmarksState =
     when {
         bookmarksSelectFolderState?.innerSelectionGuid != null -> {
-            // we can't have both an add and edit folder at the same time, so we will just try to update
-            // both of them.
             copy(
                 bookmarksEditFolderState = bookmarksEditFolderState?.copy(parent = folder.folder),
                 bookmarksAddFolderState = bookmarksAddFolderState?.copy(parent = folder.folder),
@@ -419,8 +411,6 @@ private fun BookmarksState.toggleSelectionOf(item: BookmarkItem): BookmarksState
 
 private fun BookmarksState.respondToBackClick(): BookmarksState =
     when {
-        // we check select folder state first because it can be the most deeply nested, e.g.
-        // select -> add -> select
         bookmarksSelectFolderState != null -> {
             when {
                 bookmarksSelectFolderState.innerSelectionGuid != null -> {
@@ -520,7 +510,7 @@ private fun BookmarksState.handleListMenuAction(action: BookmarksListMenuAction)
                             )
                     )
                 } else {
-                    this // TODO
+                    this
                 }
             } ?: this
         is BookmarksListMenuAction.Bookmark.DeleteClicked ->
@@ -556,3 +546,60 @@ private fun BookmarksState.handleMoveClicked(): BookmarksState =
                 destination = currentFolder.guid,
             ),
     )
+
+internal fun BookmarksState.orderedEditableItems(): List<BookmarkItem> {
+    val raw = bookmarkItems.filterNot { it is BookmarkItem.Folder && it.isDesktopFolder }
+    return if (sortOrder is BookmarksListSortOrder.Positional) {
+        raw
+    } else {
+        raw.folders() + raw.bookmarks()
+    }
+}
+
+private fun BookmarksState.handleDragReorder(action: DragReorderItem): BookmarksState {
+    val desktopFolders = bookmarkItems.filter { it is BookmarkItem.Folder && it.isDesktopFolder }
+    val editable = orderedEditableItems()
+    val fromIndex = editable.indexOfFirst { it.guid == action.itemGuid }
+    if (fromIndex < 0) return this
+    val targetIndex = action.toIndex.coerceIn(0, editable.lastIndex)
+    if (fromIndex == targetIndex && sortOrder is BookmarksListSortOrder.Positional) return this
+    val reordered =
+        editable.toMutableList().apply {
+            val moved = removeAt(fromIndex)
+            add(targetIndex, moved)
+        }.mapIndexed { idx, item ->
+            when (item) {
+                is BookmarkItem.Bookmark -> item.copy(position = idx.toUInt())
+                is BookmarkItem.Folder -> item.copy(position = idx.toUInt())
+            }
+        }
+    return copy(
+        bookmarkItems = desktopFolders + reordered,
+        sortOrder = BookmarksListSortOrder.Positional,
+    )
+}
+
+private fun BookmarksState.handleDragMoveIntoFolder(action: DragMoveIntoFolder): BookmarksState {
+    if (action.itemGuid == action.targetFolderGuid) return this
+    val moved = bookmarkItems.firstOrNull { it.guid == action.itemGuid } ?: return this
+    if (moved is BookmarkItem.Folder && moved.isDesktopFolder) return this
+    val target =
+        bookmarkItems.firstOrNull { it.guid == action.targetFolderGuid } as? BookmarkItem.Folder ?: return this
+    val updated =
+        bookmarkItems.mapNotNull { item ->
+            when {
+                item.guid == moved.guid -> null
+                item.guid == target.guid && item is BookmarkItem.Folder ->
+                    item.copy(nestedItemCount = item.nestedItemCount + 1)
+                else -> item
+            }
+        }
+    return copy(
+        bookmarkItems = updated,
+        bookmarksSnackbarState =
+            BookmarksSnackbarState.BookmarkMoved(
+                from = formatBookmarkTitle(moved.title),
+                to = target.title,
+            ),
+    )
+}

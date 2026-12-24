@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.downloads.listscreen
 
 import android.content.Context
@@ -69,7 +65,6 @@ import mozilla.components.compose.base.theme.ThemedValue
 import mozilla.components.compose.base.theme.ThemedValueProvider
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
-import org.mozilla.fenix.compose.list.ExpandableListHeader
 import org.mozilla.fenix.downloads.DownloadsScreenTestTag
 import org.mozilla.fenix.downloads.listscreen.store.DownloadListItem
 import org.mozilla.fenix.downloads.listscreen.store.DownloadUIAction
@@ -84,13 +79,8 @@ import org.mozilla.fenix.downloads.listscreen.ui.FileListItem
 import org.mozilla.fenix.downloads.listscreen.ui.Filters
 import org.mozilla.fenix.downloads.listscreen.ui.ToolbarConfig
 import org.mozilla.fenix.theme.FirefoxTheme
+import org.mozilla.fenix.utils.rufoxListShape
 
-/**
- * Downloads screen that displays the list of downloads.
- *
- * @param downloadsStore The [DownloadUIStore] used to manage and access the state of download items.
- * @param onItemClick Callback invoked when a download item is clicked.
- */
 @Suppress("LongMethod", "CognitiveComplexMethod")
 @Composable
 fun DownloadsScreen(
@@ -302,7 +292,6 @@ private fun ToolbarEditActions(
     toolbarConfig: ToolbarConfig,
     onItemDeleteClick: () -> Unit,
 ) {
-    // IconButton and DropdownMenu in a common parent so the menu position is calculated correctly.
     Row {
         var showMenu by remember { mutableStateOf(false) }
 
@@ -337,28 +326,6 @@ private fun ToolbarEditActions(
     }
 }
 
-/**
- * Content of the screen below the toolbar.
- *
- * @param uiState The UI state of the screen.
- * @param paddingValues The padding values of the screen.
- * @param listState The state controlling and observing the scroll position of the downloads list.
- * @param onContentTypeSelected Callback invoked when a content type filter is selected.
- * @param onItemClick Invoked when a download item is clicked.
- * @param onSelectionChange Invoked when selection state of an item changed.
- * @param onPauseClick Invoked when the pause icon button is clicked.
- * @param onResumeClick Invoked when the resume icon button is clicked.
- * @param onRetryClick Invoked when the retry icon button is clicked.
- * @param onDeleteClick Invoked when delete icon button is clicked.
- * @param onShareUrlClick Invoked when share url button is clicked.
- * @param onShareFileClick Invoked when share file button is clicked.
- * @param onRenameFileClick Invoked when rename file button is clicked.
- * @param onRenameFileConfirmed Invoked when rename file dialog is confirmed.
- * @param onRenameFileDismissed Invoked when rename file dialog is dismissed.
- * @param onRenameFileFailureDismissed Invoked when rename file failure dialog is dismissed.
- * @param onFileExtensionChangedByUser Callback invoked when the user changes the file extension during renaming.
- * @param onCloseChangeFileExtensionDialog Callback invoked when the file extension change dialog is closed.
- */
 @SuppressWarnings("LongParameterList")
 @Composable
 private fun DownloadsScreenContent(
@@ -449,10 +416,29 @@ private fun DownloadsContent(
     onRenameFileClick: (FileItem) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    val groupBounds =
+        remember(items) {
+            val map = HashMap<Int, Pair<Int, Int>>()
+            var i = 0
+            while (i < items.size) {
+                if (items[i] is FileItem) {
+                    val start = i
+                    while (i < items.size && items[i] is FileItem) i++
+                    val size = i - start
+                    for (j in start until i) {
+                        map[j] = (j - start) to size
+                    }
+                } else {
+                    i++
+                }
+            }
+            map
+        }
 
     LazyColumn(
         state = listState,
         modifier = modifier,
+        contentPadding = PaddingValues(bottom = 88.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         itemsIndexed(
@@ -475,11 +461,14 @@ private fun DownloadsContent(
 
                 is FileItem -> {
                     val isCompleted = listItem.status is FileItem.Status.Completed
+                    val (indexInGroup, groupSize) = groupBounds[index] ?: (0 to 1)
+                    val isLastInGroup = indexInGroup == groupSize - 1
                     FileListItem(
                         fileItem = listItem,
                         isSelected = listItem in mode.selectedItems,
                         areAfterListItemIconsVisible = mode is Mode.Normal || !isCompleted,
                         swipingEnabled = mode is Mode.Normal,
+                        shape = rufoxListShape(indexInGroup, groupSize),
                         onPauseClick = onPauseClick,
                         onDeleteClick = onDeleteClick,
                         onResumeClick = onResumeClick,
@@ -503,12 +492,11 @@ private fun DownloadsContent(
                         modifier =
                             Modifier.animateItem()
                                 .width(FirefoxTheme.layout.size.containerMaxWidth)
+                                .padding(horizontal = 16.dp)
                                 .testTag("${DownloadsListTestTag.DOWNLOADS_LIST_ITEM}.${listItem.fileName}"),
                     )
 
-                    if (index == items.lastIndex || items[index + 1] is HeaderItem) {
-                        Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static200))
-                    }
+                    Spacer(modifier = Modifier.height(if (isLastInGroup) 12.dp else 3.dp))
                 }
             }
         }
@@ -520,9 +508,12 @@ private fun HeaderListItem(
     headerItem: HeaderItem,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier) {
-        ExpandableListHeader(headerText = stringResource(id = headerItem.timeCategory.stringRes))
-    }
+    Text(
+        text = stringResource(id = headerItem.timeCategory.stringRes),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 8.dp),
+    )
 }
 
 @Composable
@@ -580,9 +571,9 @@ private fun getToolbarConfig(mode: Mode): ToolbarConfig {
                         R.string.download_multi_select_title,
                         mode.selectedItems.size,
                     ),
-                backgroundColor = MaterialTheme.colorScheme.primary,
-                textColor = MaterialTheme.colorScheme.onPrimary,
-                iconColor = MaterialTheme.colorScheme.onPrimary,
+                backgroundColor = MaterialTheme.colorScheme.primaryContainer,
+                textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
             )
 
         is Mode.Normal ->

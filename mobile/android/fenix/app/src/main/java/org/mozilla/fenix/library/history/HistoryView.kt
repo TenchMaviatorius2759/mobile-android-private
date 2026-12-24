@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.library.history
 
 import android.os.Build
@@ -25,7 +21,6 @@ import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.library.LibraryPageView
 import org.mozilla.fenix.theme.ThemeManager
 
-/** View that contains and configures the History List */
 class HistoryView(
     container: ViewGroup,
     val store: HistoryFragmentStore,
@@ -59,9 +54,6 @@ class HistoryView(
             }
             .apply {
                 addLoadStateListener {
-                    // First call will always have itemCount == 0, but we want to keep adapterItemCount
-                    // as null until we can distinguish an empty list from populated, so updateEmptyState()
-                    // could work correctly.
                     if (itemCount > 0) {
                         adapterItemCount = itemCount
                     } else if (
@@ -79,6 +71,9 @@ class HistoryView(
         binding.historyList.apply {
             layoutManager = this@HistoryView.layoutManager
             adapter = historyAdapter
+            clipToPadding = false
+            val bottomPad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(paddingLeft, paddingTop, paddingRight, bottomPad)
             (itemAnimator as SimpleItemAnimator).supportsChangeAnimations = false
         }
 
@@ -118,8 +113,6 @@ class HistoryView(
         updateEmptyState(userHasHistory = !state.isEmpty)
 
         historyAdapter.updateMode(state.mode)
-        // We want to update the one item above the upper border of the screen, because
-        // RecyclerView won't redraw it on scroll and onBindViewHolder() method won't be called.
         val first = layoutManager.findFirstVisibleItemPosition() - 1
         val last = layoutManager.findLastVisibleItemPosition() + 1
         historyAdapter.notifyItemRangeChanged(first, last - first)
@@ -132,7 +125,6 @@ class HistoryView(
                 setUiForSelectingMode(context.getString(R.string.history_multi_select_title, mode.selectedItems.size))
             }
             else -> {
-                // no-op
             }
         }
     }
@@ -146,6 +138,14 @@ class HistoryView(
             recentlyClosedNav.setOnClickListener {
                 onRecentlyClosedClicked()
             }
+            applyRufoxHistoryCard(
+                view = recentlyClosedNav,
+                topRadiusDp = 24f,
+                bottomRadiusDp = 24f,
+                isSelected = false,
+                topMarginDp = 8,
+                bottomMarginDp = 8,
+            )
             val numRecentTabs = recentlyClosedNav.context.components.core.store.state.closedTabs.size
             recentlyClosedTabsDescription.text =
                 String.format(

@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.compose.navigation
 
 import androidx.compose.foundation.layout.Box
@@ -28,10 +24,10 @@ import mozilla.components.compose.base.BottomSheetHandle
 import org.mozilla.fenix.compose.BetaLabel
 import org.mozilla.fenix.compose.navigation.BottomSheetSceneStrategy.Companion.bottomSheet
 import org.mozilla.fenix.theme.FirefoxTheme
+import org.mozilla.fenix.utils.rufoxBottomSheetScrollGuard
 
 private val firstOpenDelay = 25.milliseconds
 
-/** An [OverlayScene] that renders an [entry] within a [ModalBottomSheet]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("LongParameterList")
 internal class BottomSheetScene<T : Any>(
@@ -54,8 +50,6 @@ internal class BottomSheetScene<T : Any>(
 
         LaunchedEffect(Unit) {
             if (fullyExpandOnFirstOpen) {
-                // There is a race condition with the sheet's initial animation and invoking `sheetState.expand()`.
-                // Wait a minor amount of time to invoke the full expansion.
                 delay(duration = firstOpenDelay)
                 sheetState.expand()
             }
@@ -88,7 +82,9 @@ internal class BottomSheetScene<T : Any>(
                 )
             }
 
-            entry.Content()
+            Box(modifier = Modifier.fillMaxWidth().rufoxBottomSheetScrollGuard()) {
+                entry.Content()
+            }
         }
     }
 
@@ -114,12 +110,6 @@ internal class BottomSheetScene<T : Any>(
     }
 }
 
-/**
- * A [SceneStrategy] that displays entries that have added [bottomSheet] to their [NavEntry.metadata] within a
- * [ModalBottomSheet] instance.
- *
- * This strategy should always be added before any non-overlay scene strategies.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 class BottomSheetSceneStrategy<T : Any> : SceneStrategy<T> {
 
@@ -150,16 +140,6 @@ class BottomSheetSceneStrategy<T : Any> : SceneStrategy<T> {
     }
 
     companion object {
-        /**
-         * Function to be called on the [NavEntry.metadata] to mark this entry as something that should be displayed
-         * within a [ModalBottomSheet].
-         *
-         * @param skipPartiallyExpanded Whether to skip the partially expanded sheet state.
-         * @param handleContentDescription Content description for the bottom sheet's drag handle.
-         * @param modalBottomSheetProperties properties that should be passed to the containing [ModalBottomSheet].
-         * @param showBetaLabel Whether to display the beta label next to the bottom sheet's drag handle
-         * @param fullyExpandOnFirstOpen Whether to fully expand the bottom sheet on first open.
-         */
         @OptIn(ExperimentalMaterial3Api::class)
         fun bottomSheet(
             skipPartiallyExpanded: Boolean = false,
@@ -184,13 +164,6 @@ class BottomSheetSceneStrategy<T : Any> : SceneStrategy<T> {
     }
 }
 
-/**
- * Returns the sequence of trailing bottom sheet entries at the end of the back stack.
- *
- * For example, these back stacks would return the following bottom sheet entries:
- * - `Root, ExpandedTabGroup, EditTabGroup` returns `ExpandedTabGroup, EditTabGroup`
- * - `Root, TabSearch, AddToTabGroup` returns `AddToTabGroup`
- */
 private fun <T : Any> List<NavEntry<T>>.trailingBottomSheetEntries(): List<NavEntry<T>> {
     val lastNonBottomSheetIndex = indexOfLast { entry ->
         entry.metadata[BottomSheetSceneStrategy.BOTTOM_SHEET_KEY] == null

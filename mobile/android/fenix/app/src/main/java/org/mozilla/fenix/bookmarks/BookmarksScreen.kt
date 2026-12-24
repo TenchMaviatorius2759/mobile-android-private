@@ -1,14 +1,14 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 @file:Suppress("TooManyFunctions")
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package org.mozilla.fenix.bookmarks
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,23 +22,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -57,11 +60,14 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -80,7 +86,9 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -116,21 +124,13 @@ import org.mozilla.fenix.bookmarks.ui.SelectFolderScreen
 import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.components
 import org.mozilla.fenix.compose.Favicon
-import org.mozilla.fenix.compose.list.FaviconListItem
-import org.mozilla.fenix.compose.list.SelectableFaviconListItem
-import org.mozilla.fenix.compose.list.SelectableIconListItem
 import org.mozilla.fenix.tabstray.ui.tabpage.EmptyTabPage
 import org.mozilla.fenix.theme.FirefoxTheme
+import org.mozilla.fenix.utils.RufoxMotion
+import org.mozilla.fenix.utils.observePress
+import org.mozilla.fenix.utils.rememberPressScale
+import org.mozilla.fenix.utils.rufoxListShape
 
-/**
- * The UI host for the Bookmarks list screen and related subscreens.
- *
- * @param buildStore A builder function to construct a [BookmarksStore] using the NavController that's local to the nav
- *   graph for the Bookmarks view hierarchy.
- * @param appStore [AppStore] for syncing with other application features.
- * @param startDestination the screen on which to initialize [BookmarksScreen] with.
- * @param bookmarkToLoad The guid of a bookmark to load when landing on the edit screen.
- */
 @Composable
 internal fun BookmarksScreen(
     buildStore: (NavHostController) -> BookmarksStore,
@@ -191,8 +191,7 @@ internal object BookmarksDestinations {
     const val SELECT_FOLDER = "select folder"
 }
 
-/** The Bookmarks list screen. */
-@OptIn(ExperimentalLayoutApi::class) // for WindowInsets.isImeVisible
+@OptIn(ExperimentalLayoutApi::class)
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 private fun BookmarksList(store: BookmarksStore) {
@@ -336,7 +335,7 @@ private fun BookmarksList(store: BookmarksStore) {
             }
             else -> {
                 BookmarksListContent(
-                    state = store.state,
+                    state = state,
                     saveableStateHolder = saveableStateHolder,
                     paddingValues = paddingValues,
                     fabHeight = fabHeight.intValue,
@@ -353,17 +352,28 @@ private fun BookmarksSearchListContent(
     paddingValues: PaddingValues,
     onBookmarkClicked: (BookmarkItem.Bookmark) -> Unit,
 ) {
-    LazyColumn(modifier = Modifier.padding(paddingValues)) {
-        items(
+    LazyColumn(
+        modifier = Modifier.padding(paddingValues).fillMaxWidth(),
+        contentPadding = PaddingValues(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        itemsIndexed(
             items = bookmarkItems,
-            key = { it.guid },
-        ) { item ->
-            FaviconListItem(
-                label = item.title,
-                url = item.previewImageUrl,
-                description = URLStringUtils.toLosslessDisplayUrl(item.url),
+            key = { _, it -> it.guid },
+        ) { index, item ->
+            M3EBookmarkCardRow(
+                title = item.title,
+                subtitle = URLStringUtils.toLosslessDisplayUrl(item.url),
+                shape = rufoxListShape(index, bookmarkItems.size),
+                isSelected = false,
+                isFolder = false,
+                faviconUrl = item.previewImageUrl,
+                modifier =
+                    Modifier.width(FirefoxTheme.layout.size.containerMaxWidth)
+                        .padding(horizontal = 16.dp)
+                        .testTag(BOOKMARK_SEARCH_ITEM),
                 onClick = { onBookmarkClicked(item) },
-                modifier = Modifier.width(FirefoxTheme.layout.size.containerMaxWidth).testTag(BOOKMARK_SEARCH_ITEM),
             )
         }
     }
@@ -379,127 +389,52 @@ private fun BookmarksListContent(
     dispatcher: (BookmarksAction) -> Unit,
 ) {
     val inSelectionMode = state.selectedItems.isNotEmpty()
+    val desktopFolders =
+        remember(state.bookmarkItems) {
+            state.bookmarkItems.folders().filter { it.isDesktopFolder }
+        }
+    val editableItems =
+        remember(state.bookmarkItems, state.sortOrder) {
+            state.orderedEditableItems()
+        }
 
     saveableStateHolder.SaveableStateProvider(state.currentFolder.guid) {
+        val listState = rememberLazyListState()
+        val dragState = remember(listState, state.currentFolder.guid) { BookmarkDragState(listState) }
+        val dropTarget = dragState.dropTarget
+        val density = LocalDensity.current
+        val halfLinePx = with(density) { 4.dp.roundToPx() }
+
+        BookmarkDragAutoScroll(dragState = dragState, editableItems = editableItems)
+
         LazyColumn(
+            state = listState,
             modifier =
                 Modifier.padding(paddingValues)
-                    .padding(vertical = 16.dp)
                     .semantics {
                         collectionInfo = CollectionInfo(rowCount = state.bookmarkItems.size, columnCount = 1)
                     }
                     .fillMaxWidth(),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val folders = state.bookmarkItems.folders()
             itemsIndexed(
-                items = folders,
-                key = { _, item -> item.guid },
+                items = desktopFolders,
+                key = { _, item -> "desktop_${item.guid}" },
             ) { index, item ->
-                var showMenu by remember { mutableStateOf(false) }
                 val isSelected = item in state.selectedItems
-
-                if (item.isDesktopFolder) {
-                    SelectableIconListItem(
-                        label = item.title,
-                        isSelected = item in state.selectedItems,
-                        description =
-                            stringResource(
-                                R.string.bookmarks_folder_description,
-                                item.nestedItemCount.toString(),
-                            ),
-                        onClick = { dispatcher.invoke(FolderClicked(item)) },
-                        beforeIconPainter = painterResource(iconsR.drawable.mozac_ic_folder_24),
-                        modifier =
-                            Modifier.semantics(mergeDescendants = true) {
-                                    if (inSelectionMode) {
-                                        selected = isSelected
-                                    }
-                                    collectionItemInfo =
-                                        CollectionItemInfo(
-                                            rowIndex = index,
-                                            rowSpan = 1,
-                                            columnSpan = 1,
-                                            columnIndex = 0,
-                                        )
-                                }
-                                .width(FirefoxTheme.layout.size.containerMaxWidth),
-                        labelModifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    SelectableIconListItem(
-                        label = item.title,
-                        isSelected = isSelected,
-                        description =
-                            stringResource(
-                                id = R.string.bookmarks_folder_description,
-                                item.nestedItemCount.toString(),
-                            ),
-                        onClick = { dispatcher.invoke(FolderClicked(item)) },
-                        onLongClick = { dispatcher.invoke(FolderLongClicked(item)) },
-                        beforeIconPainter = painterResource(iconsR.drawable.mozac_ic_folder_24),
-                        modifier =
-                            Modifier.semantics(mergeDescendants = true) {
-                                    if (inSelectionMode) {
-                                        selected = isSelected
-                                    }
-                                    collectionItemInfo =
-                                        CollectionItemInfo(
-                                            rowIndex = index,
-                                            rowSpan = 1,
-                                            columnSpan = 1,
-                                            columnIndex = 0,
-                                        )
-                                }
-                                .width(FirefoxTheme.layout.size.containerMaxWidth),
-                        labelModifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Box {
-                            IconButton(
-                                onClick = { showMenu = true },
-                                contentDescription =
-                                    stringResource(
-                                        R.string.bookmark_item_menu_button_content_description,
-                                        item.title,
-                                    ),
-                                modifier = Modifier.size(24.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(iconsR.drawable.mozac_ic_more_vertical_round_24),
-                                    contentDescription = null,
-                                )
-                            }
-
-                            BookmarkListFolderMenu(
-                                showMenu = showMenu,
-                                onDismissRequest = { showMenu = false },
-                                folder = item,
-                                dispatcher = dispatcher,
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (folders.isNotEmpty()) {
-                item {
-                    HorizontalDivider()
-                }
-            }
-
-            itemsIndexed(state.bookmarkItems.bookmarks()) { index, item ->
-                var showMenu by remember { mutableStateOf(false) }
-                val isSelected = item in state.selectedItems
-
-                SelectableFaviconListItem(
-                    label = item.title,
-                    url = item.previewImageUrl,
+                M3EBookmarkCardRow(
+                    title = item.title,
+                    subtitle = stringResource(R.string.bookmarks_folder_description, item.nestedItemCount.toString()),
+                    shape = rufoxListShape(index, desktopFolders.size),
                     isSelected = isSelected,
-                    description = URLStringUtils.toLosslessDisplayUrl(item.url),
-                    onClick = { dispatcher.invoke(BookmarkClicked(item)) },
-                    onLongClick = { dispatcher.invoke(BookmarkLongClicked(item)) },
+                    isFolder = true,
+                    faviconUrl = null,
                     modifier =
-                        Modifier.semantics(mergeDescendants = true) {
+                        Modifier.width(FirefoxTheme.layout.size.containerMaxWidth)
+                            .padding(horizontal = 16.dp)
+                            .semantics(mergeDescendants = true) {
                                 if (inSelectionMode) {
                                     selected = isSelected
                                 }
@@ -510,30 +445,177 @@ private fun BookmarksListContent(
                                         columnSpan = 1,
                                         columnIndex = 0,
                                     )
+                            },
+                    onClick = { dispatcher.invoke(FolderClicked(item)) },
+                )
+            }
+
+            if (desktopFolders.isNotEmpty() && editableItems.isNotEmpty()) {
+                item(key = "desktop_spacer") {
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+            }
+
+            itemsIndexed(
+                items = editableItems,
+                key = { _, item -> item.guid },
+            ) { index, item ->
+                var showMenu by remember { mutableStateOf(false) }
+                val isSelected = item in state.selectedItems
+                val isDragged = dragState.draggedGuid == item.guid
+                val isDropIntoFolder =
+                    item is BookmarkItem.Folder &&
+                        dropTarget is BookmarkDropTarget.IntoFolder &&
+                        dropTarget.folderGuid == item.guid
+                val showLineAbove = dropTarget is BookmarkDropTarget.InsertAt && dropTarget.visualIndex == index
+                val showLineBelow =
+                    index == editableItems.lastIndex &&
+                        dropTarget is BookmarkDropTarget.InsertAt &&
+                        dropTarget.visualIndex == editableItems.size
+
+                val rowScale by animateFloatAsState(
+                    targetValue =
+                        when {
+                            isDragged -> 1.02f
+                            isDropIntoFolder -> 1.02f
+                            else -> 1f
+                        },
+                    animationSpec = RufoxMotion.fastSpatial(),
+                    label = "bookmarkRowScale",
+                )
+                val rowAlpha by animateFloatAsState(
+                    targetValue = if (isDragged) 0.92f else 1f,
+                    animationSpec = RufoxMotion.fastEffects(),
+                    label = "bookmarkRowAlpha",
+                )
+
+                val rowModifier =
+                    Modifier.width(FirefoxTheme.layout.size.containerMaxWidth)
+                        .zIndex(
+                            when {
+                                isDragged -> 3f
+                                showLineAbove || showLineBelow -> 2f
+                                else -> 0f
                             }
-                            .width(FirefoxTheme.layout.size.containerMaxWidth),
-                ) {
-                    Box {
-                        IconButton(
-                            onClick = { showMenu = true },
-                            contentDescription =
-                                stringResource(
-                                    R.string.bookmark_item_menu_button_content_description,
-                                    item.title,
-                                ),
-                            modifier = Modifier.size(24.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(iconsR.drawable.mozac_ic_more_vertical_round_24),
-                                contentDescription = null,
-                            )
+                        )
+                        .graphicsLayer {
+                            if (isDragged) {
+                                translationY = dragState.draggedOffsetY
+                            }
+                            scaleX = rowScale
+                            scaleY = rowScale
+                            alpha = rowAlpha
                         }
 
-                        BookmarkListItemMenu(
-                            showMenu = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            bookmark = item,
-                            dispatcher = dispatcher,
+                Box(modifier = rowModifier) {
+                    val subtitle =
+                        when (item) {
+                            is BookmarkItem.Folder ->
+                                stringResource(id = R.string.bookmarks_folder_description, item.nestedItemCount.toString())
+                            is BookmarkItem.Bookmark -> URLStringUtils.toLosslessDisplayUrl(item.url)
+                        }
+
+                    M3EBookmarkCardRow(
+                        title = item.title,
+                        subtitle = subtitle,
+                        shape = rufoxListShape(index, editableItems.size),
+                        isSelected = isSelected,
+                        isFolder = item is BookmarkItem.Folder,
+                        faviconUrl = (item as? BookmarkItem.Bookmark)?.previewImageUrl,
+                        isDropTarget = isDropIntoFolder,
+                        isDragged = isDragged,
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .semantics(mergeDescendants = true) {
+                                    if (inSelectionMode) {
+                                        selected = isSelected
+                                    }
+                                    collectionItemInfo =
+                                        CollectionItemInfo(
+                                            rowIndex = desktopFolders.size + index,
+                                            rowSpan = 1,
+                                            columnSpan = 1,
+                                            columnIndex = 0,
+                                        )
+                                },
+                        gestureModifier =
+                            Modifier.bookmarkRowDragGestures(
+                                guid = item.guid,
+                                enabled = !inSelectionMode && !state.currentFolder.isDesktopRoot,
+                                dragState = dragState,
+                                editableItems = { editableItems },
+                                onTap = {
+                                    when (item) {
+                                        is BookmarkItem.Folder -> dispatcher.invoke(FolderClicked(item))
+                                        is BookmarkItem.Bookmark -> dispatcher.invoke(BookmarkClicked(item))
+                                    }
+                                },
+                                onLongClick = {
+                                    when (item) {
+                                        is BookmarkItem.Folder -> dispatcher.invoke(FolderLongClicked(item))
+                                        is BookmarkItem.Bookmark -> dispatcher.invoke(BookmarkLongClicked(item))
+                                    }
+                                },
+                                onReorder = { guid, toIndex ->
+                                    dispatcher.invoke(DragReorderItem(guid, toIndex))
+                                },
+                                onDropIntoFolder = { guid, targetFolderGuid ->
+                                    dispatcher.invoke(DragMoveIntoFolder(guid, targetFolderGuid))
+                                },
+                            ),
+                        trailing = {
+                            Box {
+                                IconButton(
+                                    onClick = { showMenu = true },
+                                    contentDescription =
+                                        stringResource(
+                                            R.string.bookmark_item_menu_button_content_description,
+                                            item.title,
+                                        ),
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(iconsR.drawable.mozac_ic_more_vertical_round_24),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                when (item) {
+                                    is BookmarkItem.Folder ->
+                                        BookmarkListFolderMenu(
+                                            showMenu = showMenu,
+                                            onDismissRequest = { showMenu = false },
+                                            folder = item,
+                                            dispatcher = dispatcher,
+                                        )
+                                    is BookmarkItem.Bookmark ->
+                                        BookmarkListItemMenu(
+                                            showMenu = showMenu,
+                                            onDismissRequest = { showMenu = false },
+                                            bookmark = item,
+                                            dispatcher = dispatcher,
+                                        )
+                                }
+                            }
+                        },
+                    )
+
+                    if (showLineAbove) {
+                        BookmarkInsertionLine(
+                            modifier =
+                                Modifier.align(Alignment.TopCenter)
+                                    .offset { IntOffset(0, -halfLinePx) }
+                                    .zIndex(4f),
+                        )
+                    }
+                    if (showLineBelow) {
+                        BookmarkInsertionLine(
+                            modifier =
+                                Modifier.align(Alignment.BottomCenter)
+                                    .offset { IntOffset(0, halfLinePx) }
+                                    .zIndex(4f),
                         )
                     }
                 }
@@ -544,13 +626,157 @@ private fun BookmarksListContent(
     }
 }
 
+@Composable
+private fun M3EBookmarkCardRow(
+    title: String,
+    subtitle: String,
+    shape: Shape,
+    isSelected: Boolean,
+    isFolder: Boolean,
+    faviconUrl: String?,
+    modifier: Modifier = Modifier,
+    isDropTarget: Boolean = false,
+    isDragged: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    gestureModifier: Modifier? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val containerColor by animateColorAsState(
+        targetValue =
+            when {
+                isDropTarget -> colors.primaryContainer
+                isSelected -> colors.secondaryContainer
+                isDragged -> colors.surfaceContainerHighest
+                else -> colors.surfaceContainerHigh
+            },
+        animationSpec = RufoxMotion.fastEffects(),
+        label = "bookmarkCardColor",
+    )
+    val pressed = remember { mutableStateOf(false) }
+    val pressScale by rememberPressScale(pressed.value && !isDragged)
+    val interactionModifier =
+        when {
+            gestureModifier != null -> Modifier.observePress(pressed).then(gestureModifier)
+            onClick != null -> Modifier.observePress(pressed).clickable(onClick = onClick)
+            else -> Modifier
+        }
+
+    Surface(
+        modifier =
+            modifier
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .then(
+                    if (isDropTarget) {
+                        Modifier.border(2.dp, colors.primary, shape)
+                    } else {
+                        Modifier
+                    }
+                ),
+        shape = shape,
+        color = containerColor,
+        shadowElevation = if (isDragged) 8.dp else 0.dp,
+    ) {
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .padding(end = if (trailing != null) 8.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier =
+                    Modifier.weight(1f)
+                        .then(interactionModifier)
+                        .padding(
+                            start = 14.dp,
+                            end = if (trailing != null) 4.dp else 16.dp,
+                            top = 12.dp,
+                            bottom = 12.dp,
+                        ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier =
+                        Modifier.size(40.dp)
+                            .clip(if (isSelected) CircleShape else RoundedCornerShape(14.dp))
+                            .background(
+                                when {
+                                    isSelected -> colors.primary
+                                    isFolder -> colors.primaryContainer
+                                    else -> colors.surfaceContainerHighest
+                                },
+                            ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when {
+                        isSelected ->
+                            Icon(
+                                painter = painterResource(iconsR.drawable.mozac_ic_checkmark_24),
+                                contentDescription = null,
+                                tint = colors.onPrimary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        isFolder ->
+                            Icon(
+                                painter = painterResource(iconsR.drawable.mozac_ic_folder_24),
+                                contentDescription = null,
+                                tint = colors.onPrimaryContainer,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        faviconUrl != null -> Favicon(url = faviconUrl, size = 24.dp)
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color =
+                            when {
+                                isDropTarget -> colors.onPrimaryContainer
+                                isSelected -> colors.onSecondaryContainer
+                                else -> colors.onSurface
+                            },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (subtitle.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color =
+                                when {
+                                    isDropTarget -> colors.onPrimaryContainer.copy(alpha = 0.8f)
+                                    isSelected -> colors.onSecondaryContainer.copy(alpha = 0.8f)
+                                    else -> colors.onSurfaceVariant
+                                },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            if (trailing != null) {
+                trailing()
+            }
+        }
+    }
+}
+
 private fun LazyListScope.fabOffsetSpace(fabHeight: Int) {
     item {
         val fabHeightDp =
             with(LocalDensity.current) {
                 fabHeight.toDp()
             }
-        Spacer(modifier = Modifier.size(fabHeightDp))
+        Spacer(modifier = Modifier.size(fabHeightDp + 16.dp))
     }
 }
 
@@ -630,14 +856,14 @@ private fun BookmarksListTopBar(store: BookmarksStore) {
         if (selectedItems.isEmpty()) {
             MaterialTheme.colorScheme.surface
         } else {
-            MaterialTheme.colorScheme.primary
+            MaterialTheme.colorScheme.primaryContainer
         }
 
     val textColor =
         if (selectedItems.isEmpty()) {
             MaterialTheme.colorScheme.onSurface
         } else {
-            MaterialTheme.colorScheme.onPrimary
+            MaterialTheme.colorScheme.onPrimaryContainer
         }
     val iconColor = textColor
 

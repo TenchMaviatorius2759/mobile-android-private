@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.tabstray.ui.tabpage
 
 import androidx.activity.compose.BackHandler
@@ -12,10 +8,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,11 +45,20 @@ import org.mozilla.fenix.tabstray.redux.state.TabsTrayState.PrivateBrowsingState
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState.TabsTrayConfig
 import org.mozilla.fenix.tabstray.redux.state.initializeTabGroupForm
 import org.mozilla.fenix.tabstray.redux.state.newTabGroupForm
+import org.mozilla.fenix.utils.rufoxBottomSheetScrollGuard
+
+internal sealed interface PrivateTabsCommand {
+    data object EnterSelectMode : PrivateTabsCommand
+    data object SelectAll : PrivateTabsCommand
+    data object NewTabGroup : PrivateTabsCommand
+}
 
 private sealed interface PrivateGroupPanel {
     data class Choose(val ids: Set<String>) : PrivateGroupPanel
 
     data class Create(val ids: Set<String>) : PrivateGroupPanel
+
+    data object CreateStarter : PrivateGroupPanel
 
     data class View(val groupId: String) : PrivateGroupPanel
 
@@ -78,11 +83,16 @@ internal fun GroupedPrivateTabsPage(
     config: TabsTrayConfig,
     privateGroups: PrivateTabGroups,
     isSelected: Boolean,
+    command: PrivateTabsCommand? = null,
+    onCommandConsumed: () -> Unit = {},
+    onSelectModeChanged: (Boolean) -> Unit = {},
     onMoveTabs: (List<String>, List<String>, Boolean) -> Unit,
     onTabClose: (TabsTrayItem.Tab) -> Unit,
     onTabClick: (TabsTrayItem.Tab) -> Unit,
     onCloseGroupTabs: (String) -> Unit,
+    onCloseSelectedTabs: (List<String>) -> Unit = {},
     onAddNewTabToGroup: (String) -> Unit,
+    onCreateStarterGroup: (String, TabGroupTheme) -> Unit = { _, _ -> },
 ) {
     val storedGroups by privateGroups.groups.collectAsState()
     val tabs =
@@ -99,7 +109,6 @@ internal fun GroupedPrivateTabsPage(
             tabs.map { groupsByTab[it.id] ?: it }.distinctBy { it.id }
         }
 
-    // Keep selections and private group dialogs out of Android saved state.
     var selectedIds by remember(isSelected) { mutableStateOf<Set<String>?>(null) }
     var panel by remember(isSelected) { mutableStateOf<PrivateGroupPanel?>(null) }
     var confirmation by remember(isSelected) { mutableStateOf<PrivateGroupConfirmation?>(null) }
@@ -120,6 +129,24 @@ internal fun GroupedPrivateTabsPage(
         rememberUpdatedState(
             isSelected && selected == null && panel == null && confirmation == null
         )
+
+    LaunchedEffect(isSelected, selected != null) {
+        onSelectModeChanged(isSelected && selected != null)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onSelectModeChanged(false) }
+    }
+
+    LaunchedEffect(isSelected, command) {
+        if (!isSelected || command == null) return@LaunchedEffect
+        when (command) {
+            PrivateTabsCommand.EnterSelectMode -> selectedIds = emptySet()
+            PrivateTabsCommand.SelectAll -> selectedIds = displayedItems.map { it.id }.toSet()
+            PrivateTabsCommand.NewTabGroup -> panel = PrivateGroupPanel.CreateStarter
+        }
+        onCommandConsumed()
+    }
+
     val interactions =
         remember(isSelected, privateGroups) {
             object : ItemInteractionHandler {
@@ -220,12 +247,26 @@ internal fun GroupedPrivateTabsPage(
                                 ),
                         )
                     }
+                    IconButton(
+                        enabled = selectedItems.isNotEmpty(),
+                        onClick = {
+                            val ids = selectedItems.flatMap { it.memberIds() }.distinct()
+                            selectedIds = null
+                            if (ids.isNotEmpty()) {
+                                onCloseSelectedTabs(ids)
+                            }
+                        },
+                    ) {
+                        Icon(
+                            painterResource(iconsR.drawable.mozac_ic_delete_24),
+                            contentDescription =
+                                stringResource(
+                                    R.string.tab_manager_multiselect_menu_item_close_content_description
+                                ),
+                        )
+                    }
                 },
             )
-        } else {
-            TextButton(onClick = { selectedIds = emptySet() }) {
-                Text(stringResource(R.string.tabs_tray_select_tabs))
-            }
         }
 
         TabLayout(
@@ -272,6 +313,11 @@ internal fun GroupedPrivateTabsPage(
         onTabClick = onTabClick,
         onTabClose = onTabClose,
         onAddNewTabToGroup = onAddNewTabToGroup.takeIf { config.homepageAsNewTabEnabled },
+        onCreateStarterGroup = { title, theme ->
+            panel = null
+            dragState = DragProcessingState.COMPLETED
+            onCreateStarterGroup(title, theme)
+        },
         onRequestConfirmation = { confirmation = it },
         onUngroup = ::requestUngroup,
         setPanel = { panel = it },
@@ -319,6 +365,25 @@ internal fun GroupedPrivateTabsPage(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun EmptyPrivateStarterGroupSheet(
+    onCreateStarterGroup: (String, TabGroupTheme) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(Modifier.fillMaxHeight(0.82f).rufoxBottomSheetScrollGuard()) {
+            PrivateGroupForm(initial = newTabGroupForm(emptyList(), suggestedName = "")) { title, theme ->
+                onDismiss()
+                onCreateStarterGroup(title, theme)
+            }
+        }
+    }
+}
+
 @Suppress("LongParameterList", "LongMethod")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -331,6 +396,7 @@ private fun PrivateGroupSheet(
     onTabClick: (TabsTrayItem.Tab) -> Unit,
     onTabClose: (TabsTrayItem.Tab) -> Unit,
     onAddNewTabToGroup: ((String) -> Unit)?,
+    onCreateStarterGroup: (String, TabGroupTheme) -> Unit,
     onRequestConfirmation: (PrivateGroupConfirmation) -> Unit,
     onUngroup: (String) -> Unit,
     setPanel: (PrivateGroupPanel?) -> Unit,
@@ -354,7 +420,7 @@ private fun PrivateGroupSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(Modifier.fillMaxHeight(0.82f)) {
+        Column(Modifier.fillMaxHeight(0.82f).rufoxBottomSheetScrollGuard()) {
             when (currentPanel) {
                 is PrivateGroupPanel.Choose ->
                     AddToTabGroup(
@@ -373,6 +439,11 @@ private fun PrivateGroupSheet(
                         RufoxTabGroupName.fromUrls(currentPanel.ids.mapNotNull { tabsById[it]?.url }).orEmpty()
                     PrivateGroupForm(initial = newTabGroupForm(groups, suggestedName = suggestedName)) { title, theme ->
                         finishGrouping(privateGroups.create(title, theme, currentPanel.ids))
+                    }
+                }
+                PrivateGroupPanel.CreateStarter -> {
+                    PrivateGroupForm(initial = newTabGroupForm(groups, suggestedName = "")) { title, theme ->
+                        onCreateStarterGroup(title, theme)
                     }
                 }
                 is PrivateGroupPanel.Edit -> {
@@ -478,7 +549,7 @@ private fun displayGroups(
 
 @Composable
 private fun PrivateGroupForm(initial: TabGroupFormState, onSave: (String, TabGroupTheme) -> Unit) {
-    var form by remember(initial.tabGroupId) { mutableStateOf(initial) }
+    var form by remember(initial.tabGroupId, initial.name) { mutableStateOf(initial) }
     val defaultTitle =
         stringResource(R.string.create_tab_group_form_default_name, form.nextTabGroupNumber)
     EditTabGroup(

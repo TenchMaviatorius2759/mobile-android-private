@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.tabgroups
 
 import java.util.UUID
@@ -11,11 +7,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import org.mozilla.fenix.tabstray.data.TabGroupTheme
 
-/**
- * Process-only groups for open private tabs. Never pass these groups to TabDataCoordinator or Room.
- * The live ID check also protects against a dialog submitting after a tab has closed.
- */
-internal class PrivateTabGroups(private val livePrivateTabIds: () -> Set<String>) {
+class PrivateTabGroups(private val livePrivateTabIds: () -> Set<String>) {
     private val groupState = MutableStateFlow<List<Group>>(emptyList())
     val groups = groupState.asStateFlow()
 

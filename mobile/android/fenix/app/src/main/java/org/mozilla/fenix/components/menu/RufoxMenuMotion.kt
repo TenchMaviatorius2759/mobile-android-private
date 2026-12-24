@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.components.menu
 
 import android.app.Dialog
@@ -20,11 +16,12 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import org.mozilla.fenix.R
 
 private const val PRIVATE_HOME_MENU_BACKGROUND_ALPHA = 100
+internal const val RUFOX_SHEET_HIDE_FRICTION = 0.06f
+internal const val RUFOX_SHEET_DISMISS_VELOCITY = 1400
 
 internal class RufoxMenuSheetDialog(context: Context, theme: Int) : BottomSheetDialog(context, theme) {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU && event.action == KeyEvent.ACTION_DOWN) {
-            // Holding the hardware key must not keep dismissing and reopening the menu.
             if (event.repeatCount == 0) dismiss()
             return true
         }
@@ -57,7 +54,7 @@ internal fun BottomSheetDialog.prepareRufoxMenuSheet(
     maxWidth: Int,
     fullPeekHeight: Int,
     heightForTopInset: (Int) -> Int,
-    hideFriction: Float,
+    hideFriction: Float = RUFOX_SHEET_HIDE_FRICTION,
     initialInsets: Insets?,
     drawNativeSurface: Boolean = true,
 ): BottomSheetBehavior<View>? {
@@ -74,6 +71,7 @@ internal fun BottomSheetDialog.prepareRufoxMenuSheet(
         skipCollapsed = true
         state = BottomSheetBehavior.STATE_EXPANDED
         this.hideFriction = hideFriction
+        significantVelocityThreshold = RUFOX_SHEET_DISMISS_VELOCITY
     }
 
     ViewCompat.setOnApplyWindowInsetsListener(sheet) { view, insets ->

@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.tabstray.ui.tabstray
 
 import androidx.compose.animation.AnimatedVisibility
@@ -47,6 +43,7 @@ import mozilla.components.compose.draggable.ItemInteractionHandler
 import mozilla.components.compose.draggable.NoOpItemInteractionHandler
 import org.mozilla.fenix.tabgroups.PrivateTabGroups
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
+import org.mozilla.fenix.tabstray.data.TabGroupTheme
 import org.mozilla.fenix.tabstray.data.TabsTrayItem
 import org.mozilla.fenix.tabstray.data.createTab
 import org.mozilla.fenix.tabstray.redux.action.TabGroupAction
@@ -61,6 +58,7 @@ import org.mozilla.fenix.tabstray.ui.syncedtabs.OnTabClick as OnSyncedTabClick
 import org.mozilla.fenix.tabstray.ui.syncedtabs.OnTabCloseClick as OnSyncedTabClose
 import org.mozilla.fenix.tabstray.ui.tabpage.ContainerTabsPage
 import org.mozilla.fenix.tabstray.ui.tabpage.NormalTabsPage
+import org.mozilla.fenix.tabstray.ui.tabpage.PrivateTabsCommand
 import org.mozilla.fenix.tabstray.ui.tabpage.PrivateTabsPage
 import org.mozilla.fenix.tabstray.ui.tabpage.SyncedTabsPage
 import org.mozilla.fenix.tabstray.ui.tabpage.TabGroupsPage
@@ -70,64 +68,6 @@ import org.mozilla.fenix.tabstray.ui.theme.TabManagerThemeProvider
 import org.mozilla.fenix.tabstray.ui.theme.rememberTabTrayModeMotion
 import org.mozilla.fenix.theme.FirefoxTheme
 
-/**
- * Top-level UI for displaying the Tabs Tray feature.
- *
- * @param state The current snapshot of [TabsTrayState].
- * @param snackbarHostState [SnackbarHostState] of this component to read and show [Snackbar]s accordingly.
- * @param modifier The [Modifier] used to style the container of the Tabs Tray UI.
- * @param onAction Invoked to pass upwards a [TabsTrayAction] in response to a UI event.
- * @param onTabPageClick Invoked when the user clicks on the Normal, Private, or Synced tabs page button.
- * @param onTabClose Invoked when the user clicks to close a tab.
- * @param onItemClick Invoked when the user clicks on a tab.
- * @param onItemLongClick Invoked when the user long clicks a tab.
- * @param onInactiveTabsHeaderClick Invoked when the user clicks on the inactive tabs section header.
- * @param onDeleteAllInactiveTabsClick Invoked when the user clicks on the delete all inactive tabs button.
- * @param onInactiveTabsAutoCloseDialogShown Invoked when the inactive tabs auto close dialog is presented to the user.
- * @param onInactiveTabAutoCloseDialogCloseButtonClick Invoked when the user clicks on the inactive tab auto close
- *   dialog's dismiss button.
- * @param onEnableInactiveTabAutoCloseClick Invoked when the user clicks on the inactive tab auto close dialog's enable
- *   button.
- * @param onInactiveTabClick Invoked when the user clicks on an inactive tab.
- * @param onInactiveTabClose Invoked when the user clicks on an inactive tab's close button.
- * @param onSyncedTabClick Invoked when the user clicks on a synced tab.
- * @param onSyncedTabClose Invoked when the user clicks on a synced tab's close button.
- * @param onSignInClick Invoked when an unauthenticated user clicks to sign-in.
- * @param onSaveToCollectionClick Invoked when the user clicks on the save to collection button from the multi select
- *   banner.
- * @param onShareSelectedTabsClick Invoked when the user clicks on the share button from the multi select banner.
- * @param onTabSettingsClick Invoked when the user clicks on the tab settings banner menu item.
- * @param onRecentlyClosedClick Invoked when the user clicks on the recently closed banner menu item.
- * @param onAccountSettingsClick Invoked when the user clicks on the account settings banner menu item.
- * @param onDeleteAllTabsClick Invoked when the user clicks on the close all tabs banner menu item.
- * @param onBookmarkSelectedTabsClick Invoked when the user clicks on the bookmark banner menu item.
- * @param onDeleteSelectedTabsClick Invoked when the user clicks on the close selected tabs banner menu item.
- * @param onForceSelectedTabsAsInactiveClick Invoked when the user clicks on the make inactive banner menu item.
- * @param onTabAutoCloseBannerViewOptionsClick Invoked when the user clicks to view the auto close options.
- * @param onTabsTrayPbmLockedClick Invoked when the user interacts with the lock private browsing mode banner.
- * @param onTabsTrayPbmLockedDismiss Invoked when the user clicks either button on the lock private browsing mode
- *   banner.
- * @param onTabAutoCloseBannerDismiss Invoked when the user clicks to dismiss the auto close banner.
- * @param onTabAutoCloseBannerShown Invoked when the auto close banner has been shown to the user.
- * @param itemInteractionHandler Handles tab interactions such as moves and drag and drop.
- * @param onInactiveTabsCFRShown Invoked when the inactive tabs CFR is displayed.
- * @param onInactiveTabsCFRClick Invoked when the inactive tabs CFR is clicked.
- * @param onInactiveTabsCFRDismiss Invoked when the inactive tabs CFR is dismissed.
- * @param onTabGroupOnboardingDismiss Invoked when the tab group onboarding card is dismissed.
- * @param onTabGroupOnboardingShown Invoked when the tab group onboarding card is shown to the user.
- * @param onOpenNewNormalTabClicked Invoked when the fab is clicked in [Page.NormalTabs].
- * @param onOpenNewPrivateTabClicked Invoked when the fab is clicked in [Page.PrivateTabs].
- * @param onSyncedTabsFabClicked Invoked when the fab is clicked in [Page.SyncedTabs].
- * @param onUnlockPbmClick Invoked when user clicks on the Unlock button.
- * @param onShareTabGroupClick Invoked when the user clicks to share a tab group.
- * @param trackersBlockedCount The number of trackers blocked to display in the footer card.
- * @param privateTabGroups In-memory groups used only on the private tabs page.
- * @param onClosePrivateGroupTabs Removes the live private tabs of a group.
- * @param onAddNewPrivateTabToGroup Opens a private tab in a private group.
- * @param onMovePrivateTabs Reorders live private tabs without touching saved groups.
- * @param onManageContainers Opens the existing container settings.
- * @param onPrivacyReportTapped Invoked when the trackers blocked pill is tapped.
- */
 @Suppress("LongMethod", "LongParameterList")
 @Composable
 internal fun TabsTray(
@@ -179,12 +119,23 @@ internal fun TabsTray(
     onManageContainers: () -> Unit = {},
     privateTabGroups: PrivateTabGroups? = null,
     onClosePrivateGroupTabs: (String) -> Unit = {},
+    onCloseSelectedPrivateTabs: (List<String>) -> Unit = {},
     onAddNewPrivateTabToGroup: (String) -> Unit = {},
+    onCreatePrivateStarterGroup: (String, TabGroupTheme) -> Unit = { _, _ -> },
     onMovePrivateTabs: (List<String>, List<String>, Boolean) -> Unit = { _, _, _ -> },
 ) {
     val shouldShowTabGroupsPage = state.config.tabGroupsEnabled
     val motion = LocalTabTrayModeMotion.current ?: rememberTabTrayModeMotion(state)
     val pagerState = motion.pagerState
+    var isPrivateSelectMode by remember { mutableStateOf(false) }
+    var privateCommand by remember { mutableStateOf<PrivateTabsCommand?>(null) }
+
+    LaunchedEffect(state.selectedPage) {
+        if (state.selectedPage != Page.PrivateTabs) {
+            isPrivateSelectMode = false
+            privateCommand = null
+        }
+    }
 
     LaunchedEffect(state.selectedPage, shouldShowTabGroupsPage, motion.enabled) {
         val target = Page.pageToPosition(
@@ -213,7 +164,6 @@ internal fun TabsTray(
             }
     }
 
-    // The blur covers only the floating toolbar: from its top edge down to the bottom of the screen.
     var toolbarTop by remember { mutableFloatStateOf(Float.NaN) }
     var contentBottom by remember { mutableFloatStateOf(Float.NaN) }
     val density = LocalDensity.current
@@ -235,31 +185,37 @@ internal fun TabsTray(
             )
         },
         topBar = {
-            TabsTrayBanner(
-                state = state,
-                onAction = onAction,
-                onTabPageIndicatorClicked = onTabPageClick,
-                onSaveToCollectionClick = onSaveToCollectionClick,
-                onShareSelectedTabsClick = onShareSelectedTabsClick,
-                onDeleteSelectedTabsClick = onDeleteSelectedTabsClick,
-                onBookmarkSelectedTabsClick = onBookmarkSelectedTabsClick,
-                onForceSelectedTabsAsInactiveClick = onForceSelectedTabsAsInactiveClick,
-                onTabAutoCloseBannerViewOptionsClick = onTabAutoCloseBannerViewOptionsClick,
-                onTabsTrayPbmLockedClick = onTabsTrayPbmLockedClick,
-                onTabsTrayPbmLockedDismiss = onTabsTrayPbmLockedDismiss,
-                onTabAutoCloseBannerDismiss = onTabAutoCloseBannerDismiss,
-                onTabAutoCloseBannerShown = onTabAutoCloseBannerShown,
-            )
+            if (!isPrivateSelectMode) {
+                TabsTrayBanner(
+                    state = state,
+                    onAction = onAction,
+                    onTabPageIndicatorClicked = onTabPageClick,
+                    onSaveToCollectionClick = onSaveToCollectionClick,
+                    onShareSelectedTabsClick = onShareSelectedTabsClick,
+                    onDeleteSelectedTabsClick = onDeleteSelectedTabsClick,
+                    onBookmarkSelectedTabsClick = onBookmarkSelectedTabsClick,
+                    onForceSelectedTabsAsInactiveClick = onForceSelectedTabsAsInactiveClick,
+                    onTabAutoCloseBannerViewOptionsClick = onTabAutoCloseBannerViewOptionsClick,
+                    onTabsTrayPbmLockedClick = onTabsTrayPbmLockedClick,
+                    onTabsTrayPbmLockedDismiss = onTabsTrayPbmLockedDismiss,
+                    onTabAutoCloseBannerDismiss = onTabAutoCloseBannerDismiss,
+                    onTabAutoCloseBannerShown = onTabAutoCloseBannerShown,
+                )
+            }
         },
         floatingActionButton = {
             TabManagerFloatingToolbar(
                 state = state,
+                isPrivateSelectMode = isPrivateSelectMode,
                 modifier =
                     Modifier.onGloballyPositioned { coordinates ->
                         toolbarTop =
                             if (coordinates.size.height == 0) Float.NaN else coordinates.positionInWindow().y
                     },
                 onAction = onAction,
+                onPrivateEnterSelectMode = { privateCommand = PrivateTabsCommand.EnterSelectMode },
+                onPrivateSelectAll = { privateCommand = PrivateTabsCommand.SelectAll },
+                onPrivateNewTabGroup = { privateCommand = PrivateTabsCommand.NewTabGroup },
                 onOpenNewNormalTabClicked = onOpenNewNormalTabClicked,
                 onOpenNewPrivateTabClicked = onOpenNewPrivateTabClicked,
                 onSyncedTabsFabClicked = onSyncedTabsFabClicked,
@@ -287,7 +243,7 @@ internal fun TabsTray(
                 HorizontalPager(
                     modifier = Modifier.fillMaxSize(),
                     state = pagerState,
-                    userScrollEnabled = state.mode is TabsTrayState.Mode.Normal,
+                    userScrollEnabled = state.mode is TabsTrayState.Mode.Normal && !isPrivateSelectMode,
                 ) { position ->
                     when (Page.positionToPage(position, shouldShowTabGroupsPage)) {
                         Page.NormalTabs -> {
@@ -360,8 +316,13 @@ internal fun TabsTray(
                                 onUnlockPbmClick = onUnlockPbmClick,
                                 groups = privateTabGroups,
                                 isSelected = state.selectedPage == Page.PrivateTabs,
+                                command = privateCommand,
+                                onCommandConsumed = { privateCommand = null },
+                                onSelectModeChanged = { isPrivateSelectMode = it },
                                 onCloseGroupTabs = onClosePrivateGroupTabs,
+                                onCloseSelectedTabs = onCloseSelectedPrivateTabs,
                                 onAddNewTabToGroup = onAddNewPrivateTabToGroup,
+                                onCreateStarterGroup = onCreatePrivateStarterGroup,
                                 onMovePrivateTabs = onMovePrivateTabs,
                             )
                         }
@@ -549,7 +510,6 @@ private class TabsTrayStateParameterProvider : PreviewParameterProvider<TabsTray
     val tabs = generateFakeTabsList()
     override val values =
         sequenceOf(
-            // TabsTray Preview
             TabsTrayPreviewModel(
                 displayTabsInGrid = false,
                 selectedTabId = tabs[0].id,
@@ -561,35 +521,29 @@ private class TabsTrayStateParameterProvider : PreviewParameterProvider<TabsTray
                     ),
                 syncedTabs = generateFakeSyncedTabsList(),
             ),
-            // TabsTray MultiSelect Preview
             TabsTrayPreviewModel(
                 selectedTabId = tabs[0].id,
                 mode = TabsTrayState.Mode.Select(tabs.take(4).toSet()),
                 normalTabs = tabs,
             ),
-            // TabsTray Inactive Tabs Preview
             TabsTrayPreviewModel(
                 normalTabs = generateFakeTabsList(tabCount = 3),
                 inactiveTabs = generateFakeTabsList(),
                 inactiveTabsExpanded = true,
                 showInactiveTabsAutoCloseDialog = true,
             ),
-            // TabsTray Private Tabs Preview
             TabsTrayPreviewModel(
                 selectedPage = Page.PrivateTabs,
                 privateTabs = generateFakeTabsList(isPrivate = true),
             ),
-            // TabsTray Synced Tab Preview
             TabsTrayPreviewModel(
                 selectedPage = Page.SyncedTabs,
                 syncedTabs = generateFakeSyncedTabsList(deviceCount = 3),
             ),
-            // TabsTray AutoClose Banner Preview
             TabsTrayPreviewModel(
                 normalTabs = generateFakeTabsList(),
                 showTabAutoCloseBanner = true,
             ),
-            // TabsTray Locked Preview
             TabsTrayPreviewModel(
                 privateTabs = generateFakeTabsList(isPrivate = true),
                 selectedPage = Page.PrivateTabs,
@@ -598,10 +552,6 @@ private class TabsTrayStateParameterProvider : PreviewParameterProvider<TabsTray
         )
 }
 
-/**
- * This model is necessary because the [TabsTrayPreview] Composable requires inputs for multiple classes in order to
- * preview all cases.
- */
 private data class TabsTrayPreviewModel(
     val displayTabsInGrid: Boolean = true,
     val selectedPage: Page = Page.NormalTabs,

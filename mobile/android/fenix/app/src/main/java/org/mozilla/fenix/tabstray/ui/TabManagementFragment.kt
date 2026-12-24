@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.tabstray.ui
 
 import android.content.Intent
@@ -82,6 +78,7 @@ import org.mozilla.fenix.GleanMetrics.PrivateBrowsingLocked
 import org.mozilla.fenix.GleanMetrics.TabsTray
 import org.mozilla.fenix.HomeActivity
 import org.mozilla.fenix.R
+import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.components.share.CacheHelper
 import org.mozilla.fenix.compose.navigation.BottomSheetSceneStrategy
@@ -148,7 +145,6 @@ import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.utils.getSnackbarTimeout
 import org.mozilla.fenix.utils.getTabClosedSnackbarTimeout
 
-/** The fullscreen fragment for displaying the tabs management UI. */
 @Suppress("TooManyFunctions", "LargeClass")
 class TabManagementFragment : Fragment() {
 
@@ -333,7 +329,6 @@ class TabManagementFragment : Fragment() {
                     }
                 }
 
-                // When the TabTray is hidden by an action, if a new tab is being selected, navigate to it.
                 LaunchedEffect(tabTrayVisibilityState.currentState) {
                     tabSelectedState.value?.let {
                         if (!tabTrayVisibilityState.currentState) {
@@ -342,13 +337,6 @@ class TabManagementFragment : Fragment() {
                     }
                 }
 
-                // The TabManagementFragment theme changes independently of browsing mode, so we have
-                // opted out of StatusBarColorManager and must manually manage our system bar colors.
-                // Note that when edge-to-edge is enabled, these helpers are still needed to update the
-                // icon/text color via isAppearanceLightStatusBars, and when edge-to-edge is disabled
-                // they also set the bar background colors.
-                // Note: We prefer DisposableEffect over LaunchedEffect here because it is synchronous
-                // and avoids a flicker where statusbar and toolbar don't match.
                 DisposableEffect(statusBarColor, navigationBarColor) {
                     val window = activity?.window
                     window?.setStatusBarTheme(statusBarColor.toArgb())
@@ -687,7 +675,9 @@ class TabManagementFragment : Fragment() {
             onManageContainers = { findNavController().navigate(R.id.rufoxContainersFragment) },
             privateTabGroups = requireComponents.privateTabGroups,
             onClosePrivateGroupTabs = ::closePrivateGroupTabs,
+            onCloseSelectedPrivateTabs = ::closePrivateTabs,
             onAddNewPrivateTabToGroup = ::addNewPrivateTabToGroup,
+            onCreatePrivateStarterGroup = ::createPrivateStarterGroup,
             onMovePrivateTabs = ::movePrivateTabs,
         )
     }
@@ -716,6 +706,7 @@ class TabManagementFragment : Fragment() {
             }
             if (ready != null && !components.appStore.state.isPrivateScreenLocked) {
                 groups.addToGroup(groupId, setOf(tabId))
+                (activity as? HomeActivity)?.browsingModeManager?.mode = BrowsingMode.Private
                 tabManagerController.handleNavigateToHome()
             }
         }
@@ -729,9 +720,30 @@ class TabManagementFragment : Fragment() {
         }
     }
 
+    private fun closePrivateTabs(ids: List<String>) {
+        if (requireComponents.appStore.state.isPrivateScreenLocked || ids.isEmpty()) return
+        requireComponents.useCases.tabsUseCases.removeTabs(ids)
+    }
+
+    private fun createPrivateStarterGroup(title: String, theme: TabGroupTheme) {
+        val components = requireComponents
+        if (components.appStore.state.isPrivateScreenLocked) return
+        val tabId = components.useCases.fenixBrowserUseCases.addNewHomepageTab(private = true)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ready = withTimeoutOrNull(2_000) {
+                components.core.store.stateFlow.first { state ->
+                    state.tabs.any { it.id == tabId && it.content.private }
+                }
+            }
+            if (ready != null && !components.appStore.state.isPrivateScreenLocked) {
+                components.privateTabGroups.create(title, theme, setOf(tabId))
+                (activity as? HomeActivity)?.browsingModeManager?.mode = BrowsingMode.Private
+                tabManagerController.handleNavigateToHome()
+            }
+        }
+    }
+
     private fun handleItemClick(item: TabsTrayItem, handleTabClick: (TabsTrayItem.Tab) -> Unit) {
-        // Either start the transition animation and delay the click handling
-        // until it is complete, or directly proceed.
         when (item) {
             is TabsTrayItem.Tab -> handleTabClick(item)
 
@@ -855,12 +867,6 @@ class TabManagementFragment : Fragment() {
         return baseState.withStorageUpdate(storageUpdate = tabStorageUpdate)
     }
 
-    /**
-     * @param tab: TabsTrayItem
-     *
-     * This method performs the tab click handling. Separate from onTabClick() in that an animation may play prior to
-     * handling the user action.
-     */
     private fun performTabClick(tab: TabsTrayItem.Tab) {
         tabManagerCfrController.maybeMarkTabSwipeCfrReady(tab)
 
@@ -874,8 +880,6 @@ class TabManagementFragment : Fragment() {
         group: TabsTrayItem.TabGroup,
         @ColorInt dotColor: Int,
     ) {
-        // ColorOS-based devices render the system share sheet's content-preview image as a
-        // large graphic rather than a small icon, so we omit the thumbnail on these devices.
         if (isColorOsBasedDevice) {
             tabManagerController.handleShareTabGroupClicked(group, dotColor, thumbnailUri = null)
             return
@@ -905,7 +909,6 @@ class TabManagementFragment : Fragment() {
         }
     }
 
-    /** Whether this device runs a ColorOS-based OS. */
     private val isColorOsBasedDevice: Boolean
         get() = BuildManufacturerChecker().let { it.isOppo() || it.isOnePlus() || it.isRealme() }
 
@@ -1070,7 +1073,6 @@ class TabManagementFragment : Fragment() {
         }
     }
 
-    /** Sends [action] to the tabs tray and offers to undo closing a tab group, as Chrome does. */
     private fun dispatchTrayAction(action: TabsTrayAction) {
         val previousTabId = requireComponents.core.store.state.selectedTabId
         tabsTrayStore.dispatch(action)
@@ -1094,7 +1096,6 @@ class TabManagementFragment : Fragment() {
         }
     }
 
-    /** Reopens the group outside the fragment's lifetime, so dismissing the tray can't cancel it. */
     private fun TabDataCoordinator.openTabGroupLater(groupId: String, previousTabId: String?) {
         CoroutineScope(Dispatchers.Default).launch {
             openTabGroup(tabGroupId = groupId)
@@ -1183,24 +1184,12 @@ class TabManagementFragment : Fragment() {
         navControllerProvider.getNavController(this).navigate(TabManagementFragmentDirections.actionGlobalHome())
     }
 
-    /**
-     * Dismisses the Tab Manager.
-     *
-     * @param navController [NavController] used to perform the navigation action.
-     */
     @VisibleForTesting
     internal fun dismissTabManager(navController: NavController = findNavController()) {
-        // This should always be the last thing we do because nothing (e.g. telemetry)
-        // is guaranteed after that.
         recordBreadcrumb("TabManagementFragment dismissTabManager")
         navController.popBackStack()
     }
 
-    /**
-     * Records a breadcrumb for crash reporting.
-     *
-     * @param message The message to record.
-     */
     @VisibleForTesting
     internal fun recordBreadcrumb(message: String) {
         context?.components?.analytics?.crashReporter?.recordCrashBreadcrumb(Breadcrumb(message = message))
@@ -1214,7 +1203,7 @@ class TabManagementFragment : Fragment() {
             when {
                 isNewCollection -> R.string.create_collection_tabs_saved_new_collection_2
                 tabSize == 1 -> R.string.create_collection_tab_saved_2
-                else -> return // Don't show snackbar for multiple tabs
+                else -> return
             }
         lifecycleScope.launch {
             snackbarHostState.displaySnackbar(
@@ -1268,7 +1257,6 @@ class TabManagementFragment : Fragment() {
         }
     }
 
-    /** This can only turn the feature ON and should not handle turning the feature OFF. */
     private fun onTabsTrayPbmLockedClick(
         navControllerProvider: NavControllerProvider = DefaultNavControllerProvider()
     ) {
@@ -1314,13 +1302,6 @@ class TabManagementFragment : Fragment() {
         tabManagerInteractor.onTabPageClicked(Page.PrivateTabs)
     }
 
-    /**
-     * @param selectedPage: The currently selected [TabsTray] [Page]
-     * @param mode: The current [TabsTrayState] operating mode
-     * @param tabState: The selected [TabsTrayItem.Tab] The TabsTray transition animation should be performed if enabled
-     *   in settings, if the selected tab is on the current active tab page, and the current TabsTray mode is the
-     *   default (normal) mode (e.g., not a special select mode).
-     */
     internal fun shouldPerformTransitionAnimation(
         selectedPage: Page,
         mode: TabsTrayState.Mode,
@@ -1331,12 +1312,6 @@ class TabManagementFragment : Fragment() {
             mode is TabsTrayState.Mode.Normal
     }
 
-    /**
-     * @param selectedPage: The selected [TabsTray] [Page]
-     * @param tabState: The selected [TabsTrayItem.Tab]
-     *
-     * Returns true if the current tab is visible on the selected page.
-     */
     private fun tabMatchesPage(selectedPage: Page, tabState: TabsTrayItem.Tab?): Boolean {
         if (tabState == null) return false
         if (tabState.private) return selectedPage == Page.PrivateTabs
@@ -1345,19 +1320,6 @@ class TabManagementFragment : Fragment() {
         return selectedPage == (if (inContainer) Page.Containers else Page.NormalTabs)
     }
 
-    /**
-     * Determines whether the Lock Private Browsing Mode banner should be shown.
-     *
-     * The banner is shown only when all of the following conditions are met:
-     * - The app is currently in private browsing mode
-     * - There are existing private tabs open
-     * - Biometric hardware is available on the device
-     * - The user has not already enabled the private browsing lock
-     * - The user has not already dismissed or acknowledged the Pbm banner from tabs tray
-     *
-     * We only want to show the banner when the feature is available, applicable, and relevant to the current user
-     * context.
-     */
     @VisibleForTesting
     internal fun shouldShowLockPbmBanner(
         isPrivateMode: Boolean,
@@ -1376,7 +1338,6 @@ class TabManagementFragment : Fragment() {
     }
 }
 
-/** Resolves every [TabGroupTheme]'s primary color to an ARGB [Int]. */
 @Composable
 private fun tabGroupDotColors(): Map<TabGroupTheme, Int> {
     val colors = mutableMapOf<TabGroupTheme, Int>()

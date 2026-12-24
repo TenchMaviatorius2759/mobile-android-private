@@ -1,17 +1,15 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.utils
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
@@ -22,36 +20,48 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 
-/** Springs of Material 3 Expressive: quick to react, with a slight bounce when let go. */
 internal object RufoxMotion {
-    /** Fast spatial movement, such as a pressed element shrinking. */
-    fun <T> fastSpatial() = spring<T>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium)
+    val EaseOut = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-    /** Default spatial movement, such as an element moving to a new place. */
-    fun <T> defaultSpatial() = spring<T>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+    fun <T> fastSpatial() =
+        spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = FAST_SPATIAL_STIFFNESS)
 
-    /** Effects with no bounce, such as colour and opacity. */
-    fun <T> effects() = spring<T>(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)
+    fun <T> defaultSpatial() =
+        spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = DEFAULT_SPATIAL_STIFFNESS)
+
+    fun <T> sheetSpatial() =
+        spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = SHEET_SPATIAL_STIFFNESS)
+
+    fun <T> fastEffects() = tween<T>(durationMillis = FAST_EFFECT_MS, easing = EaseOut)
+
+    fun <T> effects() = tween<T>(durationMillis = EFFECT_MS, easing = EaseOut)
+
+    fun <T> defaultEffects() = tween<T>(durationMillis = DEFAULT_EFFECT_MS, easing = EaseOut)
+
+    fun <T> exitEffects() = tween<T>(durationMillis = EXIT_EFFECT_MS, easing = EaseOut)
+
+    private const val FAST_SPATIAL_STIFFNESS = 600f
+    private const val DEFAULT_SPATIAL_STIFFNESS = 380f
+    private const val SHEET_SPATIAL_STIFFNESS = 280f
+    private const val FAST_EFFECT_MS = 150
+    private const val EFFECT_MS = 200
+    private const val DEFAULT_EFFECT_MS = 250
+    private const val EXIT_EFFECT_MS = 150
 }
 
-private const val PRESSED_SCALE = 0.95f
+private const val PRESSED_SCALE = 0.96f
+private const val MIN_PRESSED_SCALE = 0.94f
 
-/**
- * Shrinks the element a little while it is pressed and lets it spring back when released, as
- * buttons and cards do in Material 3 Expressive.
- *
- * @param interactionSource The interaction source of the clickable element.
- * @param pressedScale How small the element gets while pressed.
- */
 @Composable
 internal fun Modifier.rufoxPressScale(
     interactionSource: InteractionSource,
     pressedScale: Float = PRESSED_SCALE,
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
+    val clampedScale = pressedScale.coerceIn(MIN_PRESSED_SCALE, 1f)
     val scale by animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = RufoxMotion.fastSpatial(),
+        targetValue = if (pressed) clampedScale else 1f,
+        animationSpec = RufoxMotion.fastEffects(),
         label = "pressScale",
     )
     return graphicsLayer {
@@ -60,13 +70,6 @@ internal fun Modifier.rufoxPressScale(
     }
 }
 
-/**
- * The corner radius of a shape that squares up while pressed, as Material 3 Expressive buttons do.
- *
- * @param interactionSource The interaction source of the clickable element.
- * @param rest The radius when not pressed.
- * @param pressed The radius while pressed.
- */
 @Composable
 internal fun rememberPressedCorner(interactionSource: InteractionSource, rest: Dp, pressed: Dp): State<Dp> {
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -77,10 +80,6 @@ internal fun rememberPressedCorner(interactionSource: InteractionSource, rest: D
     )
 }
 
-/**
- * Sets [pressed] while a finger is down on the element, without taking the touch from its own
- * gesture handling. For elements whose gestures don't report presses through an interaction source.
- */
 internal fun Modifier.observePress(pressed: MutableState<Boolean>): Modifier =
     pointerInput(pressed) {
         awaitEachGesture {
@@ -96,16 +95,12 @@ internal fun Modifier.observePress(pressed: MutableState<Boolean>): Modifier =
         }
     }
 
-/**
- * The scale of an element that shrinks while [pressed] and springs back when released.
- *
- * @param pressed Whether the element is pressed.
- * @param pressedScale How small the element gets while pressed.
- */
 @Composable
-internal fun rememberPressScale(pressed: Boolean, pressedScale: Float = PRESSED_SCALE): State<Float> =
-    animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = RufoxMotion.fastSpatial(),
+internal fun rememberPressScale(pressed: Boolean, pressedScale: Float = PRESSED_SCALE): State<Float> {
+    val clampedScale = pressedScale.coerceIn(MIN_PRESSED_SCALE, 1f)
+    return animateFloatAsState(
+        targetValue = if (pressed) clampedScale else 1f,
+        animationSpec = RufoxMotion.fastEffects(),
         label = "pressScale",
     )
+}

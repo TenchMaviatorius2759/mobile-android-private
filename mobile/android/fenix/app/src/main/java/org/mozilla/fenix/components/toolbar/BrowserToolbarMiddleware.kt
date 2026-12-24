@@ -1,13 +1,10 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.components.toolbar
 
 import android.content.Context
 import android.os.Build
 import android.text.TextUtils
 import androidx.annotation.VisibleForTesting
+import androidx.compose.ui.graphics.toArgb
 import androidx.navigation.NavController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +21,6 @@ import kotlinx.coroutines.withContext
 import mozilla.components.browser.state.action.ContentAction
 import mozilla.components.browser.state.action.EngineAction
 import mozilla.components.browser.state.search.SearchEngine
-import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.SecurityInfo
@@ -150,8 +146,10 @@ import org.mozilla.fenix.components.toolbar.DisplayActions.TranslateClicked
 import org.mozilla.fenix.components.toolbar.PageEndActionsInteractions.ReaderModeClicked
 import org.mozilla.fenix.components.toolbar.PageOriginInteractions.OriginClicked
 import org.mozilla.fenix.components.toolbar.TabCounterInteractions.AddNewPrivateTab
+import org.mozilla.fenix.containers.RufoxContainers
 import org.mozilla.fenix.containers.rufoxContainerContextId
 import org.mozilla.fenix.containers.rufoxCountableTabs
+import org.mozilla.fenix.containers.rufoxTabsInSameScope
 import org.mozilla.fenix.components.toolbar.TabCounterInteractions.AddNewTab
 import org.mozilla.fenix.components.toolbar.TabCounterInteractions.CloseCurrentTab
 import org.mozilla.fenix.components.toolbar.TabCounterInteractions.TabCounterClicked
@@ -239,6 +237,7 @@ internal sealed class PageEndActionsInteractions(override val source: Source) : 
     data object RufoxTranslateLongClicked : PageEndActionsInteractions(Source.AddressBar.PageEnd)
     data object RufoxNeverTranslateSiteClicked : PageEndActionsInteractions(Source.AddressBar.PageEnd)
     data class RufoxTranslatorPicked(val providerId: String) : PageEndActionsInteractions(Source.AddressBar.PageEnd)
+    data object RufoxContainerBadgeClicked : PageEndActionsInteractions(Source.AddressBar.PageEnd)
 }
 
 internal object BrowserToolbarTestTags {
@@ -249,38 +248,6 @@ internal object BrowserToolbarTestTags {
     const val SITE_INFO_TRACKING_PROTECTION_OFF = "browser.toolbar.site.info.tracking.protection.off"
 }
 
-/**
- * [Middleware] responsible for configuring and handling interactions with the composable toolbar.
- *
- * @param uiContext [Context] used for various system interactions.
- * @param appStore [AppStore] allowing to integrate with other features of the applications.
- * @param browserScreenStore [BrowserScreenStore] used for integration with other browser screen functionalities.
- * @param browserStore [BrowserStore] to sync from.
- * @param ipProtectionStore [IPProtectionStore] to observe IP protection proxy status.
- * @param permissionsStorage [SitePermissionsStorage] to find currently selected tab site permissions.
- * @param bookmarksStorage [BookmarksStorage] to read and write bookmark data related to the current site.
- * @param trackingProtectionUseCases [TrackingProtectionUseCases] allowing to query tracking protection data of the
- *   current tab.
- * @param useCases [UseCases] helping this integrate with other features of the applications.
- * @param sessionUseCases [SessionUseCases] for interacting with the current session.
- * @param shareUseCases [ShareUseCases] for sharing content via the system share sheet or the in-app [ShareFragment].
- * @param nimbusComponents [NimbusComponents] used for accessing Nimbus events to use in telemetry.
- * @param clipboard [ClipboardHandler] to use for reading from device's clipboard.
- * @param publicSuffixList [PublicSuffixList] used to obtain the base domain of the current site.
- * @param settings [Settings] for accessing user preferences.
- * @param summarizationFeatureSettings Web content summarization settings.
- * @param translationsFeatureSettings Web content translations availability status.
- * @param listenSettings Listen to Page availability status.
- * @param navController [NavController] to use for navigating to other in-app destinations.
- * @param summarizationNavigator [SummarizationNavigator] used to navigate to the summarization screen.
- * @param browsingModeManager [BrowsingModeManager] for querying the current browsing mode.
- * @param readerModeController [ReaderModeController] for showing or hiding the reader view UX.
- * @param thumbnailsFeature [BrowserThumbnails] for requesting screenshots of the current tab.
- * @param isWideScreen Callback for checking if the screen is wide.
- * @param isTallScreen Callback for checking if the screen is tall.
- * @param scope [CoroutineScope] used for running long running operations in background.
- * @param ioDispatcher [CoroutineDispatcher] to use for IO operations.
- */
 @Suppress("LargeClass", "LongParameterList", "TooManyFunctions")
 class BrowserToolbarMiddleware(
     private val uiContext: Context,
@@ -352,6 +319,7 @@ class BrowserToolbarMiddleware(
                 observeIPProtectionUpdates(store)
                 observeTabReloadCoverUpdates(store)
                 observeListenToPageUpdates(store)
+                observeContainerUpdates(store)
             }
 
             is StartPageActions.SiteInfoClicked -> {
@@ -414,7 +382,7 @@ class BrowserToolbarMiddleware(
             }
             is CloseCurrentTab -> {
                 browserStore.state.selectedTab?.let { selectedTab ->
-                    val isLastTab = browserStore.state.getNormalOrPrivateTabs(selectedTab.content.private).size == 1
+                    val isLastTab = browserStore.state.rufoxTabsInSameScope(selectedTab).size == 1
 
                     if (!isLastTab) {
                         useCases.tabsUseCases.removeTab(selectedTab.id, selectParentIfExists = true)
@@ -479,11 +447,6 @@ class BrowserToolbarMiddleware(
                     clipboard.text = url
                 }
 
-                // Android 13+ shows by default a popup for copied text.
-                // Avoid overlapping popups informing the user when the URL is copied to the clipboard.
-                // and only show our snackbar when Android will not show an indication by default.
-                // See
-                // https://developer.android.com/develop/ui/views/touch-and-input/copy-paste#duplicate-notifications).
                 if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
                     appStore.dispatch(URLCopiedToClipboard)
                 }
@@ -537,8 +500,6 @@ class BrowserToolbarMiddleware(
                     when {
                         settings.enableHomepageAsNewTab -> browserStore.dispatch(EngineAction.GoBackAction(it.id))
                         it.hasUrlOfAHomeScreenStory() -> {
-                            // First attempting to go back to the existing home fragment
-                            // to preserve its scroll position.
                             val popToExistingHomeFragment = navController.popBackStack(R.id.homeFragment, false)
                             if (!popToExistingHomeFragment) {
                                 navController.nav(
@@ -548,8 +509,6 @@ class BrowserToolbarMiddleware(
                             }
                         }
                         it.hasUrlOfAStoriesScreenStory() -> {
-                            // First attempting to go back to the existing stories fragment
-                            // to preserve its scroll position.
                             val popToExistingStoriesFragment = navController.popBackStack(R.id.storiesFragment, false)
                             if (!popToExistingStoriesFragment) {
                                 navController.nav(
@@ -620,6 +579,16 @@ class BrowserToolbarMiddleware(
                     RufoxTranslationProvider.fromId(action.providerId),
                 )
                 updateEndPageActions(store)
+                next(action)
+            }
+
+            is PageEndActionsInteractions.RufoxContainerBadgeClicked -> {
+                navController.nav(
+                    R.id.browserFragment,
+                    BrowserFragmentDirections.actionGlobalTabManagementFragment(
+                        page = Page.Containers,
+                    ),
+                )
                 next(action)
             }
 
@@ -835,10 +804,6 @@ class BrowserToolbarMiddleware(
     private fun updateEndPageActions(store: Store<BrowserToolbarState, BrowserToolbarAction>) =
         store.dispatch(PageActionsEndUpdated(buildEndPageActions()))
 
-    /**
-     * Devices wider than 600dp:
-     * - The navigation buttons (forward, back, and refresh) are always shown on the left side of the address bar.
-     */
     private fun buildStartBrowserActions(): List<Action> {
         val isWideScreen = isWideScreen()
 
@@ -857,12 +822,15 @@ class BrowserToolbarMiddleware(
 
     private fun buildEndPageActions(): List<Action> {
         val isWideScreen = isWideScreen()
-        val showStop = !isWideScreen && browserStore.state.selectedTab?.content?.loading == true
+        val selectedTab = browserStore.state.selectedTab
+        val container = selectedTab?.let { RufoxContainers.find(it.contextId) }
+        val showStop = !isWideScreen && selectedTab?.content?.loading == true
         val tabStripEnabled = settings.isTabStripEnabled
         val simpleShortcut = ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey)
         val shareShortcutEnabled = simpleShortcut == ShortcutType.SHARE
 
-        return listOf(
+        val actions =
+            listOf(
                 ToolbarActionConfig(ToolbarAction.RufoxStop) { showStop },
                 ToolbarActionConfig(ToolbarAction.RufoxTranslate) {
                     !showStop &&
@@ -872,12 +840,24 @@ class BrowserToolbarMiddleware(
                     isWideScreen && !tabStripEnabled && !shareShortcutEnabled
                 },
             )
-            .filter { config ->
-                config.isVisible()
-            }
-            .map { config ->
-                buildAction(config.action, Source.AddressBar.PageEnd)
-            }
+                .filter { config ->
+                    config.isVisible()
+                }
+                .map { config ->
+                    buildAction(config.action, Source.AddressBar.PageEnd)
+                }
+
+        if (container == null) return actions
+        val name = container.name(uiContext)
+        val badge =
+            Action.ContainerBadgeAction(
+                drawableResId = container.icon,
+                label = name,
+                colorArgb = container.color.toArgb(),
+                contentDescription = uiContext.getString(R.string.rufox_container_badge_description, name),
+                onClick = PageEndActionsInteractions.RufoxContainerBadgeClicked,
+            )
+        return listOf(badge) + actions
     }
 
     private suspend fun buildEndBrowserActions(): List<Action> {
@@ -910,7 +890,6 @@ class BrowserToolbarMiddleware(
                     isShortcut = it.isShortcut,
                 )
             }
-        // Rufox: the tab counter and "+" become one button group, the counter first.
         val plus = visible.indexOfFirst { it.action == ToolbarAction.NewTab }
         val counter = visible.indexOfFirst { it.action == ToolbarAction.TabCounter }
         if (plus == -1 || counter == -1) return built
@@ -920,18 +899,6 @@ class BrowserToolbarMiddleware(
             .also { it.add(minOf(plus, counter), group) }
     }
 
-    /**
-     * - Devices taller than 480dp:
-     *     - The navigation bar is always shown (if the user enabled it).
-     *
-     * - Devices shorter than 480dp:
-     *     - The navigation bar is hidden (even if the user enabled it).
-     *     - The toolbar redesign customization option is also hidden.
-     *
-     *   Devices wider than 600dp:
-     *     - The navigation bar is hidden. (even If user enabled it)
-     *     - The toolbar redesign customization option is also hidden.
-     */
     private suspend fun buildNavigationActions(): List<Action> {
         val isWideWindow = isWideScreen()
         val isTallWindow = isTallScreen()
@@ -997,11 +964,6 @@ class BrowserToolbarMiddleware(
 
     private fun buildProgressBar(progress: Int = 0) = ProgressBarConfig(progress)
 
-    /**
-     * These items live in the tab counter's long-press popup. Switching between normal and private mode
-     * recreates the activity right away, and doing that inside the popup's click left the popup on
-     * screen over a toolbar that no longer reacted. Waiting a moment lets the popup close first.
-     */
     private fun openNewTabAfterMenuCloses(browsingMode: BrowsingMode) {
         scope.launch(Dispatchers.Main) {
             delay(MENU_CLOSE_DELAY_MS)
@@ -1077,8 +1039,6 @@ class BrowserToolbarMiddleware(
 
     private fun observeIPProtectionUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         ipProtectionStore.observeWhileActive {
-            // Includes proxyActivation so start page actions rebuild once the pending pill
-            // animation is consumed (ProxyActivationShown), dropping the pill again.
             distinctUntilChangedBy { it.proxyStatus to it.proxyActivation }
                 .collect {
                     updateStartPageActions(store)
@@ -1101,7 +1061,6 @@ class BrowserToolbarMiddleware(
         }
     }
 
-    // Rufox: "site.ru" in place of "https://www.site.ru/long/path?query", the registrable domain still highlighted.
     private fun rufoxDisplayHost(url: CharSequence): CharSequence? {
         val text = url.toString()
         val host = hostOf(text) ?: return null
@@ -1119,7 +1078,6 @@ class BrowserToolbarMiddleware(
 
         val baseDisplayUrl = url?.let { originalUrl ->
             if (originalUrl.toString() == ABOUT_HOME_URL) {
-                // Default to showing the toolbar hint when the URL is ABOUT_HOME.
                 ""
             } else if (searchTerms.isNotBlank()) {
                 searchTerms
@@ -1196,10 +1154,6 @@ class BrowserToolbarMiddleware(
         }
     }
 
-    /**
-     * Rufox: the long press menu of the translate button. It stops offering translation on this
-     * site and switches the translator, without a trip to settings.
-     */
     private fun buildRufoxTranslateMenu() =
         CombinedEventAndMenu(PageEndActionsInteractions.RufoxTranslateLongClicked) {
             val translator = uiContext.components.core.rufoxPageTranslator
@@ -1229,6 +1183,17 @@ class BrowserToolbarMiddleware(
         browserStore.observeWhileActive {
             combine(this, translator.pageLanguages, translator.changes) { state, _, _ ->
                 isRufoxTranslateAvailable(state)
+            }
+                .distinctUntilChanged()
+                .collect { updateEndPageActions(store) }
+        }
+    }
+
+    private fun observeContainerUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
+        browserStore.observeWhileActive {
+            combine(this, RufoxContainers.containers) { state, containers ->
+                val id = state.selectedTab?.contextId.rufoxContainerContextId
+                id?.let { cid -> containers.firstOrNull { it.contextId == cid } }
             }
                 .distinctUntilChanged()
                 .collect { updateEndPageActions(store) }
@@ -1550,7 +1515,6 @@ class BrowserToolbarMiddleware(
                         (browserStore.state.selectedTab?.trackingProtection?.ignoredOnTrackingProtection == true)
                 val selectedTab = browserStore.state.selectedTab
                 if (browserScreenStore.state.isShowingTabReloadCover) {
-                    // Placeholder warning shield while a cached thumbnail is covering the engine view.
                     buildSiteInfoAction(
                         drawableResId = iconsR.drawable.mozac_ic_shield_exclamation_mark_24,
                         contentDescription = toolbarR.string.mozac_browser_toolbar_content_description_site_info,
@@ -1731,12 +1695,6 @@ class BrowserToolbarMiddleware(
         return if (isBookmarked) ToolbarAction.EditBookmark else ToolbarAction.Bookmark
     }
 
-    /**
-     * Map the shortcut option to a button to show in the toolbar or the navigation bar.
-     *
-     * @param forToolbar `true` if the button will be used for the toolbar and `false` if it will be used for the
-     *   navigation bar.
-     */
     @VisibleForTesting
     internal suspend fun ShortcutType.toToolbarAction(forToolbar: Boolean = true) =
         when (this) {
@@ -1748,7 +1706,6 @@ class BrowserToolbarMiddleware(
                     true -> ToolbarAction.Translate
                     else ->
                         when (forToolbar) {
-                            // The first available options in settings.
                             true -> ToolbarAction.NewTab
                             else -> getBookmarkAction()
                         }
@@ -1758,7 +1715,6 @@ class BrowserToolbarMiddleware(
             ShortcutType.SUMMARIZE ->
                 when {
                     summarizationFeatureSettings.canShowFeature -> ToolbarAction.Summarize
-                    // The tab strip already provides a new tab button, so fall back to the default tab strip shortcut.
                     settings.isTabStripEnabled -> ToolbarAction.Share
                     else -> ToolbarAction.NewTab
                 }

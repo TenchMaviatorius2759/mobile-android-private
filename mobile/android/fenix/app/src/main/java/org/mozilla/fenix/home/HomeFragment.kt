@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.home
 
 import android.content.Intent
@@ -14,7 +10,6 @@ import android.widget.FrameLayout
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -226,7 +221,6 @@ import org.mozilla.fenix.utils.showAddSearchWidgetPromptIfSupported
 import org.mozilla.fenix.wallpapers.LocalWallpaperState
 import org.mozilla.fenix.wallpapers.Wallpaper
 
-/** The home screen. */
 @Suppress("TooManyFunctions", "LargeClass")
 class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
     private val args by navArgs<HomeFragmentArgs>()
@@ -275,11 +269,14 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                         tabDataCoordinator = requireComponents.tabDataCoordinator,
                         scope = lifecycleScope,
                         closeTab = { tabId -> requireComponents.useCases.tabsUseCases.removeTab(tabId) },
-                        // Rufox: "+" keeps this home page; what's opened from it joins the group.
-                        addTab = { groupId -> requireComponents.addHomepageTabToGroup(groupId) },
-                        // The strip marks the selected tab as active, but the home page is what's on
-                        // screen; tapping that tab opens it.
+                        addTab = { groupId ->
+                            val isPrivate = requireComponents.privateTabGroups.groups.value.any { it.id == groupId }
+                            requireComponents.addHomepageTabToGroup(groupId, private = isPrivate)
+                        },
                         onFocusedTabClick = { tabId -> openTabFromStrip(tabId) },
+                        browserStore = requireComponents.core.store,
+                        privateTabGroups = requireComponents.privateTabGroups,
+                        selectTab = { requireComponents.useCases.tabsUseCases.selectTab(it) },
                     )
                 )
         )
@@ -307,7 +304,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
     private val toolbarView: FenixHomeToolbar
         get() = nullableToolbarView!!
 
-    // Bounds of the homepage content (excluding the toolbar and system bar padding) used to crop the tab thumbnail.
     private var homepageContentBounds: Rect? = null
 
     @VisibleForTesting internal val messagingFeatureHomescreen = ViewBoundFeatureWrapper<MessagingFeature>()
@@ -395,7 +391,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // DO NOT ADD ANYTHING ABOVE THIS getProfilerTime CALL!
         val profilerStartTime = requireComponents.core.engine.profiler?.getProfilerTime()
 
         super.onCreate(savedInstanceState)
@@ -409,7 +404,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
             homeViewModel.sessionToDelete = it
         }
 
-        // DO NOT MOVE ANYTHING BELOW THIS addMarker CALL!
         requireComponents.core.engine.profiler?.addMarker(
             MarkersFragmentLifecycleCallbacks.MARKER_NAME,
             profilerStartTime,
@@ -422,7 +416,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        // DO NOT ADD ANYTHING ABOVE THIS getProfilerTime CALL!
         val profilerStartTime = requireComponents.core.engine.profiler?.getProfilerTime()
 
         val activity = activity as HomeActivity
@@ -441,7 +434,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 composeView
             }
 
-        // DO NOT MOVE ANYTHING BELOW THIS addMarker CALL!
         requireComponents.core.engine.profiler?.addMarker(
             MarkersFragmentLifecycleCallbacks.MARKER_NAME,
             profilerStartTime,
@@ -566,7 +558,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        // DO NOT ADD ANYTHING ABOVE THIS getProfilerTime CALL!
         val profilerStartTime = requireComponents.core.engine.profiler?.getProfilerTime()
 
         super.onViewCreated(view, savedInstanceState)
@@ -578,9 +569,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 .navigate(NavGraphDirections.actionGlobalUnlockPrivateTabsFragment(NavigationOrigin.HOME_PAGE))
         }
 
-        // rurefox: after the activity is recreated (switching to or from private mode) a search
-        // left "active" in the app store has no toolbar in edit mode behind it, and taps on the
-        // address bar are then ignored. Start from a clean state.
         if (savedInstanceState != null && requireComponents.appStore.state.searchState.isSearchActive) {
             requireComponents.appStore.dispatch(AppAction.SearchAction.SearchEnded)
         }
@@ -639,7 +627,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         initController()
         initInteractor()
 
-        // DO NOT MOVE ANYTHING BELOW THIS addMarker CALL!
         requireComponents.core.engine.profiler?.addMarker(
             MarkersFragmentLifecycleCallbacks.MARKER_NAME,
             profilerStartTime,
@@ -647,10 +634,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         )
     }
 
-    /**
-     * Whether swiping the toolbar to switch tabs should be enabled on the homepage. This only applies when Home behaves
-     * as a tab (HNT) and the tab strip is not in use.
-     */
     private fun isToolbarSwipeToSwitchTabsEnabled(): Boolean =
         with(requireComponents.settings) {
             isSwipeToolbarToSwitchTabsEnabled && !isTabStripEnabled && enableHomepageAsNewTab
@@ -700,11 +683,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 val appState =
                     with(components.appStore) {
                         remember {
-                                // Ignore AppState changes where only the browsing mode differs.
-                                // This avoids unnecessary recompositions triggered by theme/browsing mode transitions,
-                                // which are handled outside Compose via ThemeManager recreating the activity.
-                                // Without this, transient states can cause visual glitches (e.g., incorrect
-                                // theme/frame)
                                 flow().distinctUntilChanged { old, new -> old.mode != new.mode }
                             }
                             .collectAsState(state)
@@ -728,8 +706,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 var bottomBarHeight by remember { mutableIntStateOf(0) }
                 val fadeContentEdges = isOverUniversalEdgeToEdgeWallpaper(appState.value)
                 val isSearchActive = appState.value.searchState.isSearchActive
-                // rurefox: search never covers the home page with a plain background: the page and
-                // the wallpaper stay behind the suggestions, blurred and darkened.
                 LaunchedEffect(currentWallpaper.name, isPrivateMode) {
                     applyWallpaperSystemBarsTheme(
                         activity = activity as HomeActivity,
@@ -743,7 +719,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                     LocalWallpaperState provides appState.value.wallpaperState,
                     LocalRufoxSearchOverWallpaper provides true,
                 ) {
-                    // The wallpaper stays edge-to-edge and only the Scaffold content is inset (below).
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (!isPrivateMode) {
                             RufoxHomeBackground(searchActive = isSearchActive) { WallpaperBackground(currentWallpaper) }
@@ -798,10 +773,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         }
     }
 
-    /**
-     * Draws [currentWallpaper] behind the homepage content. If its image fails to load, clears the saved wallpaper text
-     * color and shows an error snackbar.
-     */
     @Composable
     private fun WallpaperBackground(currentWallpaper: Wallpaper) {
         WallpaperBackground(
@@ -816,10 +787,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         )
     }
 
-    /**
-     * Content of the homepage Scaffold's top bar: the toolbar when it is at the top, otherwise the tab strip if
-     * enabled.
-     */
     @Composable
     private fun HomeTopBar(
         settings: Settings,
@@ -838,10 +805,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         }
     }
 
-    /**
-     * Content of the homepage Scaffold's bottom bar: the navigation bar when the toolbar is at the top, otherwise the
-     * toolbar. Either is preceded by the enabled tab strips.
-     */
     @Composable
     private fun HomeBottomBar(
         settings: Settings,
@@ -860,7 +823,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         }
     }
 
-    /** Bottom bar used when the toolbar is at the top: the enabled tab strips above the navigation bar. */
     @Composable
     private fun HomeNavigationBottomBar(
         settings: Settings,
@@ -887,10 +849,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         }
     }
 
-    /**
-     * The group strip over the home page. Groups belong to normal tabs, so in private mode there is
-     * nothing to show, even if the last normal tab was in a group.
-     */
     @Composable
     private fun HomeTabGroupsStrip(colors: ColorScheme) {
         if (!isPrivateMode()) {
@@ -902,7 +860,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
     private fun isPrivateMode(): Boolean =
         requireComponents.appStore.observeAsComposableState { it.mode }.value.isPrivate
 
-    /** Bottom bar used when the toolbar is at the bottom: the tab groups strip, if enabled, above the toolbar. */
     @Composable
     private fun HomeToolbarBottomBar(
         settings: Settings,
@@ -923,11 +880,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         }
     }
 
-    /**
-     * Renders a home toolbar slot, capturing its on-screen bounds via [onBounds] only when [captureBounds] is true
-     * (i.e. when swipe-to-switch-tabs is active). When disabled, the content is rendered directly so the home layout is
-     * unchanged.
-     */
     @Composable
     private fun ToolbarSlot(
         captureBounds: Boolean,
@@ -951,12 +903,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
     private fun androidx.compose.ui.geometry.Rect.toAndroidRect(): Rect =
         Rect(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
 
-    /**
-     * Matches the status bar and navigation bar icon appearance to the current wallpaper's text color so they stay
-     * legible over the edge-to-edge wallpaper. Falls back to the theme's system bar appearance when there is no
-     * wallpaper text color or while in private browsing mode. While searching, the system bar icons instead contrast
-     * with [searchBackgroundColor], unless it is transparent and the wallpaper shows through.
-     */
     private fun applyWallpaperSystemBarsTheme(
         activity: HomeActivity,
         settings: Settings,
@@ -966,7 +912,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         val wallpaperTextColor = settings.currentWallpaperTextColor
         val windowInsetsController = activity.window.createWindowInsetsController()
         if (!isPrivateMode && RufoxHomePrefs.wallpaperVersion != 0L) {
-            // Rufox: the user's own wallpaper is always darkened, so the system bar icons are light.
             windowInsetsController.apply {
                 isAppearanceLightStatusBars = false
                 isAppearanceLightNavigationBars = false
@@ -1111,19 +1056,12 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
             sessionControlInteractor.reportSessionMetrics(state = appState)
         }
 
-        // We want some parts of the home screen UI to be rendered first if they are
-        // the most prominent parts of the visible part of the screen.
-        // For this reason, we wait for the home screen recycler view to finish it's
-        // layout and post an update for when it's best for non-visible parts of the
-        // home screen to render itself.
         appStore.dispatch(AppAction.UpdateFirstFrameDrawn(drawn = true))
     }
 
-    /** Whether the homepage is drawn over a universal edge-to-edge wallpaper, outside private mode and search. */
     private fun isOverUniversalEdgeToEdgeWallpaper(appState: AppState): Boolean =
         !appState.mode.isPrivate && !appState.searchState.isSearchActive
 
-    /** Whether the gradient scrims are drawn behind the homepage toolbars over a universal edge-to-edge wallpaper. */
     private fun shouldShowToolbarScrim(appState: AppState): Boolean =
         isOverUniversalEdgeToEdgeWallpaper(appState) &&
             !Wallpaper.isLocalWallpaper(appState.wallpaperState.currentWallpaper.name)
@@ -1133,10 +1071,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         val isSearchActive = requireComponents.appStore.observeAsComposableState { it.searchState.isSearchActive }.value
         if (isSearchActive) return
 
-        // Tabs will not be shown as selected on the homepage when Homepage as a New Tab is not
-        // enabled.
         val isSelectDisabled = !requireComponents.settings.enableHomepageAsNewTab
-        // Tab strip doesn't show its background when displayed over edge to edge wallpaper.
         val isOverEdgeToEdgeWallpaper =
             requireComponents.appStore.observeAsComposableState { isOverUniversalEdgeToEdgeWallpaper(it) }.value
 
@@ -1193,11 +1128,9 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         }
     }
 
-    // Navigates from the homepage to the browser when the tab group strip selects a non-homepage tab.
     private fun observeSelectedTabForNavigation() {
         requireComponents.core.store.flowScoped(viewLifecycleOwner, Main) { flow ->
             flow
-                // Restoring the previous session is not a tap on the tab-group strip.
                 .filter { it.restoreComplete }
                 .map { it.selectedTabId }
                 .distinctUntilChanged()
@@ -1266,7 +1199,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         updateLastHomeActivity()
 
         requireComponents.backgroundServices.accountManagerAvailableQueue.runIfReadyOrQueue {
-            // By the time this code runs, we may not be attached to a context or have a view lifecycle owner.
             if ((this@HomeFragment).view?.context == null) {
                 return@runIfReadyOrQueue
             }
@@ -1287,10 +1219,8 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
             )
         }
 
-        // We only want this observer live just before we navigate away to the collection creation screen
         requireComponents.core.tabCollectionStorage.unregister(collectionStorageObserver)
 
-        // Trigger review prompt logic and show the appropriate prompt variation if applicable
         requireComponents.appStore.dispatch(CheckIfEligibleForReviewPrompt)
 
         if (requireComponents.termsOfUseManager.shouldShowTermsOfUsePromptOnHomepage()) {
@@ -1341,11 +1271,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         hideToolbar()
 
         val components = requireComponents
-        // Whenever a tab is selected its last access timestamp is automatically updated by A-C.
-        // However, in the case of resuming the app to the home fragment, we already have an
-        // existing selected tab, but its last access timestamp is outdated. No action is
-        // triggered to cause an automatic update on warm start (no tab selection occurs). So we
-        // update it manually here.
         components.useCases.sessionUseCases.updateLastAccess()
 
         evaluateMessagesForMicrosurvey(components)
@@ -1361,8 +1286,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
     override fun onPause() {
         super.onPause()
 
-        // Counterpart to the update in onResume to keep the last access timestamp of the selected
-        // tab up-to-date.
         requireComponents.useCases.sessionUseCases.updateLastAccess()
     }
 
@@ -1453,13 +1376,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
             )
     }
 
-    /**
-     * Shows a prompt to add a search widget to the home screen if supported by the device.
-     *
-     * This function should be called when the fragment's view is active (e.g., in response to a user interaction). It
-     * launches a coroutine within the [viewLifecycleOwner]'s [androidx.lifecycle.LifecycleCoroutineScope] to display
-     * the widget prompt using [showAddSearchWidgetPromptIfSupported].
-     */
     private fun showAddSearchWidgetPrompt() {
         viewLifecycleOwner.lifecycleScope.launch {
             showAddSearchWidgetPromptIfSupported(requireActivity())
@@ -1598,8 +1514,6 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
             feature =
                 HomepageThumbnailIntegration(
                     context = requireContext(),
-                    // Screenshot only the homepage content, not the swipe layout root, otherwise the
-                    // TabPreview overlay gets baked into the thumbnail and compounds on every swipe.
                     view = homepageComposeView ?: view,
                     store = requireComponents.core.store,
                     appStore = requireComponents.appStore,
@@ -1871,23 +1785,17 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         FxNimbus.features.homescreen.recordExposure()
     }
 
-    /**
-     * Updates the last time the user was active on the [HomeFragment]. This is useful to determine if the user has to
-     * start on the [HomeFragment] or it should go directly to the [BrowserFragment].
-     */
     @VisibleForTesting
     internal fun updateLastHomeActivity() {
         requireComponents.settings.recordLastHomeActivity()
     }
 
     companion object {
-        // Navigation arguments passed to HomeFragment
         const val FOCUS_ON_ADDRESS_BAR = "focusOnAddressBar"
         const val START_VOICE_SEARCH = "startVoiceSearch"
         private const val SESSION_TO_DELETE = "sessionToDelete"
         private const val SESSION_TO_START_SEARCH_FOR = "sessionToStartSearchFor"
 
-        // Distance over which the homepage content fades out where it meets the toolbars.
         private val HOMEPAGE_EDGE_FADE_LENGTH = 24.dp
     }
 }

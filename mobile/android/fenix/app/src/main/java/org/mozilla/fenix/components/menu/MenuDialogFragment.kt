@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.components.menu
 
 import android.app.Activity
@@ -116,9 +112,7 @@ import org.mozilla.fenix.webcompat.DefaultWebCompatReporterMoreInfoSender
 import org.mozilla.fenix.webcompat.middleware.DefaultWebCompatReporterRetrievalService
 
 private const val EXPANDED_OFFSET = 56
-private const val HIDING_FRICTION = 0.9f
 
-/** A bottom sheet fragment displaying the menu dialog. */
 @Suppress("LargeClass")
 class MenuDialogFragment : BottomSheetDialogFragment() {
 
@@ -170,7 +164,7 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                     maxWidth = calculateMenuSheetWidth(),
                     fullPeekHeight = resources.displayMetrics.heightPixels,
                     heightForTopInset = ::calculateMenuSheetHeight,
-                    hideFriction = HIDING_FRICTION,
+                    hideFriction = RUFOX_SHEET_HIDE_FRICTION,
                     initialInsets = activity?.window?.decorView?.let(::menuSystemBars),
                 )
             menuDialog.prepareRufoxMenuWindow(
@@ -870,7 +864,7 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
             isDesktopMode =
                 when (args.accesspoint) {
                     MenuAccessPoint.Home -> {
-                        false // this is not supported on Home
+                        false
                     }
                     MenuAccessPoint.External -> {
                         selectedTab?.content?.desktopMode ?: false
@@ -972,7 +966,6 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
             }
 
             IPProtectionStatus.AuthRequired -> {
-                // If authorization is required, the user clicked the "Try it" button.
                 Vpn.menuTryItTapped.record(NoExtras())
                 store.dispatch(MenuAction.Navigate.IPProtectionSettings)
             }
@@ -1028,7 +1021,6 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
         isExtensionsProcessDisabled: Boolean,
         pendingExtensionUpdateNames: List<String>,
     ): String? {
-        // Only a disabled extensions process outranks a pending update. Custom tabs can't act on it.
         if (
             pendingExtensionUpdateNames.isEmpty() ||
                 isExtensionsProcessDisabled ||
@@ -1078,9 +1070,6 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
         val totalHorizontalPadding = 2 * pixelSizeFor(R.dimen.browser_menu_padding)
         val minScreenWidth = pixelSizeFor(R.dimen.browser_menu_max_width) + totalHorizontalPadding
 
-        // We only want to restrict the width of the menu if the device is in landscape mode AND the
-        // device's screen width is smaller than the menu's max width and total horizontal padding combined.
-        // Otherwise, the menu being at max width would still leave sufficient padding on each side in landscape mode.
         return if (isLandscape && screenWidthPx < minScreenWidth) {
             screenWidthPx - totalHorizontalPadding
         } else {

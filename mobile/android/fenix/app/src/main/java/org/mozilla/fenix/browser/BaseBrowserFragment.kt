@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.browser
 
 import android.app.KeyguardManager
@@ -77,7 +73,6 @@ import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.browser.thumbnails.BrowserThumbnails
 import mozilla.components.browser.thumbnails.facts.BrowserThumbnailsFacts
-import mozilla.components.browser.toolbar.BrowserToolbar
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarStore
 import mozilla.components.concept.base.crash.Breadcrumb
 import mozilla.components.concept.engine.permission.SitePermissions
@@ -211,7 +206,6 @@ import org.mozilla.fenix.components.toolbar.BottomToolbarContainerView
 import org.mozilla.fenix.components.toolbar.BrowserNavigationBar
 import org.mozilla.fenix.components.toolbar.BrowserTabStrip
 import org.mozilla.fenix.components.toolbar.BrowserToolbarComposable
-import org.mozilla.fenix.components.toolbar.ToolbarContainerView
 import org.mozilla.fenix.components.toolbar.ToolbarPosition
 import org.mozilla.fenix.components.toolbar.ToolbarsIntegration
 import org.mozilla.fenix.compose.snackbar.DefaultSnackbarFactory
@@ -268,10 +262,6 @@ import org.mozilla.fenix.utils.allowUndo
 import org.mozilla.fenix.utils.getTabClosedSnackbarTimeout
 import org.mozilla.fenix.wifi.SitePermissionsWifiIntegration
 
-/**
- * Base fragment extended by [BrowserFragment]. This class only contains shared code focused on the main browsing
- * content. UI code specific to the app or to custom tabs can be found in the subclasses.
- */
 @Suppress("TooManyFunctions", "LargeClass")
 abstract class BaseBrowserFragment :
     Fragment(),
@@ -384,14 +374,12 @@ abstract class BaseBrowserFragment :
 
     protected open val isSandboxCustomTab: Boolean = false
 
-    // Registers a photo picker activity launcher in single-select mode.
     private val singleMediaPicker =
         AndroidPhotoPicker.singleMediaPicker(
             { getFragment() },
             { getPromptsFeature() },
         )
 
-    // Registers a photo picker activity launcher in multi-select mode.
     private val multipleMediaPicker =
         AndroidPhotoPicker.multipleMediaPicker(
             { getFragment() },
@@ -416,13 +404,10 @@ abstract class BaseBrowserFragment :
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        // DO NOT ADD ANYTHING ABOVE THIS getProfilerTime CALL!
         val profilerStartTime = requireComponents.core.engine.profiler?.getProfilerTime()
 
         customTabSessionId = requireArguments().getString(EXTRA_SESSION_ID)
 
-        // Diagnostic breadcrumb for "Display already aquired" crash:
-        // https://github.com/mozilla-mobile/android-components/issues/7960
         breadcrumb(
             message = "onCreateView()",
             data = mapOf("customTabSessionId" to customTabSessionId.toString()),
@@ -443,7 +428,6 @@ abstract class BaseBrowserFragment :
                 }
         }
 
-        // DO NOT MOVE ANYTHING BELOW THIS addMarker CALL!
         requireComponents.core.engine.profiler?.addMarker(
             MarkersFragmentLifecycleCallbacks.MARKER_NAME,
             profilerStartTime,
@@ -453,7 +437,6 @@ abstract class BaseBrowserFragment :
     }
 
     final override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        // DO NOT ADD ANYTHING ABOVE THIS getProfilerTime CALL!
         val profilerStartTime = requireComponents.core.engine.profiler?.getProfilerTime()
 
         initializeUI(view)
@@ -487,9 +470,6 @@ abstract class BaseBrowserFragment :
         )
 
         if (customTabSessionId == null) {
-            // We currently only need this observer to navigate to home
-            // in case all tabs have been removed on startup. No need to
-            // this if we have a known session to display.
             observeRestoreComplete(requireComponents.core.store, findNavController())
         }
 
@@ -534,7 +514,6 @@ abstract class BaseBrowserFragment :
             view = view,
         )
 
-        // DO NOT MOVE ANYTHING BELOW THIS addMarker CALL!
         requireComponents.core.engine.profiler?.addMarker(
             MarkersFragmentLifecycleCallbacks.MARKER_NAME,
             profilerStartTime,
@@ -555,7 +534,6 @@ abstract class BaseBrowserFragment :
     }
 
     @Suppress("CognitiveComplexMethod", "CyclomaticComplexMethod", "LongMethod", "DEPRECATION")
-    // https://github.com/mozilla-mobile/fenix/issues/19920
     @CallSuper
     internal open fun initializeUI(view: View, tab: SessionState) {
         val context = context ?: return
@@ -1169,13 +1147,10 @@ abstract class BaseBrowserFragment :
                                 EmailMask.promptClicked.record()
 
                                 val relay = requireComponents.relayFeatureIntegration
-                                // For this phase, we'll also use the generatedFor value for the description.
                                 val created = relay.getOrCreateNewMask(generatedFor, generatedFor)
 
                                 if (created == null) {
-                                    // Record failure telemetry
                                     EmailMask.getOrCreateFailed.record()
-                                    // Log failure
                                     val errorMessage = getString(R.string.email_masks_error_retrieving_masks)
 
                                     appStore.dispatch(AppAction.SnackbarAction.ShowSnackbar(errorMessage))
@@ -1354,8 +1329,6 @@ abstract class BaseBrowserFragment :
                     store.state.search.selectedOrDefaultSearchEngine(request.isPrivate)?.let { searchEngine ->
                         MetricsUtils.recordSearchMetrics(
                             engine = searchEngine,
-                            // The context menu offers no engine to choose, so this is always the default for the
-                            // current browsing mode.
                             isDefault = true,
                             searchAccessPoint = MetricsUtils.Source.CONTEXT,
                             nimbusEventStore = requireComponents.nimbus.events,
@@ -1415,8 +1388,6 @@ abstract class BaseBrowserFragment :
                     store = store,
                     coroutineScope = requireComponents.applicationScope,
                     shouldHide = {
-                        // if the fragment is detached,
-                        // returning true will hide the site permission prompt rather than crash
                         if (this.context == null) {
                             true
                         } else {
@@ -1439,7 +1410,6 @@ abstract class BaseBrowserFragment :
             view = view,
         )
 
-        // This component feature only works on Fenix when built on Mozilla infrastructure.
         if (BuildConfig.MOZILLA_OFFICIAL) {
             webAuthnFeature.set(
                 feature =
@@ -1465,8 +1435,6 @@ abstract class BaseBrowserFragment :
         )
 
         context.components.settings.setSitePermissionSettingListener(viewLifecycleOwner) {
-            // If the user connects to WIFI while on the BrowserFragment, this will update the
-            // SitePermissionsRules (specifically autoplay) accordingly
             runIfFragmentIsAttached {
                 assignSitePermissionsRules()
             }
@@ -1583,7 +1551,6 @@ abstract class BaseBrowserFragment :
                 tabGroupsStripContent = { buildTabGroupsStrip() },
             )
 
-        // set the summarize CFR binding only for regular, non-custom tabs
         if (customTabSessionId == null) {
             summarizeToolbarCfrBinding.set(
                 feature =
@@ -1627,7 +1594,6 @@ abstract class BaseBrowserFragment :
         )
     }
 
-    /** Build the TabStrip [View] for when the TabStrip is to be shown alone at the top of the screen. */
     private fun initializeBrowserTabStripView(
         context: Context,
         appStore: AppStore,
@@ -1731,19 +1697,20 @@ abstract class BaseBrowserFragment :
                         scope = lifecycleScope,
                         closeTab = ::closeTabFromStrip,
                         addTab = ::addTabFromStrip,
+                        browserStore = requireComponents.core.store,
+                        privateTabGroups = requireComponents.privateTabGroups,
+                        selectTab = { requireComponents.useCases.tabsUseCases.selectTab(it) },
                     )
                 )
         )
     }
 
-    /** Whether the strip of the current tab's group is shown above the toolbar. */
     internal val isTabGroupsStripShown: Boolean
         get() = tabGroupsStripStore.state is TabGroupsStripState.TabGroupStripVisible
 
-    /** Rufox: "+" on the group strip opens a home page in the group, as in Chrome, not about:blank. */
     private fun addTabFromStrip(groupId: String): String? {
-        val tabId = requireComponents.addHomepageTabToGroup(groupId)
-        // Without home page tabs, the home screen itself is shown; no search pops up.
+        val isPrivate = requireComponents.privateTabGroups.groups.value.any { it.id == groupId }
+        val tabId = requireComponents.addHomepageTabToGroup(groupId, private = isPrivate)
         if (tabId == null) findNavController().navigate(NavGraphDirections.actionGlobalHome())
         return tabId
     }
@@ -1840,12 +1807,6 @@ abstract class BaseBrowserFragment :
         removeBottomToolbarDivider()
     }
 
-    /**
-     * Show a [Snackbar] when data is set to the device clipboard. To avoid duplicate displays of information only show
-     * a [Snackbar] for Android 12 and lower.
-     *
-     * [See details](https://developer.android.com/develop/ui/views/touch-and-input/copy-paste#duplicate-notifications).
-     */
     private fun showSnackbarForClipboardCopy() {
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
             ContextMenuSnackbarDelegate()
@@ -1857,7 +1818,6 @@ abstract class BaseBrowserFragment :
         }
     }
 
-    /** Shows a biometric prompt and fallback to prompting for the password. */
     private fun showBiometricPrompt(context: Context) {
         if (BiometricPromptFeature.canUseFeature(BiometricManager.from(context))) {
             biometricPromptFeature
@@ -1866,12 +1826,10 @@ abstract class BaseBrowserFragment :
             return
         }
 
-        // Fallback to prompting for password with the KeyguardManager
         val manager = context.getSystemService<KeyguardManager>()
         if (manager?.isKeyguardSecure == true) {
             showPinVerification(manager)
         } else {
-            // Warn that the device has not been secured
             if (context.components.settings.shouldShowSecurityPinWarning) {
                 showPinDialogWarning(context)
             } else {
@@ -1880,7 +1838,6 @@ abstract class BaseBrowserFragment :
         }
     }
 
-    /** Shows a pin request prompt. This is only used when BiometricPrompt is unavailable. */
     @Suppress("DEPRECATION")
     private fun showPinVerification(manager: KeyguardManager) {
         val intent =
@@ -1892,7 +1849,6 @@ abstract class BaseBrowserFragment :
         startForResult.launch(intent)
     }
 
-    /** Shows a dialog warning about setting up a device lock PIN. */
     private fun showPinDialogWarning(context: Context) {
         MaterialAlertDialogBuilder(context)
             .apply {
@@ -1943,18 +1899,6 @@ abstract class BaseBrowserFragment :
         return FeatureFlags.PULL_TO_REFRESH_ENABLED && requireComponents.settings.isPullToRefreshEnabledInBrowser
     }
 
-    /**
-     * Sets up the necessary layout configurations for the engine view. If the toolbar is dynamic, this method sets a
-     * [CoordinatorLayout.Behavior] that will adjust the top/bottom paddings when the tab content is being scrolled. If
-     * the toolbar is not dynamic, it simply sets the top and bottom margins to ensure that content is always displayed
-     * above or below the respective toolbars.
-     *
-     * @param topToolbarHeight The height of the top toolbar, which could be zero if the toolbar is positioned at the
-     *   bottom, or it could be equal to the height of [BrowserToolbar].
-     * @param bottomToolbarHeight The height of the bottom toolbar, which could be equal to the height of
-     *   [BrowserToolbar] or [ToolbarContainerView], or zero if the toolbar is positioned at the top without a
-     *   navigation bar.
-     */
     @VisibleForTesting
     internal fun initializeEngineView(
         topToolbarHeight: Int,
@@ -1974,10 +1918,8 @@ abstract class BaseBrowserFragment :
                     bottomToolbarHeight = bottomToolbarHeight,
                 )
         } else {
-            // Ensure webpage's bottom elements are aligned to the very bottom of the engineView.
             getEngineView().setDynamicToolbarMaxHeight(0)
 
-            // Effectively place the engineView on top/below of the toolbars if that is not dynamic.
             val swipeRefreshParams = getSwipeRefreshLayout().layoutParams as CoordinatorLayout.LayoutParams
             swipeRefreshParams.topMargin = topToolbarHeight
             swipeRefreshParams.bottomMargin = bottomToolbarHeight
@@ -2035,7 +1977,6 @@ abstract class BaseBrowserFragment :
         val isToolbarAtBottom = context.isToolbarAtBottom()
         val browserToolbarLayout = browserToolbar.layout
         val navigationBar = browserNavigationBar?.layout
-        // The toolbar view has already been added directly to the container.
         if (isToolbarAtBottom) {
             binding.browserLayout.removeView(browserToolbarLayout)
         } else if (navigationBar != null) {
@@ -2088,12 +2029,6 @@ abstract class BaseBrowserFragment :
                     },
                 )
                 .apply {
-                    // This covers the usecase when the app goes into fullscreen mode from portrait orientation.
-                    // Transition to fullscreen happens first, and orientation change follows. Microsurvey container is
-                    // getting
-                    // reinitialized when going into landscape mode, but it shouldn't be visible if the app is already
-                    // in the
-                    // fullscreen mode. It still has to be initialized to be shown after the user exits the fullscreen.
                     val isFullscreen = fullScreenFeature.get()?.isFullScreen == true
                     toolbarContainerView.isVisible = !isFullscreen
                 }
@@ -2116,10 +2051,6 @@ abstract class BaseBrowserFragment :
         browserToolbar.layout.elevation = 0.0f
     }
 
-    /**
-     * Listens for the microsurvey message, initializes the microsurvey prompt if one is available, and updates the
-     * engine view insets when the prompt is shown or hidden.
-     */
     private fun listenForMicrosurveyMessage(context: Context) {
         var wasMicrosurveyVisible = isMicrosurveyPromptVisible()
         binding.root.consumeFrom(context.components.appStore, viewLifecycleOwner) { state ->
@@ -2136,7 +2067,6 @@ abstract class BaseBrowserFragment :
     private fun isToolbarDynamic(context: Context) =
         !context.components.settings.shouldUseFixedTopToolbar && context.components.settings.isDynamicToolbarEnabled
 
-    /** Returns a list of context menu items [ContextMenuCandidate] for the context menu */
     protected abstract fun getContextMenuCandidates(
         context: Context,
         view: View,
@@ -2154,7 +2084,6 @@ abstract class BaseBrowserFragment :
                 .distinctUntilChanged()
                 .collect { restored ->
                     if (restored) {
-                        // Once tab restoration is complete, if there are no tabs to show in the browser, go home
                         val isPrivate = requireComponents.appStore.state.mode.isPrivate
                         val tabs = store.state.getNormalOrPrivateTabs(isPrivate)
                         if (tabs.isEmpty() || store.state.selectedTabId == null) {
@@ -2253,7 +2182,6 @@ abstract class BaseBrowserFragment :
         dismissDownloadDialogs()
 
         requireComponents.core.store.state.findTabOrCustomTabOrSelectedTab(customTabSessionId)?.let { session ->
-            // If we didn't enter PiP, exit full screen on stop
             if (!session.content.pictureInPictureEnabled && fullScreenFeature.onBackPressed()) {
                 fullScreenChanged(false)
             }
@@ -2274,7 +2202,6 @@ abstract class BaseBrowserFragment :
         return sessionFeature.onForwardPressed()
     }
 
-    /** Forwards activity results to the [ActivityResultHandler] features. */
     override fun onActivityResult(requestCode: Int, data: Intent?, resultCode: Int): Boolean {
         return listOf(
                 promptsFeature,
@@ -2283,7 +2210,6 @@ abstract class BaseBrowserFragment :
             .any { it.onActivityResult(requestCode, data, resultCode) }
     }
 
-    /** Navigate to GlobalTabHistoryDialogFragment. */
     private fun navigateToGlobalTabHistoryDialogFragment() {
         findNavController()
             .navigate(NavGraphDirections.actionGlobalTabHistoryDialogFragment(activeSessionId = customTabSessionId))
@@ -2299,14 +2225,12 @@ abstract class BaseBrowserFragment :
         return true
     }
 
-    /** Saves the external app session ID to be restored later in [onViewStateRestored]. */
     final override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_CUSTOM_TAB_SESSION_ID, customTabSessionId)
         outState.putString(LAST_SAVED_GENERATED_PASSWORD, lastSavedGeneratedPassword)
     }
 
-    /** Retrieves the external app session ID saved by [onSaveInstanceState]. */
     final override fun onViewStateRestored(savedInstanceState: Bundle?) {
         super.onViewStateRestored(savedInstanceState)
         savedInstanceState?.getString(KEY_CUSTOM_TAB_SESSION_ID)?.let {
@@ -2317,7 +2241,6 @@ abstract class BaseBrowserFragment :
         lastSavedGeneratedPassword = savedInstanceState?.getString(LAST_SAVED_GENERATED_PASSWORD)
     }
 
-    /** Forwards permission grant results to one of the features. */
     @Suppress("OVERRIDE_DEPRECATION")
     final override fun onRequestPermissionsResult(
         requestCode: Int,
@@ -2346,13 +2269,8 @@ abstract class BaseBrowserFragment :
         sitePermissions: SitePermissions?,
     )
 
-    /** Returns the layout [android.view.Gravity] for the quick settings and ETP dialog. */
     protected fun getAppropriateLayoutGravity(): Int = requireComponents.settings.toolbarPosition.androidGravity
 
-    /**
-     * Configure the engine view to know where to place website's dynamic elements depending on the space taken by any
-     * dynamic toolbar.
-     */
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     internal fun configureEngineViewWithDynamicToolbarsMaxHeight() {
         val currentTab = requireComponents.core.store.state.findCustomTabOrSelectedTab(customTabSessionId)
@@ -2373,9 +2291,7 @@ abstract class BaseBrowserFragment :
         }
     }
 
-    /** Get an instant reading of the top toolbar height and the bottom toolbar height. */
     private fun probeToolbarHeights(): Pair<Int, Int> {
-        // Avoid any change for scenarios where the toolbar is not shown
         if (fullScreenFeature.get()?.isFullScreen == true) return 0 to 0
 
         val topToolbarHeight = getTopToolbarHeight(includeTabStripIfAvailable = customTabSessionId == null)
@@ -2389,7 +2305,6 @@ abstract class BaseBrowserFragment :
         return topToolbarHeight to bottomToolbarHeight
     }
 
-    /** Updates the site permissions rules based on user settings. */
     private fun assignSitePermissionsRules() {
         val rules = requireComponents.settings.getSitePermissionsCustomSettingsRules()
 
@@ -2398,14 +2313,12 @@ abstract class BaseBrowserFragment :
         }
     }
 
-    /** Set the activity normal/private theme to match the current session. */
     @VisibleForTesting
     internal fun updateThemeForSession(session: SessionState) {
         val sessionMode = BrowsingMode.fromBoolean(session.content.private)
         (activity as HomeActivity?)?.browsingModeManager?.mode = sessionMode
     }
 
-    /** A safe version of [getCurrentTab] that safely checks for context nullability. */
     protected fun getSafeCurrentTab(): SessionState? {
         return context?.components?.core?.store?.state?.findCustomTabOrSelectedTab(customTabSessionId)
     }
@@ -2417,7 +2330,6 @@ abstract class BaseBrowserFragment :
 
     override fun onHomePressed() = pipFeature?.onHomePressed() ?: false
 
-    /** Exit fullscreen mode when exiting PIP mode */
     private fun pipModeChanged(session: SessionState) {
         if (!session.content.pictureInPictureEnabled && session.content.fullScreen && isAdded) {
             onBackPressed()
@@ -2444,7 +2356,6 @@ abstract class BaseBrowserFragment :
     internal fun fullScreenChanged(inFullScreen: Boolean) {
         val activity = activity ?: return
         if (inFullScreen) {
-            // Close find in page bar if opened
             findInPageIntegration.onBackPressed()
 
             FullScreenNotificationToast(
@@ -2471,7 +2382,6 @@ abstract class BaseBrowserFragment :
 
             (view as? SwipeGestureLayout)?.isSwipeEnabled = true
             (activity as? HomeActivity)?.let { homeActivity ->
-                // ExternalAppBrowserActivity exclusively handles it's own theming unless in private mode.
                 if (homeActivity !is ExternalAppBrowserActivity || homeActivity.browsingModeManager.mode.isPrivate) {
                     homeActivity.themeManager.applyStatusBarTheme(homeActivity)
                 }
@@ -2529,12 +2439,7 @@ abstract class BaseBrowserFragment :
     internal open fun onUpdateToolbarForConfigurationChange(toolbar: BrowserToolbarComposable) {
         reinitializeEngineView()
 
-        // If the microsurvey feature is visible, we should update it's state.
         if (isMicrosurveyPromptVisible() && !requireContext().isLandscape()) {
-            // Already having a bottomContainer after switching back to portrait mode will happen when address bar
-            // is positioned at bottom and also as an edge case if configurationChange is called after onCreateView
-            // with the same orientation. Observed on a foldable emulator while going from single screen portrait
-            // mode to landscape tablet, back and forth.
             _bottomToolbarContainerView?.toolbarContainerView?.let {
                 binding.browserLayout.removeView(it)
             }
@@ -2563,14 +2468,9 @@ abstract class BaseBrowserFragment :
         )
     }
 
-    /*
-     * Dereference these views when the fragment view is destroyed to prevent memory leaks
-     */
     override fun onDestroyView() {
         super.onDestroyView()
 
-        // Diagnostic breadcrumb for "Display already aquired" crash:
-        // https://github.com/mozilla-mobile/android-components/issues/7960
         breadcrumb(message = "onDestroyView()")
 
         binding.engineView.setActivityContext(null)
@@ -2597,16 +2497,12 @@ abstract class BaseBrowserFragment :
     override fun onAttach(context: Context) {
         super.onAttach(context)
 
-        // Diagnostic breadcrumb for "Display already aquired" crash:
-        // https://github.com/mozilla-mobile/android-components/issues/7960
         breadcrumb(message = "onAttach()")
     }
 
     override fun onDetach() {
         super.onDetach()
 
-        // Diagnostic breadcrumb for "Display already aquired" crash:
-        // https://github.com/mozilla-mobile/android-components/issues/7960
         breadcrumb(message = "onDetach()")
     }
 
@@ -2634,10 +2530,8 @@ abstract class BaseBrowserFragment :
         }
     }
 
-    /** Convenience method for replacing EngineView (id/engineView) in unit tests. */
     @VisibleForTesting internal fun getEngineView() = binding.engineView
 
-    /** Convenience method for replacing SwipeRefreshLayout (id/swipeRefresh) in unit tests. */
     @VisibleForTesting internal fun getSwipeRefreshLayout() = binding.swipeRefresh
 
     internal fun shouldShowCompletedDownloadDialog(
@@ -2727,8 +2621,6 @@ abstract class BaseBrowserFragment :
 
     @Suppress("CognitiveComplexMethod")
     private fun setupIMEInsetsHandling(view: View) {
-        // Ensure that navigating to new webpages which triggers this handling being set again
-        // would not leave the engine view with half set values from the previous animation.
         (view.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
 
         when (context?.components?.settings?.toolbarPosition) {
@@ -2740,15 +2632,12 @@ abstract class BaseBrowserFragment :
                         )
                         .firstOrNull { it != null } ?: return
 
-                // Ensure the toolbar is anchored to the bottom of the screen.
                 (toolbar.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
 
                 ImeInsetsSynchronizer.setup(
                     targetView = toolbar,
                     insetsSource = view,
                     onIMEAnimationStarted = { isKeyboardShowingUp, keyboardHeight ->
-                        // If the keyboard is hiding have the engine view immediately expand to the entire height of the
-                        // screen and ensure the toolbar is shown above keyboard before both would be animated down.
                         if (!isKeyboardShowingUp) {
                             (view.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
                             (toolbar.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = keyboardHeight
@@ -2756,9 +2645,6 @@ abstract class BaseBrowserFragment :
                         }
                     },
                     onIMEAnimationFinished = { isKeyboardShowingUp, keyboardHeight ->
-                        // If the keyboard is showing up keep the engine view covering the entire height
-                        // of the screen until the animation is finished to avoid reflowing the web content
-                        // together with the keyboard animation in a short burst of updates.
                         if (isKeyboardShowingUp || keyboardHeight == 0) {
                             (view.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = keyboardHeight
                             (toolbar.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
@@ -2788,7 +2674,6 @@ abstract class BaseBrowserFragment :
             }
 
             else -> {
-                // no-op
             }
         }
     }

@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- This Source Code Form is subject to the terms of the Mozilla Public
-   - License, v. 2.0. If a copy of the MPL was not distributed with this
-   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <resources>
     <string name="rufox_bookmarks_more_options">Другие действия</string>
     <string name="rufox_bookmarks_export_menu">Экспорт закладок</string>
@@ -257,7 +254,6 @@
     <string name="rufox_debug_log_clear">Очистить</string>
     <string name="rufox_debug_log_filter">Фильтр</string>
     <string name="rufox_debug_log_empty">Журнал пуст. Включите запись и повторите то, что привело к ошибке.</string>
-    <!-- Secret settings -->
     <string name="preferences_debug_settings">Секретные настройки</string>
     <string name="rufox_secret_settings_category_toolbar_title">Панель</string>
     <string name="rufox_secret_settings_category_search_title">Поиск</string>
@@ -370,7 +366,6 @@
     <string name="rufox_tab_group_untitled">Без названия</string>
     <string name="rufox_menu_tiles_available">Можно поставить</string>
     <string name="rufox_menu_tiles_release_to_remove">Отпустите, чтобы убрать плитку из меню</string>
-    <!-- Debug info in the secret settings -->
     <string name="rufox_debug_info_build">Сборка</string>
     <string name="rufox_debug_info_device">Устройство</string>
     <string name="rufox_debug_info_configuration">Конфигурация</string>
@@ -421,4 +416,18 @@
     <string name="rufox_menu_edit_title">Правка меню</string>
     <string name="rufox_menu_edit_done">Готово</string>
     <string name="rufox_menu_edit_hint">Перетаскивайте плитки и разделы, скрывайте лишнее</string>
+    <string name="rufox_home_folder_new">Новая папка</string>
+    <string name="rufox_home_folder_name">Название папки</string>
+    <string name="rufox_home_folder_default_name">Папка</string>
+    <string name="rufox_home_folder_rename">Переименовать</string>
+    <string name="rufox_home_folder_rename_title">Переименовать папку</string>
+    <string name="rufox_home_folder_add_shortcut">Добавить ярлык</string>
+    <string name="rufox_home_folder_move_to">В папку</string>
+    <string name="rufox_home_folder_move_out">Вынести на главную</string>
+    <string name="rufox_home_folder_ungroup">Расформировать</string>
+    <string name="rufox_home_folder_delete">Удалить папку</string>
+    <string name="rufox_home_folder_delete_title">Удалить папку «%1$s»?</string>
+    <string name="rufox_home_folder_delete_message">Папка и все ярлыки внутри неё будут удалены.</string>
+    <string name="rufox_home_folder_empty">В папке пока нет ярлыков</string>
+    <string name="rufox_home_folder_pick_title">Выберите папку</string>
 </resources>

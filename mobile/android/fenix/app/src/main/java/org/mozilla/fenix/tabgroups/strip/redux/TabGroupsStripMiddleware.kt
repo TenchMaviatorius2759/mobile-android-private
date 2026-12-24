@@ -1,31 +1,22 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.tabgroups.strip.redux
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import mozilla.components.browser.state.selector.selectedTab
+import mozilla.components.browser.state.state.BrowserState
+import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.feature.tabdata.coordinator.TabDataCoordinator
 import mozilla.components.feature.tabdata.coordinator.data.TabsSnapshot
 import mozilla.components.lib.state.Middleware
 import mozilla.components.lib.state.Store
+import mozilla.components.lib.state.ext.flow
+import org.mozilla.fenix.tabgroups.PrivateTabGroups
 
-/**
- * A [Middleware] for the [TabGroupsStripStore] that observes the [TabDataCoordinator] to populate the strip's state and
- * reacts to [TabGroupsStripAction]s to drive navigation and other side effects.
- *
- * @param tabDataCoordinator The [TabDataCoordinator] whose tab data drives the strip.
- * @param scope The [CoroutineScope] used to observe the coordinator.
- * @param dispatcher The [CoroutineDispatcher] the coordinator observation runs on.
- * @param closeTab Closes the tab with the given ID.
- * @param addTab Opens a new tab for the group with the given ID and returns the tab's ID, or null
- *   if no tab was opened yet (for example the home page was opened instead).
- * @param onFocusedTabClick Rufox: invoked when the already active tab is tapped. On the home page
- *   that tab isn't on screen, so tapping it has to open it.
- */
 class TabGroupsStripMiddleware(
     private val tabDataCoordinator: TabDataCoordinator,
     private val scope: CoroutineScope,
@@ -33,6 +24,9 @@ class TabGroupsStripMiddleware(
     private val closeTab: (String) -> Unit = {},
     private val addTab: (groupId: String) -> String? = { null },
     private val onFocusedTabClick: (String) -> Unit = {},
+    private val browserStore: BrowserStore? = null,
+    private val privateTabGroups: PrivateTabGroups? = null,
+    private val selectTab: (String) -> Unit = { tabDataCoordinator.selectTab(it) },
 ) : Middleware<TabGroupsStripState, TabGroupsStripAction> {
     override fun invoke(
         store: Store<TabGroupsStripState, TabGroupsStripAction>,
@@ -41,15 +35,13 @@ class TabGroupsStripMiddleware(
     ) {
         val visibleState = store.state as? TabGroupsStripState.TabGroupStripVisible
 
-        // Bug 2071335 - React to AddTabClicked here by opening and selecting a new homepage tab in this group
-        // Bug 2069525 - React to ExpandGroupClicked here by opening the expanded tab group
         next(action)
 
         when (action) {
             is TabGroupsStripAction.InitializeDataObservation -> observeTabData(store)
             is TabGroupsStripAction.TabClicked ->
                 if (action.tabId != visibleState?.focusedTabId) {
-                    tabDataCoordinator.selectTab(action.tabId)
+                    selectTab(action.tabId)
                 } else {
                     onFocusedTabClick(action.tabId)
                 }
@@ -63,19 +55,73 @@ class TabGroupsStripMiddleware(
 
     private fun addTabToGroup(groupId: String) {
         val tabId = addTab(groupId) ?: return
-        scope.launch(dispatcher) { tabDataCoordinator.addTabsToTabGroup(groupId, listOf(tabId)) }
+        val priv = privateTabGroups
+        val bStore = browserStore
+        val isPrivateGroup = priv?.groups?.value?.any { it.id == groupId } == true
+        if (isPrivateGroup && priv != null && bStore != null) {
+            scope.launch(dispatcher) {
+                val ready =
+                    withTimeoutOrNull(PRIVATE_TAB_WAIT_MS) {
+                        bStore.flow().first { state -> state.tabs.any { it.id == tabId && it.content.private } }
+                    }
+                if (ready != null) {
+                    priv.addToGroup(groupId, setOf(tabId))
+                }
+            }
+        } else {
+            scope.launch(dispatcher) { tabDataCoordinator.addTabsToTabGroup(groupId, listOf(tabId)) }
+        }
     }
 
     private fun observeTabData(store: Store<TabGroupsStripState, TabGroupsStripAction>) {
+        val bStore = browserStore
+        val priv = privateTabGroups
         scope.launch(dispatcher) {
-            tabDataCoordinator.tabsSnapshot.collect { snapshot ->
-                store.dispatch(snapshot.toTabGroupAction())
+            if (bStore != null && priv != null) {
+                combine(tabDataCoordinator.tabsSnapshot, bStore.flow(), priv.groups) { snapshot, browserState, groups ->
+                    resolveStripAction(snapshot, browserState, groups)
+                }.collect { action ->
+                    store.dispatch(action)
+                }
+            } else {
+                tabDataCoordinator.tabsSnapshot.collect { snapshot ->
+                    store.dispatch(snapshot.toTabGroupAction())
+                }
             }
         }
     }
+
+    private companion object {
+        const val PRIVATE_TAB_WAIT_MS = 2_000L
+    }
 }
 
-/** Transforms a [TabsSnapshot] into the [TabGroupsStripAction] for the active tab's group. */
+private fun resolveStripAction(
+    snapshot: TabsSnapshot?,
+    browserState: BrowserState,
+    privateGroups: List<PrivateTabGroups.Group>,
+): TabGroupsStripAction {
+    val selected = browserState.selectedTab
+    if (selected?.content?.private == true) {
+        val group = privateGroups.firstOrNull { selected.id in it.tabIds } ?: return TabGroupsStripAction.TabGroupCleared
+        val privateTabsById = browserState.tabs.filter { it.content.private }.associateBy { it.id }
+        val tabs =
+            group.tabIds
+                .mapNotNull { privateTabsById[it] }
+                .map { tab ->
+                    TabGroupsStripState.Tab(
+                        id = tab.id,
+                        url = tab.content.url,
+                        title = tab.content.title,
+                        isFocused = tab.id == selected.id,
+                    )
+                }
+        if (tabs.isEmpty()) return TabGroupsStripAction.TabGroupCleared
+        return TabGroupsStripAction.TabGroupChanged(groupId = group.id, groupTitle = group.title, tabs = tabs)
+    }
+    return snapshot.toTabGroupAction()
+}
+
 private fun TabsSnapshot?.toTabGroupAction(): TabGroupsStripAction {
     val snapshot = this ?: return TabGroupsStripAction.TabGroupCleared
 

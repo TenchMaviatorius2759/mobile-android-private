@@ -1,13 +1,11 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package mozilla.components.compose.browser.toolbar.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -88,17 +86,26 @@ internal fun FullDisplayToolbar(
     browserActionsEndModifier: Modifier = Modifier,
     useRufoxAddressStyle: Boolean = false,
 ) {
-    // Rufox: the page loads inside the address bar, as a tint that fills it from the start, instead of a line along
-    // the edge of the toolbar.
     val loading = progressBarConfig?.progress?.takeIf { it in 1..99 }
     val fill = remember { Animatable(0f) }
+    val easeOut = remember { CubicBezierEasing(0.2f, 0f, 0f, 1f) }
     LaunchedEffect(loading) {
         val target = (loading ?: if (fill.value > 0f) 100 else 0) / 100f
-        if (target < fill.value) fill.snapTo(target) else fill.animateTo(target, tween(durationMillis = 250))
+        if (target < fill.value) {
+            fill.snapTo(target)
+        } else {
+            fill.animateTo(target, tween(durationMillis = 220, easing = easeOut))
+        }
     }
     val fillAlpha by
-        animateFloatAsState(if (loading != null) 1f else 0f, tween(durationMillis = 400), label = "loadFill")
-    val accent = MaterialTheme.colorScheme.primary
+        animateFloatAsState(
+            if (loading != null) 1f else 0f,
+            tween(durationMillis = 220, easing = easeOut),
+            label = "loadFill",
+        )
+    val containerColor =
+        pageActionsEnd.firstNotNullOfOrNull { (it as? Action.ContainerBadgeAction)?.colorArgb }?.let { Color(it) }
+    val accent = containerColor ?: MaterialTheme.colorScheme.primary
     val fillColor = accent.copy(alpha = 0.16f)
     val fieldShape = if (useRufoxAddressStyle) RoundedCornerShape(18.dp) else CircleShape
 
@@ -143,6 +150,13 @@ internal fun FullDisplayToolbar(
                             .height(48.dp)
                             .clip(fieldShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .then(
+                                if (containerColor != null) {
+                                    Modifier.border(1.dp, containerColor.copy(alpha = 0.5f), fieldShape)
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .drawBehind {
                                 if (fillAlpha > 0f && fill.value > 0f) {
                                     val fillWidth = size.width * fill.value
@@ -240,10 +254,6 @@ internal fun FullDisplayToolbar(
     }
 }
 
-/**
- * Overrides `onSurface` for [content] with [color] so browser action icons (and the tab counter) can be tinted
- * independently of the page actions inside the address bar. A `null` [color] leaves the ambient color scheme untouched.
- */
 @Composable
 private fun BrowserActionsColorScheme(
     color: Color?,
@@ -261,11 +271,6 @@ private fun BrowserActionsColorScheme(
     }
 }
 
-/**
- * Applies the toolbar's adaptive horizontal padding, depending on the width of the current screen.
- *
- * This is an interim fix for https://issuetracker.google.com/issues/515098186.
- */
 private fun Modifier.adaptiveHorizontalPadding() = layout { measurable, constraints ->
     val isSmallWidthScreen = constraints.maxWidth < WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND.dp.roundToPx()
     val padding =

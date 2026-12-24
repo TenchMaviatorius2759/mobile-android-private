@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.tabstray.ui.fab
 
 import androidx.annotation.DrawableRes
@@ -59,27 +55,16 @@ import org.mozilla.fenix.tabstray.syncedtabs.SyncedTabsListItem
 import org.mozilla.fenix.tabstray.ui.banner.RufoxTabPageSwitcher
 import org.mozilla.fenix.theme.FirefoxTheme
 
-/**
- * Floating Toolbar for the Tab Manager.
- *
- * @param state The current snapshot of [TabsTrayState].
- * @param modifier The [Modifier] to be applied to this FAB.
- * @param onAction Invoked to pass upwards a [TabsTrayAction] in response to a UI event.
- * @param onOpenNewNormalTabClicked Invoked when the fab is clicked in [Page.NormalTabs].
- * @param onOpenNewPrivateTabClicked Invoked when the fab is clicked in [Page.PrivateTabs].
- * @param onSyncedTabsFabClicked Invoked when the fab is clicked in [Page.SyncedTabs].
- * @param onTabSettingsClick Invoked when the user clicks on the tab settings banner menu item.
- * @param onRecentlyClosedClick Invoked when the user clicks on the recently closed banner menu item.
- * @param onAccountSettingsClick Invoked when the user clicks on the account settings banner menu item.
- * @param onDeleteAllTabsClick Invoked when the user clicks on the close all tabs banner menu item.
- * @param onTabPageClick Invoked when the user taps a page in the private/normal switcher.
- */
 @Suppress("LongParameterList", "LongMethod")
 @Composable
 internal fun TabManagerFloatingToolbar(
     state: TabsTrayState,
     modifier: Modifier = Modifier,
+    isPrivateSelectMode: Boolean = false,
     onAction: (TabsTrayAction) -> Unit,
+    onPrivateEnterSelectMode: () -> Unit = {},
+    onPrivateSelectAll: () -> Unit = {},
+    onPrivateNewTabGroup: () -> Unit = {},
     onOpenNewNormalTabClicked: () -> Unit,
     onOpenNewPrivateTabClicked: () -> Unit,
     onSyncedTabsFabClicked: () -> Unit,
@@ -90,7 +75,7 @@ internal fun TabManagerFloatingToolbar(
     onTabPageClick: (Page) -> Unit = {},
 ) {
     AnimatedVisibility(
-        visible = state.mode is TabsTrayState.Mode.Normal,
+        visible = state.mode is TabsTrayState.Mode.Normal && !isPrivateSelectMode,
         modifier = modifier,
         enter = fadeIn(),
         exit = fadeOut(),
@@ -110,15 +95,27 @@ internal fun TabManagerFloatingToolbar(
                             onAction(TabsTrayAction.ThreeDotMenuShown)
                         },
                         onEnterMultiselectModeClick = {
-                            onAction(TabsTrayAction.EnterSelectMode)
+                            if (state.selectedPage == Page.PrivateTabs) {
+                                onPrivateEnterSelectMode()
+                            } else {
+                                onAction(TabsTrayAction.EnterSelectMode)
+                            }
                         },
                         onSelectAllTabsClick = {
-                            onAction(TabsTrayAction.SelectAllNormalTabs)
+                            if (state.selectedPage == Page.PrivateTabs) {
+                                onPrivateSelectAll()
+                            } else {
+                                onAction(TabsTrayAction.SelectAllNormalTabs)
+                            }
                         },
                         onTabSettingsClick = onTabSettingsClick,
                         onRecentlyClosedClick = onRecentlyClosedClick,
                         onNewTabGroupClick = {
-                            onAction(TabGroupAction.NewTabGroupMenuClicked)
+                            if (state.selectedPage == Page.PrivateTabs) {
+                                onPrivateNewTabGroup()
+                            } else {
+                                onAction(TabGroupAction.NewTabGroupMenuClicked)
+                            }
                         },
                         onAccountSettingsClick = onAccountSettingsClick,
                         onDeleteAllTabsClick = onDeleteAllTabsClick,
@@ -179,6 +176,8 @@ private fun FloatingToolbarActions(
             selectedPage = state.selectedPage,
             normalTabCount = state.normalTabsState.items.size,
             privateTabCount = state.privateBrowsing.tabs.size,
+            privateLocked = state.privateBrowsing.isLocked,
+            tabGroupsEnabled = state.config.tabGroupsEnabled,
             homepageAsNewTabEnabled = state.config.homepageAsNewTabEnabled,
             onAccountSettingsClick = onAccountSettingsClick,
             onTabSettingsClick = onTabSettingsClick,
@@ -332,12 +331,6 @@ internal fun FloatingToolbarFAB(
     )
 }
 
-/**
- * Confirmation dialog shown when the user selects the "Close all tabs" action from the tab manager.
- *
- * @param onConfirm Invoked when the user confirms in closing all open tabs.
- * @param onDismiss Invoked when the dialog is dismissed without confirming.
- */
 @Composable
 private fun CloseAllTabsConfirmationDialog(
     onConfirm: () -> Unit,
@@ -377,6 +370,8 @@ private fun generateMenuItems(
     selectedPage: Page,
     normalTabCount: Int,
     privateTabCount: Int,
+    privateLocked: Boolean,
+    tabGroupsEnabled: Boolean,
     homepageAsNewTabEnabled: Boolean,
     onTabSettingsClick: () -> Unit,
     onRecentlyClosedClick: () -> Unit,
@@ -445,8 +440,9 @@ private fun generateMenuItems(
             )
 
         selectedPage == Page.PrivateTabs && privateTabCount == 0 ->
-            listOf(
+            listOfNotNull(
                 recentlyClosedTabsItem,
+                newTabGroupItem.takeIf { homepageAsNewTabEnabled && tabGroupsEnabled && !privateLocked },
                 tabSettingsItem,
             )
 
@@ -461,8 +457,11 @@ private fun generateMenuItems(
             )
 
         selectedPage == Page.PrivateTabs ->
-            listOf(
+            listOfNotNull(
+                enterSelectModeItem.takeIf { tabGroupsEnabled && !privateLocked },
+                selectAllTabsItem.takeIf { tabGroupsEnabled && !privateLocked },
                 recentlyClosedTabsItem,
+                newTabGroupItem.takeIf { homepageAsNewTabEnabled && tabGroupsEnabled && !privateLocked },
                 tabSettingsItem,
                 deleteAllTabsItem,
             )

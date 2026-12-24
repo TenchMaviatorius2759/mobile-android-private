@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.tabstray.ui.tabpage
 
 import androidx.compose.foundation.layout.Column
@@ -13,6 +9,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -27,6 +28,7 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.pbmlock.UnlockPrivateTabsTrayScreen
 import org.mozilla.fenix.tabgroups.PrivateTabGroups
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
+import org.mozilla.fenix.tabstray.data.TabGroupTheme
 import org.mozilla.fenix.tabstray.data.TabsTrayItem
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState.Mode
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState.PrivateBrowsingState
@@ -35,22 +37,6 @@ import org.mozilla.fenix.theme.FirefoxTheme
 
 private val EmptyPageWidth = 190.dp
 
-/**
- * UI for displaying the Private Tabs Page in the Tab Manager.
- *
- * @param state The current snapshot of [PrivateBrowsingState].
- * @param config The current snapshot of [TabsTrayConfig].
- * @param onTabClose Invoked when the user clicks to close a tab.
- * @param onItemClick Invoked when the user clicks on a tab.
- * @param onItemLongClick Invoked when the user long clicks on a tab.
- * @param itemInteractionHandler Handles tab interactions such as moves and drag and drop.
- * @param onUnlockPbmClick Invoked when user clicks on Unlock button.
- * @param groups Private groups kept in memory only.
- * @param isSelected Whether the private page is selected and can present a group sheet.
- * @param onCloseGroupTabs Closes the live private tabs of a group.
- * @param onAddNewTabToGroup Opens a private tab in a group.
- * @param onMovePrivateTabs Reorders live private tabs without touching saved groups.
- */
 @Suppress("LongParameterList")
 @Composable
 internal fun PrivateTabsPage(
@@ -63,16 +49,39 @@ internal fun PrivateTabsPage(
     onUnlockPbmClick: () -> Unit,
     groups: PrivateTabGroups? = null,
     isSelected: Boolean = true,
+    command: PrivateTabsCommand? = null,
+    onCommandConsumed: () -> Unit = {},
+    onSelectModeChanged: (Boolean) -> Unit = {},
     onCloseGroupTabs: (String) -> Unit = {},
+    onCloseSelectedTabs: (List<String>) -> Unit = {},
     onAddNewTabToGroup: (String) -> Unit = {},
+    onCreateStarterGroup: (String, TabGroupTheme) -> Unit = { _, _ -> },
     onMovePrivateTabs: (List<String>, List<String>, Boolean) -> Unit = { _, _, _ -> },
 ) {
     when {
         state.tabs.isEmpty() -> {
+            var showStarterSheet by remember(isSelected) { mutableStateOf(false) }
+            LaunchedEffect(isSelected, command) {
+                if (isSelected && command != null) {
+                    if (command is PrivateTabsCommand.NewTabGroup && config.tabGroupsEnabled) {
+                        showStarterSheet = true
+                    }
+                    onCommandConsumed()
+                }
+            }
             EmptyPrivateTabsPage()
+            if (isSelected && showStarterSheet) {
+                EmptyPrivateStarterGroupSheet(
+                    onCreateStarterGroup = onCreateStarterGroup,
+                    onDismiss = { showStarterSheet = false },
+                )
+            }
         }
 
         state.isLocked -> {
+            LaunchedEffect(isSelected, command) {
+                if (isSelected && command != null) onCommandConsumed()
+            }
             UnlockPrivateTabsTrayScreen { onUnlockPbmClick() }
         }
 
@@ -82,21 +91,29 @@ internal fun PrivateTabsPage(
                 config = config,
                 privateGroups = groups,
                 isSelected = isSelected,
+                command = command,
+                onCommandConsumed = onCommandConsumed,
+                onSelectModeChanged = onSelectModeChanged,
                 onMoveTabs = onMovePrivateTabs,
                 onTabClose = onTabClose,
                 onTabClick = onItemClick,
                 onCloseGroupTabs = onCloseGroupTabs,
+                onCloseSelectedTabs = onCloseSelectedTabs,
                 onAddNewTabToGroup = onAddNewTabToGroup,
+                onCreateStarterGroup = onCreateStarterGroup,
             )
         }
 
         else -> {
+            LaunchedEffect(isSelected, command) {
+                if (isSelected && command != null) onCommandConsumed()
+            }
             TabLayout(
                 tabs = state.tabs,
                 displayTabsInGrid = config.displayTabsInGrid,
                 itemInteractionHandler = itemInteractionHandler,
                 selectedItemIndex = state.selectedItemIndex,
-                selectionMode = Mode.Normal, // Multiselection is not supported in private tabs
+                selectionMode = Mode.Normal,
                 modifier = Modifier.testTag(TabsTrayTestTag.PRIVATE_TABS_LIST),
                 onTabClose = onTabClose,
                 onItemClick = onItemClick,
@@ -109,18 +126,13 @@ internal fun PrivateTabsPage(
                 onTabGroupOnboardingDismiss = {},
                 dragAndDropEnabled = false,
                 displayTabGroupOnboarding = false,
-                focusEnabled = true, // Drag and drop is not possible, so there's no reason to hide the focus state
-                liveReorderEnabled = true, // Technically, trivially true as it uses ReorderableGrid today
+                focusEnabled = true,
+                liveReorderEnabled = true,
             )
         }
     }
 }
 
-/**
- * UI for displaying the empty state of the Private Tabs Page in the Tab Manager.
- *
- * @param modifier The [Modifier] to be applied to the layout.
- */
 @Composable
 private fun EmptyPrivateTabsPage(modifier: Modifier = Modifier) {
     EmptyTabPage(modifier = modifier.testTag(TabsTrayTestTag.EMPTY_PRIVATE_TABS_LIST)) {

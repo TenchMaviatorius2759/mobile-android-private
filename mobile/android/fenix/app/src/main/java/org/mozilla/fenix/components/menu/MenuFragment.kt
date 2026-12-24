@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.components.menu
 
 import android.app.Dialog
@@ -12,8 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -108,16 +102,12 @@ import org.mozilla.fenix.ipprotection.ui.IPProtectionSnackbarBinding
 import org.mozilla.fenix.snackbar.FenixSnackbarDelegate
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
+import org.mozilla.fenix.utils.RufoxMotion
 
 private const val EXPANDED_OFFSET = 56
-private const val HIDING_FRICTION = 0.9f
-private const val EXPANDED_HIDING_FRICTION = 0.65f
-private const val EXPANDED_DISMISS_VELOCITY = 650
-private const val DEFAULT_DISMISS_VELOCITY = 500
 private const val COLLAPSED_HEIGHT_RATIO = 0.62f
 private const val EDITOR_HEIGHT_RATIO = 0.8f
 
-/** A bottom sheet fragment hosting the customizable menu. */
 class MenuFragment : BottomSheetDialogFragment() {
     private val args by navArgs<MenuFragmentArgs>()
     private val snackbarHostState = SnackbarHostState()
@@ -141,7 +131,7 @@ class MenuFragment : BottomSheetDialogFragment() {
                     maxWidth = calculateMenuSheetWidth(),
                     fullPeekHeight = resources.displayMetrics.heightPixels,
                     heightForTopInset = ::calculateMenuSheetHeight,
-                    hideFriction = HIDING_FRICTION,
+                    hideFriction = RUFOX_SHEET_HIDE_FRICTION,
                     initialInsets = activity?.window?.decorView?.let(::menuSystemBars),
                     drawNativeSurface = false,
                 )
@@ -219,7 +209,6 @@ class MenuFragment : BottomSheetDialogFragment() {
             var editing by rememberSaveable { mutableStateOf(false) }
             val expanded = rememberSaveable { mutableStateOf(false) }
             val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-            // Rufox: the menu opens on half the screen; scrolling it up pulls the rest of it in.
             val expandOnScroll = remember {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -230,16 +219,12 @@ class MenuFragment : BottomSheetDialogFragment() {
                 }
             }
             val behavior = bottomSheetBehavior
-            val isFullyExpanded = expanded.value && args.accessPoint == MenuAccessPoint.Browser
-            LaunchedEffect(behavior, editing, isFullyExpanded) {
+            LaunchedEffect(behavior, editing) {
                 behavior?.apply {
                     isDraggable = !editing
-                    // The full-height peek means the collapsed position is the same as the resting one.
-                    // Enabling it here makes even nested-scroll flings respect Material's hide threshold.
-                    skipCollapsed = !isFullyExpanded
-                    hideFriction = if (isFullyExpanded) EXPANDED_HIDING_FRICTION else HIDING_FRICTION
-                    significantVelocityThreshold =
-                        if (isFullyExpanded) EXPANDED_DISMISS_VELOCITY else DEFAULT_DISMISS_VELOCITY
+                    skipCollapsed = true
+                    hideFriction = RUFOX_SHEET_HIDE_FRICTION
+                    significantVelocityThreshold = RUFOX_SHEET_DISMISS_VELOCITY
                 }
             }
             if (editing) BackHandler { editing = false }
@@ -283,7 +268,7 @@ class MenuFragment : BottomSheetDialogFragment() {
                     Box(
                         modifier =
                             Modifier.fillMaxWidth().animateContentSize(
-                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                animationSpec = RufoxMotion.defaultSpatial(),
                                 alignment = Alignment.BottomStart,
                             ),
                     ) {
@@ -355,10 +340,6 @@ class MenuFragment : BottomSheetDialogFragment() {
         }
     }
 
-    /**
-     * Rufox: the menu editor inside the menu, opened by a long press: the tiles and sections can be changed without
-     * leaving the page, and "Done" shows the menu with the changes.
-     */
     @Composable
     private fun RufoxMenuEditInPlace(height: Dp, onDone: () -> Unit) {
         val components = requireComponents
@@ -422,9 +403,6 @@ class MenuFragment : BottomSheetDialogFragment() {
         val totalHorizontalPadding = 2 * pixelSizeFor(R.dimen.browser_menu_padding)
         val minScreenWidth = pixelSizeFor(R.dimen.browser_menu_max_width) + totalHorizontalPadding
 
-        // We only want to restrict the width of the menu if the device is in landscape mode AND the
-        // device's screen width is smaller than the menu's max width and total horizontal padding combined.
-        // Otherwise, the menu being at max width would still leave sufficient padding on each side in landscape mode.
         return if (isLandscape && screenWidthPx < minScreenWidth) {
             screenWidthPx - totalHorizontalPadding
         } else {

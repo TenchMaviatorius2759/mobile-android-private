@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.components
 
 import android.content.Context
@@ -25,7 +21,6 @@ import mozilla.components.browser.state.engine.EngineMiddleware
 import mozilla.components.browser.state.engine.middleware.SessionPrioritizationMiddleware
 import mozilla.components.browser.state.engine.middleware.TranslationsMiddleware
 import mozilla.components.browser.state.selector.findTabOrCustomTab
-import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.browser.storage.sync.PlacesBookmarksStorage
 import mozilla.components.browser.storage.sync.PlacesHistoryStorage
@@ -145,7 +140,6 @@ import org.mozilla.fenix.summarization.FenixSummarizationSettingsBinding
 import org.mozilla.fenix.summarization.eligibility.DefaultSummarizationEligibilityChecker
 import org.mozilla.fenix.summarization.eligibility.SummarizationEligibilityChecker
 import org.mozilla.fenix.summarization.onboarding.FenixSummarizationFeatureConfiguration
-import org.mozilla.fenix.summarization.onboarding.SummarizationFeatureDiscoveryConfiguration
 import org.mozilla.fenix.tabgroups.middleware.RufoxLinkedTabGroupMiddleware
 import org.mozilla.fenix.tabgroups.middleware.TabGroupMiddleware
 import org.mozilla.fenix.telemetry.TelemetryMiddleware
@@ -157,7 +151,6 @@ import org.mozilla.geckoview.GeckoRuntime
 
 internal val ADDITIONAL_BUNDLED_SEARCH_ENGINE_IDS = listOf("reddit", "youtube")
 
-/** Component group for all core browser functionality. */
 @Suppress("LargeClass")
 class Core(
     private val context: Context,
@@ -166,7 +159,6 @@ class Core(
     visualCompletenessQueue: RunWhenReadyQueue,
     @Suppress("UnusedPrivateProperty") private val applicationScope: CoroutineScope,
 ) {
-    /** Installs or removes the bundled Dark Reader for forced dark mode on websites. */
     val rufoxDarkMode by lazy {
         RufoxDarkModeController(context.components.settings) {
             (context.applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -184,7 +176,6 @@ class Core(
 
     val rufoxPageTranslator by lazy { RufoxPageTranslator(context, context.components.settings, client) }
 
-    /** The browser engine component initialized based on the build configuration (see build variants). */
     val engine: Engine by lazy {
         val defaultSettings =
             DefaultSettings(
@@ -250,8 +241,6 @@ class Core(
             FxNimbus.features.baselineFpp.value(),
         )
 
-        // Apply third-party cookie blocking settings if the Nimbus feature is
-        // enabled.
         if (FxNimbus.features.thirdPartyCookieBlocking.value().enabled) {
             defaultSettings.cookieBehaviorOptInPartitioning =
                 FxNimbus.features.thirdPartyCookieBlocking.value().enabledNormal
@@ -259,12 +248,10 @@ class Core(
                 FxNimbus.features.thirdPartyCookieBlocking.value().enabledPrivate
         }
 
-        // Apply Safe Browsing V5 settings if the Nimbus feature is enabled.
         if (FxNimbus.features.safeBrowsingV5.value().featureEnabled) {
             defaultSettings.safeBrowsingV5Enabled = FxNimbus.features.safeBrowsingV5.value().enableV5
         }
 
-        // Apply Safe Browsing Real-Time settings if the Nimbus feature is enabled.
         with(FxNimbus.features.safeBrowsingRealTime.value()) {
             if (featureEnabled) {
                 defaultSettings.safeBrowsingGlobalCacheEnabled = globalCacheEnabled
@@ -289,11 +276,6 @@ class Core(
             }
     }
 
-    /**
-     * Passed to [engine] to intercept requests for app links, and various features triggered by page load requests.
-     *
-     * NB: This does not need to be lazy as it is initialized with the engine on startup.
-     */
     val requestInterceptor =
         AppRequestInterceptor(
             context = context,
@@ -302,7 +284,6 @@ class Core(
             },
         )
 
-    /** [Client] implementation to be used for code depending on `concept-fetch`` */
     val client: Client by lazy {
         GeckoViewFetchClient(
             context,
@@ -343,11 +324,6 @@ class Core(
         }
     }
 
-    /**
-     * Retained so that its [mozilla.appservices.remotesettings.RemoteSettingsClient] stays reachable for the lifetime
-     * of the process. application-services only holds a weak reference to each client and skips collections whose
-     * client has been collected, so a short-lived repository would opt `search-telemetry-v2` out of syncing entirely.
-     */
     val serpTelemetryRepository by lazy {
         SerpTelemetryRepository(
             collectionName = COLLECTION_NAME,
@@ -355,7 +331,6 @@ class Core(
         )
     }
 
-    /** The [BrowserStore] holds the global [BrowserState]. */
     val store by lazy {
         val searchExtraParamsNimbus = FxNimbus.features.searchExtraParams.value()
         val searchExtraParams =
@@ -420,9 +395,6 @@ class Core(
                 DesktopModeMiddleware(repository = DefaultDesktopModeRepository(context = context)),
                 ApplicationSearchMiddleware(context),
                 SearchWidgetMiddleware(context),
-                // We are disabling automatically initializing translations so that we can control when
-                // we start this process. For details, see:
-                // https://bugzilla.mozilla.org/show_bug.cgi?id=1958042
                 TranslationsMiddleware(
                     engine = engine,
                     scope = MainScope(),
@@ -438,6 +410,7 @@ class Core(
                     coordinator = { context.components.tabDataCoordinator },
                     settings = context.components.settings,
                     scope = applicationScope,
+                    privateGroups = { context.components.privateTabGroups },
                 ),
             )
 
@@ -446,25 +419,15 @@ class Core(
                     middlewareList +
                         EngineMiddleware.create(
                             engine,
-                            // We are disabling automatic suspending of engine sessions under memory pressure.
-                            // Instead we solely rely on GeckoView and the Android system to reclaim memory
-                            // when needed. For details, see:
-                            // https://bugzilla.mozilla.org/show_bug.cgi?id=1752594
-                            // https://github.com/mozilla-mobile/fenix/issues/12731
-                            // https://github.com/mozilla-mobile/android-components/issues/11300
-                            // https://github.com/mozilla-mobile/android-components/issues/11653
                             trimMemoryAutomatically = false,
                         )
             )
             .apply {
-                // Install the "icons" WebExtension to automatically load icons for every visited website.
                 icons.install(engine, this)
 
                 applicationScope.launch {
                     val providerList = serpTelemetryRepository.updateProviderList()
-                    // Install the "ads" WebExtension to get the links in an partner page.
                     adsTelemetry.install(engine, this@apply, providerList)
-                    // Install the "cookies" WebExtension and tracks user interaction with SERPs.
                     searchTelemetry.install(engine, this@apply, providerList)
                 }
 
@@ -487,29 +450,22 @@ class Core(
             }
     }
 
-    /** The [CustomTabsServiceStore] holds global custom tabs related data. */
     val customTabsStore by lazy { CustomTabsServiceStore() }
 
-    /** [FileSizeFormatter] used to format the size of the file items. */
     val fileSizeFormatter: FileSizeFormatter by lazy { DefaultFileSizeFormatter(context.applicationContext) }
 
-    /** [DateTimeProvider] used to provide date and time information. */
     val dateTimeProvider: DateTimeProvider by lazy { DefaultDateTimeProvider() }
 
-    /** [DateTimeProvider] used to provide date and time information. */
     val downloadEstimator: DownloadEstimator by lazy { DownloadEstimator(dateTimeProvider = dateTimeProvider) }
 
-    /** The [RelationChecker] checks Digital Asset Links relationships for Trusted Web Activities. */
     val relationChecker: RelationChecker by lazy {
         StatementRelationChecker(StatementApi(client))
     }
 
-    /** The [HistoryMetadataService] is used to record history metadata. */
     val historyMetadataService: HistoryMetadataService by lazy {
         DefaultHistoryMetadataService(storage = historyStorage)
     }
 
-    /** The [ProtectionsStorage] is used to store tracker blocking statistics. */
     val protectionsStorage: ProtectionsStorage by lazy {
         ProtectionsStorage(context)
     }
@@ -518,7 +474,6 @@ class Core(
         MerinoManifestProvider(context.assets)
     }
 
-    /** Icons component for loading, caching and processing website icons. */
     val icons by lazy {
         BrowserIcons(
             context = context,
@@ -539,7 +494,6 @@ class Core(
         InContentTelemetry()
     }
 
-    /** Shortcut component for managing shortcuts on the device home screen. */
     val webAppShortcutManager by lazy {
         WebAppShortcutManager(
             context,
@@ -548,7 +502,6 @@ class Core(
         )
     }
 
-    /** A component for managing `sent from firefox` feature. */
     val sentFromFirefoxManager by lazy {
         with(FxNimbus.features.sentFromFirefox.value()) {
             DefaultSentFromFirefoxManager(
@@ -561,18 +514,11 @@ class Core(
         }
     }
 
-    // Lazy wrappers around storage components are used to pass references to these components without
-    // initializing them until they're accessed.
-    // Use these for startup-path code, where we don't want to do any work that's not strictly necessary.
-    // For example, this is how the GeckoEngine delegates (history, logins) are configured.
-    // We can fully initialize GeckoEngine without initialized our storage.
     val lazyHistoryStorage = lazy { PlacesHistoryStorage(context, crashReporter) }
     val lazyBookmarksStorage = lazy { PlacesBookmarksStorage(context) }
     val lazyPasswordsStorage = lazy { SyncableLoginsStorage(context, lazySecurePrefs) }
     val lazyAutofillStorage = lazy { AutofillCreditCardsAddressesStorage(context, lazySecurePrefs) }
     val lazyDomainsAutocompleteProvider = lazy {
-        // Assume this is used together with other autocomplete providers (like history) which have priority 0
-        // and set priority 1 for the domains provider to ensure other providers' results are shown first.
         ShippedDomainsProvider(1).also { shippedDomainsProvider ->
             shippedDomainsProvider.initialize(context)
         }
@@ -581,12 +527,10 @@ class Core(
         SessionAutocompleteProvider(store)
     }
 
-    /** The storage component to sync and persist tabs in a Firefox Sync account. */
     val lazyRemoteTabsStorage = lazy { RemoteTabsStorage(context, crashReporter) }
 
     val recentlyClosedTabsStorage = lazy { RecentlyClosedTabsStorage(context, engine, crashReporter) }
 
-    // For most other application code (non-startup), these wrappers are perfectly fine and more ergonomic.
     val historyStorage: PlacesHistoryStorage
         get() = lazyHistoryStorage.value
 
@@ -617,12 +561,10 @@ class Core(
         )
     }
 
-    /** A storage component for persisting thumbnail images of tabs. */
     val thumbnailStorage by lazy { ThumbnailStorage(context) }
 
     val pinnedSiteStorage by lazy { PinnedSiteStorage(context) }
 
-    /** A provider for default top sites that are bundled with the applications. */
     val defaultTopSitesProvider by lazy {
         FenixDefaultTopSitesProvider(
             browserStore = store,
@@ -716,9 +658,6 @@ class Core(
         )
     }
 
-    /**
-     * Fenix implementation of [SummarizationFeatureDiscoveryConfiguration] backed by [org.mozilla.fenix.utils.Settings]
-     */
     val summarizeFeatureSettings: FenixSummarizationFeatureConfiguration by lazy {
         FenixSummarizationFeatureConfiguration(
             settings = context.components.settings,
@@ -728,18 +667,12 @@ class Core(
 
     val tabGroupRepository by lazy { DefaultTabGroupRepository(context) }
 
-    /** Summarization eligibility checker */
     val summarizationEligibilityChecker: SummarizationEligibilityChecker by lazy {
         DefaultSummarizationEligibilityChecker()
     }
 
     val longFoxFeature by lazy { LongFoxFeature() }
 
-    /**
-     * Shared Preferences that encrypt/decrypt using Android KeyStore and lib-dataprotect for 23+ only on Debug builds
-     * for now, otherwise simply stored. See https://github.com/mozilla-mobile/fenix/issues/8324 Also, this needs
-     * revision. See https://github.com/mozilla-mobile/fenix/issues/19155
-     */
     private fun getSecureAbove22Preferences() =
         SecureAbove22Preferences(
             context = context,
@@ -748,12 +681,10 @@ class Core(
             crashReporting = crashReporter,
         )
 
-    // Temporary. See https://github.com/mozilla-mobile/fenix/issues/19155
     private val lazySecurePrefs = lazy { getSecureAbove22Preferences() }
     val trackingProtectionPolicyFactory =
         TrackingProtectionPolicyFactory(context.components.settings, context.resources)
 
-    /** Gets a [SearchEngineSelectorConfig] for the app and device. */
     private fun getSearchEngineSelectorConfig(): SearchEngineSelectorConfig? {
         if (!context.components.settings.useRemoteSearchConfiguration) {
             return null
@@ -788,15 +719,12 @@ class Core(
     companion object {
         private const val KEY_STORAGE_NAME = "core_prefs"
         private const val RECENTLY_CLOSED_MAX = 10
-        const val HISTORY_METADATA_MAX_AGE_IN_MS = 14 * 24 * 60 * 60 * 1000 // 14 days
+        const val HISTORY_METADATA_MAX_AGE_IN_MS = 14 * 24 * 60 * 60 * 1000
 
-        // Maximum number of suggestions returned from the history search engine source.
         const val METADATA_HISTORY_SUGGESTION_LIMIT = 100
 
-        // Maximum number of suggestions returned from shortcut search engine.
         const val METADATA_SHORTCUT_SUGGESTION_LIMIT = 20
 
-        // collection name to fetch from server for SERP telemetry
         const val COLLECTION_NAME = "search-telemetry-v2"
         internal const val REMOTE_PROD_ENDPOINT_URL = "https://firefox.settings.services.mozilla.com"
         internal const val REMOTE_STAGE_ENDPOINT_URL = "https://firefox.settings.services.allizom.org"
@@ -804,16 +732,6 @@ class Core(
     }
 }
 
-/**
- * Applies the Nimbus `fingerprinting-protection` feature to [settings].
- *
- * Each value is optional. A `null` means the recipe did not supply that value, so the existing setting is left
- * untouched rather than being reset to a manifest default. This lets a recipe change one field (for example
- * `fdlibm-math`) without silently overwriting the user's choices for the others.
- *
- * @param settings the engine settings to update in place.
- * @param feature the Nimbus feature value to apply.
- */
 @VisibleForTesting
 internal fun applyFingerprintingProtectionFeature(
     settings: DefaultSettings,
@@ -824,15 +742,6 @@ internal fun applyFingerprintingProtectionFeature(
     feature.enabledPrivate?.let { settings.fingerprintingProtectionPrivateBrowsing = it }
 }
 
-/**
- * Applies the Nimbus `baseline-fpp` feature to [settings].
- *
- * Each value is optional. A `null` means the recipe did not supply that value, so the existing setting is left
- * untouched rather than being reset to a manifest default.
- *
- * @param settings the engine settings to update in place.
- * @param feature the Nimbus feature value to apply.
- */
 @VisibleForTesting
 internal fun applyBaselineFingerprintingProtectionFeature(
     settings: DefaultSettings,

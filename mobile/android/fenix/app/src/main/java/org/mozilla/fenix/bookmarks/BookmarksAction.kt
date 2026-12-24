@@ -1,13 +1,8 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.bookmarks
 
 import mozilla.components.lib.state.Action
 import org.mozilla.fenix.bookmarks.importer.FenixBookmarkImporterError
 
-/** Actions relating to the Bookmarks list screen and its various subscreens. */
 internal sealed interface BookmarksAction : Action
 
 internal data class BookmarkToEditLoaded(
@@ -15,19 +10,8 @@ internal data class BookmarkToEditLoaded(
     val folder: BookmarkItem.Folder,
 ) : BookmarksAction
 
-/**
- * Dispatched when the bookmark view appears.
- *
- * @property bookmarkToLoad The guid of the bookmark to load in the edit state.
- */
 internal data class ViewAppeared(val bookmarkToLoad: String? = null) : BookmarksAction
 
-/**
- * Bookmarks have been loaded from the storage layer.
- *
- * @property folder The loaded [BookmarkItem.Folder]
- * @property bookmarkItems The bookmark items loaded, transformed into a displayable type.
- */
 internal data class BookmarksLoaded(
     val folder: BookmarkItem.Folder,
     val bookmarkItems: List<BookmarkItem>,
@@ -107,6 +91,10 @@ internal data class BookmarkClicked(val item: BookmarkItem.Bookmark) : Bookmarks
 
 internal data class BookmarkLongClicked(val item: BookmarkItem.Bookmark) : BookmarksAction
 
+internal data class DragReorderItem(val itemGuid: String, val toIndex: Int) : BookmarksAction
+
+internal data class DragMoveIntoFolder(val itemGuid: String, val targetFolderGuid: String) : BookmarksAction
+
 internal data object AddFolderClicked : BookmarksAction
 
 internal data object CloseClicked : BookmarksAction
@@ -123,7 +111,6 @@ internal data object FirstSyncCompleted : BookmarksAction
 
 internal data object PrivateBrowsingAuthorized : BookmarksAction
 
-/** Actions specific to the Add Folder screen. */
 internal sealed class AddFolderAction : BookmarksAction {
     data class TitleChanged(val updatedText: String) : AddFolderAction()
 
@@ -132,7 +119,6 @@ internal sealed class AddFolderAction : BookmarksAction {
     data class FolderCreated(val folder: BookmarkItem.Folder) : AddFolderAction()
 }
 
-/** Actions specific to the Edit Folder screen. */
 internal sealed class EditFolderAction : BookmarksAction {
     data class TitleChanged(val updatedText: String) : EditFolderAction()
 

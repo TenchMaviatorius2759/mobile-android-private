@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.bookmarks
 
 import androidx.navigation.NavController
@@ -31,36 +27,8 @@ private const val WARN_OPEN_ALL_SIZE = 15
 
 private const val SEARCH_LIMIT = 75
 
-// Add a search delay to prevent database fetches as user is still typing
 private const val SEARCH_DELAY_MS = 250L
 
-/**
- * A middleware for handling side-effects in response to [BookmarksAction]s.
- *
- * @param bookmarksStorage Storage layer for reading and writing bookmarks.
- * @param addNewTabUseCase For opening tabs from menus.
- * @param fenixBrowserUseCases [FenixBrowserUseCases] used for loading the bookmark URLs.
- * @param openBookmarksInNewTab Whether to load bookmark URLs in a new tab.
- * @param getNavController Fetch the NavController for navigating within the local Composable nav graph.
- * @param exitBookmarks Invoked when back is clicked while the navController's backstack is empty.
- * @param navigateToBrowser Invoked when handling [BookmarkClicked] to navigate to the browser.
- * @param navigateToSignIntoSync Invoked when handling [SignIntoSyncClicked].
- * @param navigateToImportDialog Invoked to navigate to the import bookmarks dialog.
- * @param exportBookmarks Invoked to export all bookmarks to an HTML file.
- * @param shareBookmarks Invoked when the share option is selected from a menu. Allows sharing of one or more bookmarks
- * @param showTabsTray Invoked after opening tabs from menus.
- * @param resolveFolderTitle Invoked to lookup user-friendly bookmark titles.
- * @param getBrowsingMode Invoked when retrieving the app's current [BrowsingMode].
- * @param saveBookmarkSortOrder Invoked to persist the new sort order.
- * @param editBookmarkUseCase Commits a bookmark edit and updates the last-saved-folder cache atomically with respect to
- *   caller cancellation.
- * @param reportResultGlobally Invoked when an error occurs that needs to be reported even if the feature goes out of
- *   scope.
- * @param importEvents Provides the [Flow] of [FenixImporterEvent]s produced by the bookmarks import dialog. The
- *   middleware subscribes on [ViewAppeared] in the normal flow and dispatches [ImportAction.ImportFailed] when a
- *   [FenixImporterEvent.Failure] is emitted.
- * @param lifecycleScope lifecycle bound CoroutineScope scope used to cancel jobs when leaving bookmarks.
- */
 @Suppress("LongParameterList", "LargeClass")
 internal class BookmarksMiddleware(
     private val bookmarksStorage: BookmarksStorage,
@@ -180,8 +148,6 @@ internal class BookmarksMiddleware(
             is EditBookmarkClicked -> getNavController().navigate(BookmarksDestinations.EDIT_BOOKMARK)
             BackClicked -> {
                 when {
-                    // non-list screen cases need to come first, since we presume if all subscreen
-                    // state is null then we are on the list screen
                     preReductionState.bookmarksAddFolderState != null &&
                         store.state.bookmarksAddFolderState == null -> {
                         lifecycleScope.launch {
@@ -207,9 +173,6 @@ internal class BookmarksMiddleware(
                                         position = position,
                                     )
 
-                                // if we are in the middle of moving items, we consider the end of the
-                                // add folder workflow to be terminal, and finish moving the items
-                                // into the newly created folder
                                 preReductionState.createMovePairs()?.forEach {
                                     val result =
                                         bookmarksStorage.updateNode(
@@ -300,11 +263,8 @@ internal class BookmarksMiddleware(
                             }
                         }
                     }
-                    // list screen cases
                     preReductionState.selectedItems.isNotEmpty() -> {
-                        /* noop */
                     }
-                    // User is clicking back before we've loaded anything
                     preReductionState.currentFolder.guid.isEmpty() -> {
                         exitBookmarks()
                     }
@@ -470,6 +430,58 @@ internal class BookmarksMiddleware(
             SnackbarAction.ImportFailed -> Unit
 
             is ImportAction.ImportSucceeded -> store.tryDispatchLoadFor(BookmarkRoot.Mobile.id)
+
+            is DragReorderItem -> {
+                lifecycleScope.launch {
+                    val parentGuid = preReductionState.currentFolder.guid
+                    val editable =
+                        store.state.bookmarkItems.filterNot { it is BookmarkItem.Folder && it.isDesktopFolder }
+                    editable.forEachIndexed { idx, item ->
+                        bookmarksStorage.updateNode(
+                            guid = item.guid,
+                            info =
+                                BookmarkInfo(
+                                    parentGuid = parentGuid,
+                                    position = idx.toUInt(),
+                                    title = item.title,
+                                    url = (item as? BookmarkItem.Bookmark)?.url,
+                                ),
+                        )
+                    }
+                    if (preReductionState.sortOrder !is BookmarksListSortOrder.Positional) {
+                        saveBookmarkSortOrder(BookmarksListSortOrder.Positional)
+                    }
+                    store.tryDispatchLoadFor(parentGuid)
+                }
+            }
+
+            is DragMoveIntoFolder -> {
+                val moved = preReductionState.bookmarkItems.firstOrNull { it.guid == action.itemGuid }
+                val targetFolder =
+                    preReductionState.bookmarkItems.firstOrNull {
+                        it.guid == action.targetFolderGuid && it is BookmarkItem.Folder && !it.isDesktopFolder
+                    }
+                val canMove =
+                    moved != null &&
+                        targetFolder != null &&
+                        !(moved is BookmarkItem.Folder && moved.isDesktopFolder) &&
+                        action.itemGuid != action.targetFolderGuid
+                if (canMove) {
+                    lifecycleScope.launch {
+                        bookmarksStorage.updateNode(
+                            guid = moved.guid,
+                            info =
+                                BookmarkInfo(
+                                    parentGuid = action.targetFolderGuid,
+                                    position = null,
+                                    title = moved.title,
+                                    url = (moved as? BookmarkItem.Bookmark)?.url,
+                                ),
+                        )
+                        store.tryDispatchLoadFor(preReductionState.currentFolder.guid)
+                    }
+                }
+            }
         }
     }
 
@@ -489,10 +501,8 @@ internal class BookmarksMiddleware(
                     val rootNode = bookmarksStorage.getTree(BookmarkRoot.Root.id).getOrNull()!!
                     val (mobileRootNodes, desktopRootNodes) =
                         rootNode.children!!.partition { it.guid == BookmarkRoot.Mobile.id }
-                    // there should only be one of these
                     val mobileNode = mobileRootNodes.first()
 
-                    // we want to order these a specific way on mobile
                     (listOf(mobileNode, rootNode) + desktopRootNodes).mapNotNull { item ->
                         loadAsSelectableFolder(
                             guid = item.guid,
@@ -522,7 +532,6 @@ internal class BookmarksMiddleware(
             }
     }
 
-    /** Load a guid and optionally its immediate children as select folder items. */
     private suspend fun loadAsSelectableFolder(
         guid: String,
         indentation: Int,
@@ -547,8 +556,6 @@ internal class BookmarksMiddleware(
                         ),
                     expansionState =
                         when {
-                            // when we are expanding folders, we need to find all their children that could also be
-                            // selected
                             shouldOpen ->
                                 SelectFolderExpansionState.Open(
                                     children =
@@ -565,7 +572,6 @@ internal class BookmarksMiddleware(
                                             }
                                             .sortedWith(comparator)
                                 )
-                            // only mark folders as expandable if they have children that could potentially be selected
                             (loadedNode.children?.any { it.type == BookmarkNodeType.FOLDER } == true) -> {
                                 SelectFolderExpansionState.Closed
                             }
@@ -705,7 +711,6 @@ internal class BookmarksMiddleware(
         preReductionState: BookmarksState,
     ) {
         when (this) {
-            // bookmark menu actions
             is BookmarksListMenuAction.Bookmark.EditClicked -> {
                 getNavController().navigate(BookmarksDestinations.EDIT_BOOKMARK)
             }
@@ -715,7 +720,6 @@ internal class BookmarksMiddleware(
             }
 
             is BookmarksListMenuAction.Bookmark.OpenInNormalTabClicked -> {
-                // Bug 1919949 — Add undo snackbar to delete action.
                 addNewTabUseCase(url = bookmark.url, private = false)
                 showTabsTray(false)
             }
@@ -725,7 +729,6 @@ internal class BookmarksMiddleware(
                 showTabsTray(true)
             }
 
-            // folder menu actions
             is BookmarksListMenuAction.Folder.EditClicked -> {
                 getNavController().navigate(BookmarksDestinations.EDIT_FOLDER)
             }
@@ -738,7 +741,6 @@ internal class BookmarksMiddleware(
                 handleOpenAllInTabs(folder = folder, isPrivate = true, store = store)
             }
 
-            // top bar menu actions
             BookmarksListMenuAction.MultiSelect.EditClicked -> {
                 getNavController().navigate(BookmarksDestinations.EDIT_BOOKMARK)
             }
@@ -836,7 +838,6 @@ private fun BookmarksState.createMovePairs(): List<Pair<String, BookmarkInfo>>? 
         guid to
             BookmarkInfo(
                 moveState.destination,
-                // Setting position to 'null' is treated as a 'move to the end' by the storage API.
                 null,
                 bookmarkItem.title,
                 if (bookmarkItem is BookmarkItem.Bookmark) bookmarkItem.url else null,

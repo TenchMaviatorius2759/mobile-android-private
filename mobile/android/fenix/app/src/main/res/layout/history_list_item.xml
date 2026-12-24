@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- This Source Code Form is subject to the terms of the Mozilla Public
-   - License, v. 2.0. If a copy of the MPL was not distributed with this
-   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -13,7 +10,7 @@
         android:id="@+id/top_spacer"
         android:layout_width="match_parent"
         android:layout_height="8dp"
-        android:visibility="gone"/>
+        android:visibility="gone" />
 
     <include
         android:id="@+id/recently_closed_nav_empty"
@@ -22,18 +19,19 @@
     <View
         android:id="@+id/bottom_spacer"
         android:layout_width="match_parent"
-        android:layout_height="32dp"
-        android:visibility="gone"/>
+        android:layout_height="8dp"
+        android:visibility="gone" />
 
     <TextView
         android:id="@+id/header_title"
         style="@style/Header14TextStyle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
+        android:layout_marginTop="4dp"
         android:layout_marginBottom="8dp"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="0dp"
-        android:textColor="?attr/colorOnSurface"
+        android:textColor="?attr/colorPrimary"
         android:visibility="gone"
         tools:text="Header" />
 

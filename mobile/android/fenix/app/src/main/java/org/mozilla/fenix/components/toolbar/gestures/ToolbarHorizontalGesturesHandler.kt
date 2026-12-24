@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.components.toolbar.gestures
 
 import android.animation.Animator
@@ -12,15 +8,14 @@ import android.graphics.PointF
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.PathInterpolator
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.contains
 import androidx.core.graphics.toPoint
 import androidx.core.view.isVisible
-import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.state.isActive
@@ -38,10 +33,10 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.browser.SwipeGestureListener
 import org.mozilla.fenix.browser.TabPreview
 import org.mozilla.fenix.components.toolbar.gestures.ToolbarHorizontalGesturesHandler.Companion.GESTURE_FINISH_PERCENT
+import org.mozilla.fenix.containers.rufoxTabsInSameScope
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.maxActiveTime
 
-/** Handles intercepting touch events on the toolbar for swipe gestures and executes the necessary animations. */
 @Suppress("LargeClass", "TooManyFunctions")
 class ToolbarHorizontalGesturesHandler(
     private val activity: Activity,
@@ -104,9 +99,6 @@ class ToolbarHorizontalGesturesHandler(
     override fun onSwipeUpdate(distanceX: Float, distanceY: Float) {
         when (getDestination()) {
             is Destination.Tab -> {
-                // Restrict the range of motion for the views so you can't start a swipe in one direction
-                // then move your finger far enough or in the other direction and make the content visually
-                // start sliding off screen.
                 tabPreview.translationX =
                     when (gestureDirection) {
                         GestureDirection.RIGHT_TO_LEFT ->
@@ -139,8 +131,6 @@ class ToolbarHorizontalGesturesHandler(
                     }
             }
             is Destination.None -> {
-                // If there is no "next" tab to swipe to in the gesture direction, only do a
-                // partial animation to show that we are at the end of the tab list
                 val maxContentHidden = contentLayout.width * OVERSCROLL_HIDE_PERCENT
                 contentLayout.translationX =
                     when (gestureDirection) {
@@ -178,7 +168,7 @@ class ToolbarHorizontalGesturesHandler(
         val isLtr = activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_LTR
         val currentTab = store.state.selectedTab ?: return Destination.None
         val tabs =
-            store.state.getNormalOrPrivateTabs(currentTab.content.private).filter {
+            store.state.rufoxTabsInSameScope(currentTab).filter {
                 it.isActive(maxActiveTime)
             }
 
@@ -227,17 +217,6 @@ class ToolbarHorizontalGesturesHandler(
         tabPreview.isVisible = true
     }
 
-    /**
-     * Checks if the gesture is complete based on the position of tab preview and the velocity of the gesture. A
-     * completed gesture means the user has indicated they want to swipe to the next tab. The gesture is considered
-     * complete if one of the following is true:
-     *
-     * 1. The user initiated a fling in the same direction as the initial movement
-     * 2. There is no fling initiated, but the percentage of the tab preview shown is at least [GESTURE_FINISH_PERCENT]
-     *
-     * If the user initiated a fling in the opposite direction of the initial movement, the gesture is always considered
-     * incomplete.
-     */
     private fun isGestureComplete(velocityX: Float): Boolean {
         val previewWidth = tabPreview.getRectWithViewLocation().visibleWidth.toDouble()
         val velocityMatchesDirection =
@@ -254,7 +233,7 @@ class ToolbarHorizontalGesturesHandler(
     private fun getAnimator(finalContextX: Float, duration: Long): ValueAnimator {
         return ValueAnimator.ofFloat(contentLayout.translationX, finalContextX).apply {
             this.duration = duration
-            this.interpolator = LinearOutSlowInInterpolator()
+            this.interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
             addUpdateListener { animator ->
                 val value = animator.animatedValue as Float
                 contentLayout.translationX = value
@@ -274,7 +253,6 @@ class ToolbarHorizontalGesturesHandler(
                 GestureDirection.LEFT_TO_RIGHT -> windowWidth.toFloat() + previewOffset
             }
 
-        // Finish animating the contentLayout off screen and tabPreview on screen
         getAnimator(browserFinalXCoordinate, FINISHED_GESTURE_ANIMATION_DURATION)
             .apply {
                 doOnEnd {
@@ -282,7 +260,6 @@ class ToolbarHorizontalGesturesHandler(
                     selectTabUseCase(tab.id)
                     onTabSwitched.invoke(tab)
 
-                    // Fade out the tab preview to prevent flickering
                     val shortAnimationDuration = activity.resources.getInteger(android.R.integer.config_shortAnimTime)
                     tabPreview
                         .animate()
@@ -321,8 +298,6 @@ class ToolbarHorizontalGesturesHandler(
     private fun PointF.isInToolbar(): Boolean {
         val toolbarLocation = toolbarLayoutRect()
         val navBarLocation = navBarLayoutRect()
-        // In Android 10, the system gesture touch area overlaps the bottom of the toolbar, so
-        // lets make our swipe area taller by that amount
         activity.window.decorView.getWindowInsets()?.let { insets ->
             if (activity.components.settings.shouldUseBottomToolbar) {
                 toolbarLocation.top -= (insets.mandatorySystemGestureInsets().bottom - insets.bottom())
@@ -340,24 +315,14 @@ class ToolbarHorizontalGesturesHandler(
             }
 
     companion object {
-        /**
-         * The percentage of the tab preview that needs to be visible to consider the tab switching gesture complete.
-         */
         private const val GESTURE_FINISH_PERCENT = 0.25
 
-        /**
-         * The percentage of the content view that can be hidden by the tab switching gesture if there is not tab
-         * available to switch to
-         */
         private const val OVERSCROLL_HIDE_PERCENT = 0.20
 
-        /** Animation duration when switching to another tab */
         private const val FINISHED_GESTURE_ANIMATION_DURATION = 250L
 
-        /** Animation duration gesture is canceled due to the swipe not being far enough */
         private const val CANCELED_GESTURE_ANIMATION_DURATION = 200L
 
-        /** Animation duration gesture is canceled due to a swipe in the opposite direction */
         private const val CANCELED_FLING_ANIMATION_DURATION = 150L
     }
 }

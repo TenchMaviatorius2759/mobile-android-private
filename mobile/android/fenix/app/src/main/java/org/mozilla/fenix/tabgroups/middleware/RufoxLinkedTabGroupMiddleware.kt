@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.tabgroups.middleware
 
 import android.net.Uri
@@ -18,45 +14,31 @@ import mozilla.components.feature.tabdata.coordinator.TabDataCoordinator
 import mozilla.components.lib.state.Middleware
 import mozilla.components.lib.state.Store
 import mozilla.components.support.base.log.logger.Logger
+import org.mozilla.fenix.containers.rufoxContainerContextId
+import org.mozilla.fenix.tabgroups.PrivateTabGroups
 import org.mozilla.fenix.tabgroups.RufoxPendingTabGroup
 import org.mozilla.fenix.tabgroups.RufoxTabGroupName
 import org.mozilla.fenix.tabstray.data.TabGroupTheme
 import org.mozilla.fenix.utils.Settings
 
-/**
- * Rufox: groups tabs the way Chrome does. A link opened in a new tab joins the group of the tab it
- * was opened from; if that tab has no group yet, the two tabs start one, named after the site.
- * Private tabs and pages like the home page are left alone.
- *
- * @param coordinator Provides the [TabDataCoordinator]. Lazy, because the coordinator itself needs
- *   the store this middleware is part of.
- * @param settings Whether the feature and tab groups are turned on.
- * @param scope Where group storage is updated.
- */
 class RufoxLinkedTabGroupMiddleware(
     private val coordinator: () -> TabDataCoordinator,
     private val settings: Settings,
     private val scope: CoroutineScope,
+    private val privateGroups: (() -> PrivateTabGroups)? = null,
 ) : Middleware<BrowserState, BrowserAction> {
 
     private val logger = Logger("RufoxLinkedTabGroup")
     private val mutex = Mutex()
-
-    // Groups created here, until the coordinator's snapshot catches up. Several links opened quickly
-    // from one tab must land in one group, not in a group each. Parent tab ID -> group ID and when
-    // it was created.
     private val createdForParent = mutableMapOf<String, Pair<String, Long>>()
-
-    // Closed tab ID -> its group, for undo. Insertion-ordered, so the oldest entries go first.
     private val closedTabGroups = LinkedHashMap<String, String>()
+    private val closedPrivateTabGroups = LinkedHashMap<String, String>()
 
     override fun invoke(
         store: Store<BrowserState, BrowserAction>,
         next: (BrowserAction) -> Unit,
         action: BrowserAction,
     ) {
-        // Group storage forgets a tab as soon as it's closed. Remember its group first, so undoing
-        // the close puts the tab back where it was.
         when (action) {
             is TabListAction.RemoveTabAction -> rememberGroups(listOf(action.tabId))
             is TabListAction.RemoveTabsAction -> rememberGroups(action.tabIds)
@@ -65,24 +47,41 @@ class RufoxLinkedTabGroupMiddleware(
 
         next(action)
 
-        if (action is TabListAction.RestoreAction) {
-            regroupRestored(action.tabs.map { it.state.id })
-            return
+        when (action) {
+            is TabListAction.RemoveTabAction,
+            is TabListAction.RemoveTabsAction,
+            is TabListAction.RemoveAllPrivateTabsAction,
+            is TabListAction.RemoveAllTabsAction,
+            -> {
+                privateGroups?.invoke()?.pruneClosedTabs()
+                if (action is TabListAction.RemoveAllPrivateTabsAction || action is TabListAction.RemoveAllTabsAction) {
+                    closedPrivateTabGroups.clear()
+                }
+                return
+            }
+            is TabListAction.RestoreAction -> {
+                regroupRestored(action.tabs.map { it.state.id to it.state.private })
+                return
+            }
+            is TabListAction.SelectTabAction -> {
+                RufoxPendingTabGroup.clear()
+                return
+            }
+            is TabListAction.AddTabAction -> Unit
+            else -> return
         }
-        if (action is TabListAction.SelectTabAction) {
-            // Another tab was chosen instead of opening something from the group's "+".
-            RufoxPendingTabGroup.clear()
-            return
-        }
-        if (action !is TabListAction.AddTabAction) return
 
         val tab = action.tab
-        val pendingGroup = RufoxPendingTabGroup.take()
-        if (pendingGroup != null && !tab.content.private && settings.tabGroupsEnabled) {
-            scope.launch {
-                mutex.withLock {
-                    runCatching { coordinator().addTabsToTabGroup(tabGroupId = pendingGroup, tabIds = listOf(tab.id)) }
-                        .onFailure { logger.warn("Could not add the new tab to its group", it) }
+        val pendingGroup = RufoxPendingTabGroup.take(private = tab.content.private)
+        if (pendingGroup != null && settings.tabGroupsEnabled) {
+            if (tab.content.private) {
+                privateGroups?.invoke()?.addToGroup(pendingGroup, setOf(tab.id))
+            } else {
+                scope.launch {
+                    mutex.withLock {
+                        runCatching { coordinator().addTabsToTabGroup(tabGroupId = pendingGroup, tabIds = listOf(tab.id)) }
+                            .onFailure { logger.warn("Could not add the new tab to its group", it) }
+                    }
                 }
             }
             return
@@ -91,15 +90,22 @@ class RufoxLinkedTabGroupMiddleware(
         if (!settings.rufoxAutoGroupLinkedTabs || !settings.tabGroupsEnabled) return
 
         val parentId = tab.parentId ?: return
-        if (tab.content.private || tab.content.url.isInternal()) return
+        if (tab.content.url.isInternal()) return
         val parent = store.state.findTab(parentId) ?: return
-        if (parent.content.private || parent.content.url.isInternal()) return
+        if (parent.content.url.isInternal()) return
+        if (parent.content.private != tab.content.private) return
+        if (parent.contextId.rufoxContainerContextId != tab.contextId.rufoxContainerContextId) return
+        if (tab.contextId.rufoxContainerContextId != null) return
 
         val title = parent.content.url.siteName()
-        scope.launch {
-            mutex.withLock {
-                runCatching { group(tabId = tab.id, parentId = parentId, title = title) }
-                    .onFailure { logger.warn("Could not group a linked tab", it) }
+        if (tab.content.private) {
+            groupPrivate(tabId = tab.id, parentId = parentId, title = title)
+        } else {
+            scope.launch {
+                mutex.withLock {
+                    runCatching { group(tabId = tab.id, parentId = parentId, title = title) }
+                        .onFailure { logger.warn("Could not group a linked tab", it) }
+                }
             }
         }
     }
@@ -110,19 +116,54 @@ class RufoxLinkedTabGroupMiddleware(
             groups.firstOrNull { tabId in it.tabIds }?.let { closedTabGroups[tabId] = it.id }
         }
         while (closedTabGroups.size > MAX_REMEMBERED) closedTabGroups.remove(closedTabGroups.keys.first())
+
+        val privGroups = privateGroups?.invoke()?.groups?.value.orEmpty()
+        tabIds.forEach { tabId ->
+            privGroups.firstOrNull { tabId in it.tabIds }?.let { closedPrivateTabGroups[tabId] = it.id }
+        }
+        while (closedPrivateTabGroups.size > MAX_REMEMBERED) {
+            closedPrivateTabGroups.remove(closedPrivateTabGroups.keys.first())
+        }
     }
 
-    private fun regroupRestored(tabIds: List<String>) {
-        val byGroup = tabIds.mapNotNull { id -> closedTabGroups.remove(id)?.let { id to it } }.groupBy({ it.second }, { it.first })
-        if (byGroup.isEmpty()) return
-        scope.launch {
-            mutex.withLock {
-                byGroup.forEach { (groupId, ids) ->
-                    runCatching { coordinator().addTabsToTabGroup(tabGroupId = groupId, tabIds = ids) }
-                        .onFailure { logger.warn("Could not return a restored tab to its group", it) }
+    private fun regroupRestored(tabs: List<Pair<String, Boolean>>) {
+        val normalByGroup =
+            tabs.filterNot { it.second }
+                .mapNotNull { (id, _) -> closedTabGroups.remove(id)?.let { id to it } }
+                .groupBy({ it.second }, { it.first })
+        if (normalByGroup.isNotEmpty()) {
+            scope.launch {
+                mutex.withLock {
+                    normalByGroup.forEach { (groupId, ids) ->
+                        runCatching { coordinator().addTabsToTabGroup(tabGroupId = groupId, tabIds = ids) }
+                            .onFailure { logger.warn("Could not return a restored tab to its group", it) }
+                    }
                 }
             }
         }
+
+        val priv = privateGroups?.invoke() ?: return
+        val privateByGroup =
+            tabs.filter { it.second }
+                .mapNotNull { (id, _) -> closedPrivateTabGroups.remove(id)?.let { id to it } }
+                .groupBy({ it.second }, { it.first })
+        privateByGroup.forEach { (groupId, ids) ->
+            priv.addToGroup(groupId, ids.toSet())
+        }
+    }
+
+    private fun groupPrivate(tabId: String, parentId: String, title: String) {
+        val priv = privateGroups?.invoke() ?: return
+        val groups = priv.groups.value
+        val parentGroup = groups.firstOrNull { parentId in it.tabIds }
+        if (parentGroup != null) {
+            priv.addToGroup(parentGroup.id, setOf(tabId))
+            return
+        }
+        val used = groups.map { it.theme }.toSet()
+        val theme = TabGroupTheme.entries.firstOrNull { it !in used }
+            ?: TabGroupTheme.entries[groups.size % TabGroupTheme.entries.size]
+        priv.create(title = title, theme = theme, ids = setOf(parentId, tabId))
     }
 
     private suspend fun group(tabId: String, parentId: String, title: String) {
@@ -131,8 +172,6 @@ class RufoxLinkedTabGroupMiddleware(
         val parentGroup = groups.firstOrNull { parentId in it.tabIds }
         if (parentGroup?.closed == true) return
 
-        // A group created moments ago may not be in the snapshot yet. After that, the snapshot is
-        // the truth: if the parent isn't in a group any more, the user took it out.
         val groupId = parentGroup?.id
             ?: createdForParent[parentId]
                 ?.takeIf { (_, createdAt) -> SystemClock.elapsedRealtime() - createdAt < SNAPSHOT_LAG_MS }
