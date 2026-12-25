@@ -723,7 +723,7 @@ class RufoxPageTranslator(
         setTargetLanguage(newTargetLanguage)
         val providerChanged = newProvider != provider
         if (providerChanged) {
-            if (newProvider != RufoxTranslationProvider.FIREFOX && wasLocalActive && tab != null) {
+            if (newProvider != RufoxTranslationProvider.FIREFOX && wasLocalActive) {
                 browserStore.dispatch(TranslationsAction.TranslateRestoreAction(tabId = tab.id))
             }
             setProvider(newProvider)

@@ -120,15 +120,15 @@ internal object RufoxTranslateSheetDialog {
 
         val activeProvider =
             when {
-                isExternalTranslated -> externalStatus?.provider ?: translator.provider
+                isExternalTranslated -> externalStatus.provider
                 isLocalTranslated -> RufoxTranslationProvider.FIREFOX
                 else -> translator.provider
             }
         val activeTargetLang =
             when {
-                isExternalTranslated -> externalStatus?.targetLanguage ?: translator.effectiveTargetLanguage()
+                isExternalTranslated -> externalStatus.targetLanguage
                 isLocalTranslated ->
-                    tab?.translationsState?.translationEngineState?.requestedTranslationPair?.toLanguage
+                    tab.translationsState.translationEngineState?.requestedTranslationPair?.toLanguage
                         ?.let(::translationLanguageCode)
                         ?: translator.effectiveTargetLanguage()
                 else -> translator.effectiveTargetLanguage()
