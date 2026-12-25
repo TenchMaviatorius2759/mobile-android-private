@@ -320,9 +320,7 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler, SystemIns
                     browserScreenStore = browserScreenStore,
                     binding = binding,
                     onExpand = {
-                        val directions =
-                            BrowserFragmentDirections.actionBrowserFragmentToTranslationsSettingsFragment()
-                        findNavController().navigateSafe(R.id.browserFragment, directions)
+                        openRufoxTranslateSheet(context)
                     },
                 ),
             owner = this,
@@ -404,14 +402,25 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler, SystemIns
         )
     }
 
+    private fun openRufoxTranslateSheet(context: Context) {
+        val tab = context.components.core.store.state.selectedTab
+        context.components.core.rufoxPageTranslator.showOptions(
+            context = context,
+            url = tab?.content?.url,
+            browserStore = context.components.core.store,
+            tabId = tab?.id,
+            onOpenSettings = {
+                val directions =
+                    BrowserFragmentDirections.actionBrowserFragmentToTranslationsSettingsFragment()
+                findNavController().navigateSafe(R.id.browserFragment, directions)
+            },
+        )
+    }
+
     private fun openTranslationsDialogFromToolbar() {
         Translations.action.record(Translations.ActionExtra("main_flow_toolbar"))
         requireComponents.appStore.dispatch(SnackbarAction.SnackbarDismissed)
-        findNavController()
-            .navigateSafe(
-                R.id.browserFragment,
-                BrowserFragmentDirections.actionBrowserFragmentToTranslationsDialogFragment(),
-            )
+        openRufoxTranslateSheet(requireContext())
     }
 
     override fun onStart() {

@@ -1,7 +1,6 @@
 package org.mozilla.fenix.components.menu.compose
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -19,21 +18,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.semantics.Role
@@ -69,10 +66,6 @@ fun MenuDialogBottomSheet(
     )
     val resolvedShape =
         cornerShape ?: RoundedCornerShape(topStart = topRadius, topEnd = topRadius, bottomStart = 0.dp, bottomEnd = 0.dp)
-    val revealProgress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        revealProgress.animateTo(1f, animationSpec = RufoxMotion.sheetSpatial())
-    }
     val edgeHighlight = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
     Box {
@@ -82,15 +75,32 @@ fun MenuDialogBottomSheet(
                     .background(MaterialTheme.colorScheme.surface)
                     .drawWithContent {
                         drawContent()
-                        val r = topRadius.toPx()
                         val strokePx = 1.dp.toPx()
                         val half = strokePx / 2f
+                        val r = topRadius.toPx().coerceIn(half + 1f, size.width / 2f)
+                        val arcDiameter = (r - half) * 2f
                         val path =
                             Path().apply {
                                 moveTo(half, r)
-                                quadraticTo(half, half, r, half)
+                                arcTo(
+                                    rect = Rect(half, half, half + arcDiameter, half + arcDiameter),
+                                    startAngleDegrees = 180f,
+                                    sweepAngleDegrees = 90f,
+                                    forceMoveTo = false,
+                                )
                                 lineTo(size.width - r, half)
-                                quadraticTo(size.width - half, half, size.width - half, r)
+                                arcTo(
+                                    rect =
+                                        Rect(
+                                            size.width - half - arcDiameter,
+                                            half,
+                                            size.width - half,
+                                            half + arcDiameter,
+                                        ),
+                                    startAngleDegrees = 270f,
+                                    sweepAngleDegrees = 90f,
+                                    forceMoveTo = false,
+                                )
                             }
                         drawPath(path = path, color = edgeHighlight, style = Stroke(width = strokePx))
                     }
@@ -110,11 +120,6 @@ fun MenuDialogBottomSheet(
             Box(
                 modifier =
                     Modifier.fillMaxWidth()
-                        .graphicsLayer {
-                            val p = revealProgress.value.coerceIn(0f, 1f)
-                            alpha = 0.25f + 0.75f * p
-                            translationY = (1f - p) * 14f * density
-                        }
                         .rufoxBottomSheetScrollGuard(unlockSlop = MENU_DISMISS_UNLOCK_SLOP),
             ) {
                 content()

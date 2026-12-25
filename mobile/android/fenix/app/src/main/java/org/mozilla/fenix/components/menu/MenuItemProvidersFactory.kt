@@ -1,10 +1,8 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.components.menu
 
 import android.content.Context
+import androidx.fragment.app.FragmentActivity
+import androidx.navigation.fragment.NavHostFragment
 import kotlin.LazyThreadSafetyMode.NONE
 import kotlinx.coroutines.CoroutineScope
 import mozilla.components.browser.state.store.BrowserStore
@@ -21,6 +19,7 @@ import org.mozilla.fenix.addons.ExtensionsMenuItemProvider
 import org.mozilla.fenix.bookmarks.BookmarkMenuItemProvider
 import org.mozilla.fenix.bookmarks.BookmarksScreenMenuItemProvider
 import org.mozilla.fenix.browser.BackMenuItemProvider
+import org.mozilla.fenix.browser.BrowserFragmentDirections
 import org.mozilla.fenix.browser.DefaultBrowserMenuItemProvider
 import org.mozilla.fenix.browser.DesktopSiteMenuItemProvider
 import org.mozilla.fenix.browser.ForwardMenuItemProvider
@@ -44,6 +43,7 @@ import org.mozilla.fenix.customtabs.CustomTabAppMenuItemProvider
 import org.mozilla.fenix.darkmode.SiteDarkModeMenuItemProvider
 import org.mozilla.fenix.downloads.DownloadsMenuItemProvider
 import org.mozilla.fenix.ext.components
+import org.mozilla.fenix.ext.navigateSafe
 import org.mozilla.fenix.home.CustomizeHomepageMenuItemProvider
 import org.mozilla.fenix.home.topsites.ShortcutMenuItemProvider
 import org.mozilla.fenix.ipprotection.VpnMenuItemProvider
@@ -71,7 +71,6 @@ import org.mozilla.fenix.webcompat.DefaultWebCompatReporterMoreInfoSender
 import org.mozilla.fenix.webcompat.ReportBrokenSiteMenuItemProvider
 import org.mozilla.fenix.webcompat.middleware.DefaultWebCompatReporterRetrievalService
 
-/** Builds the providers for all menu items shown in the browser menu. */
 @Suppress("LongParameterList")
 class MenuItemProvidersFactory(
     private val context: Context,
@@ -101,7 +100,6 @@ class MenuItemProvidersFactory(
     private val applicationScope: CoroutineScope,
 ) {
 
-    /** Build a [MenuItemProvider] for the given [FenixMenuItem]. */
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     fun buildProviderFor(item: FenixMenuItem): MenuItemProvider =
         when (item) {
@@ -181,7 +179,26 @@ class MenuItemProvidersFactory(
                         RufoxExternalTranslation.from(context.components.core.rufoxPageTranslator),
                     rufoxOptions =
                         RufoxTranslateOptions { url ->
-                            context.components.core.rufoxPageTranslator.showOptions(context, url)
+                            val navController =
+                                ((context as? FragmentActivity)
+                                    ?.supportFragmentManager
+                                    ?.findFragmentById(R.id.container) as? NavHostFragment)
+                                    ?.navController
+                            context.components.core.rufoxPageTranslator.showOptions(
+                                context = context,
+                                url = url,
+                                browserStore = browserStore,
+                                onOpenSettings =
+                                    navController?.let { nc ->
+                                        {
+                                            nc.navigateSafe(
+                                                R.id.browserFragment,
+                                                BrowserFragmentDirections
+                                                    .actionBrowserFragmentToTranslationsSettingsFragment(),
+                                            )
+                                        }
+                                    },
+                            )
                         },
                     showOptionsAsPrimaryAction = item == FenixMenuItem.TranslateOptions,
                     onLocalTranslate = { tabId ->

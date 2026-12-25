@@ -3210,14 +3210,18 @@ class Settings(
      */
     var rufoxAboutConfigEnabled by booleanPreference("rufox_about_config_enabled", default = false)
 
-    /** Who translates pages: the id of a [org.mozilla.fenix.translations.RufoxTranslationProvider]. */
     var rufoxTranslationProvider by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_rufox_translation_provider),
             default = "google",
         )
 
-    /** Rufox: sites the address bar never offers to translate, subdomains included. */
+    var rufoxTranslateTargetLanguage by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_rufox_translate_target_language),
+            default = "",
+        )
+
     var rufoxTranslateNeverHosts by
         stringSetPreference(
             appContext.getPreferenceKey(R.string.pref_key_rufox_translate_never_hosts),

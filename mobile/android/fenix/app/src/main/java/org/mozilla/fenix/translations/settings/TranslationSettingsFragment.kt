@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.translations.settings
 
 import android.os.Bundle
@@ -29,10 +25,8 @@ import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.translations.RufoxTranslationProvider
 import org.mozilla.fenix.translations.TranslationsAIControllableFeature
-import org.mozilla.fenix.translations.TranslationsDialogAccessPoint
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
 
-/** Rufox's unified settings for online and on-device translation. */
 class TranslationSettingsFragment : Fragment(), UserInteractionHandler, SystemInsetsPaddedFragment {
     private val browserStore: BrowserStore by lazy { requireComponents.core.store }
 
@@ -136,18 +130,7 @@ class TranslationSettingsFragment : Fragment(), UserInteractionHandler, SystemIn
     override fun onBackPressed(): Boolean {
         val navController = findNavController()
         if (navController.previousBackStackEntry?.destination?.id != R.id.browserFragment) return false
-        if (
-            browserStore.state.translationEngine.isTranslationsEnabled &&
-            requireComponents.core.rufoxPageTranslator.provider == RufoxTranslationProvider.FIREFOX
-        ) {
-            navController.navigate(
-                TranslationSettingsFragmentDirections.actionTranslationSettingsFragmentToTranslationsDialogFragment(
-                    translationsDialogAccessPoint = TranslationsDialogAccessPoint.TranslationsOptions,
-                ),
-            )
-        } else {
-            navController.popBackStack(R.id.browserFragment, false)
-        }
+        navController.popBackStack(R.id.browserFragment, false)
         return true
     }
 }

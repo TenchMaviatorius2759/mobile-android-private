@@ -242,9 +242,29 @@
     <string name="rufox_translate_done">Page translated</string>
     <string name="rufox_translate_original">Original shown</string>
     <string name="rufox_translate_show_original">Show original</string>
+    <string name="rufox_translate_original_short">Original</string>
     <string name="rufox_translate_again">Translate</string>
+    <string name="rufox_translate_retry">Retry</string>
     <string name="rufox_translate_failed">Couldn’t translate</string>
     <string name="rufox_translate_close">Close</string>
+    <string name="pref_key_rufox_translate_target_language" translatable="false">pref_key_rufox_translate_target_language</string>
+    <string name="rufox_translate_provider_short_google">Google</string>
+    <string name="rufox_translate_provider_short_yandex">Yandex</string>
+    <string name="rufox_translate_provider_short_firefox">On device</string>
+    <string name="rufox_translate_sheet_title">Translator</string>
+    <string name="rufox_translate_sheet_translated_badge">Translated</string>
+    <string name="rufox_translate_provider_section">Provider</string>
+    <string name="rufox_translate_target_language">Translate to</string>
+    <string name="rufox_translate_target_language_hint">Tap to choose target language</string>
+    <string name="rufox_translate_language_auto">System language (%1$s)</string>
+    <string name="rufox_translate_language_auto_short">%1$s · Auto</string>
+    <string name="rufox_translate_pick_language">Target language</string>
+    <string name="rufox_translate_search_language">Search language</string>
+    <string name="rufox_translate_action_translate">Translate page</string>
+    <string name="rufox_translate_action_retranslate">Translate</string>
+    <string name="rufox_translate_open_settings">Settings and language models</string>
+    <string name="rufox_translate_banner_subtitle">%1$s · %2$s</string>
+    <string name="rufox_translate_from_to_short">%1$s → %2$s</string>
     <string name="pref_key_rufox_debug_log" translatable="false">pref_key_rufox_debug_log_screen</string>
     <string name="rufox_debug_log_title">Debug log</string>
     <string name="rufox_debug_log_enable">Record debug log</string>

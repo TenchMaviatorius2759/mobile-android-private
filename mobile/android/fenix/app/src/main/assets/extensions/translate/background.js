@@ -1,12 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 "use strict";
-
-// Relays between the Rufox app and the page script. The app says when to
-// translate and does the requests to the provider itself; this script only
-// injects content.js into the selected tab and passes text both ways.
 
 const APP = "rufox";
 const MAX_TEXTS = 50;
@@ -37,8 +29,8 @@ async function onAppMessage(message) {
   if (!message) {
     return;
   }
-  if (message.cmd === "toggle") {
-    await toggle(message);
+  if (message.cmd === "toggle" || message.cmd === "translate" || message.cmd === "restore") {
+    await sendToActiveTab(message);
   } else if (typeof message.id === "number" && pending.has(message.id)) {
     const resolve = pending.get(message.id);
     pending.delete(message.id);
@@ -46,8 +38,7 @@ async function onAppMessage(message) {
   }
 }
 
-async function toggle(message) {
-  // The app marks the selected tab active, so this is the page the user sees.
+async function sendToActiveTab(message) {
   const [tab] = await browser.tabs.query({ active: true });
   if (!tab) {
     return;
@@ -57,7 +48,7 @@ async function toggle(message) {
     await browser.tabs.sendMessage(tab.id, message);
   } catch (e) {
     if (port) {
-      port.postMessage({ cmd: "error", error: String(e) });
+      port.postMessage({ cmd: "error", url: tab.url || "", error: String(e) });
     }
   }
 }
@@ -65,6 +56,10 @@ async function toggle(message) {
 browser.runtime.onMessage.addListener((message, sender) => {
   if (message && message.cmd === "lang") {
     reportLanguage(message, sender);
+    return undefined;
+  }
+  if (message && message.cmd === "status") {
+    reportStatus(message, sender);
     return undefined;
   }
   if (!message || message.cmd !== "tr" || !Array.isArray(message.texts)) {
@@ -96,6 +91,20 @@ function reportLanguage(message, sender) {
     return;
   }
   port.postMessage({ cmd: "lang", url, lang });
+}
+
+function reportStatus(message, sender) {
+  const url = sender.tab && sender.frameId === 0 ? sender.url : null;
+  const state = String(message.state || "");
+  if (!port || !url || url.length > 4096) {
+    return;
+  }
+  port.postMessage({
+    cmd: "status",
+    url,
+    state,
+    error: String(message.error || "").slice(0, 500),
+  });
 }
 
 connect();

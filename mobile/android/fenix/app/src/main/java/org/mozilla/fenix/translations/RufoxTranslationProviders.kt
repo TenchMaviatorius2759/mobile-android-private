@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.annotation.StringRes
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.URLEncoder
@@ -14,6 +13,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -45,6 +45,7 @@ import org.mozilla.fenix.utils.Settings
 enum class RufoxTranslationProvider(
     val id: String,
     @param:StringRes val title: Int,
+    @param:StringRes val shortTitle: Int,
     @param:StringRes val description: Int,
     val maxTexts: Int,
     val maxChars: Int,
@@ -52,6 +53,7 @@ enum class RufoxTranslationProvider(
     GOOGLE(
         "google",
         R.string.rufox_translation_provider_google,
+        R.string.rufox_translate_provider_short_google,
         R.string.rufox_translation_provider_google_desc,
         maxTexts = 25,
         maxChars = 3000,
@@ -59,6 +61,7 @@ enum class RufoxTranslationProvider(
     YANDEX(
         "yandex",
         R.string.rufox_translation_provider_yandex,
+        R.string.rufox_translate_provider_short_yandex,
         R.string.rufox_translation_provider_yandex_desc,
         maxTexts = 20,
         maxChars = 4000,
@@ -66,6 +69,7 @@ enum class RufoxTranslationProvider(
     FIREFOX(
         "firefox",
         R.string.rufox_translation_provider_firefox,
+        R.string.rufox_translate_provider_short_firefox,
         R.string.rufox_translation_provider_firefox_desc,
         0,
         0,
@@ -76,6 +80,20 @@ enum class RufoxTranslationProvider(
             entries.firstOrNull { it.id == id } ?: GOOGLE
     }
 }
+
+enum class RufoxExternalTranslationPhase {
+    TRANSLATING,
+    TRANSLATED,
+    ERROR,
+}
+
+data class RufoxExternalPageStatus(
+    val url: String,
+    val phase: RufoxExternalTranslationPhase,
+    val provider: RufoxTranslationProvider,
+    val targetLanguage: String,
+    val error: String? = null,
+)
 
 internal class RufoxTranslationService(private val client: Client) {
     private var apiKey: String? = null
@@ -346,16 +364,50 @@ class RufoxPageTranslator(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var engine: Engine? = null
     private var port: Port? = null
-    private val _pageLanguages = MutableStateFlow<Map<String, String>>(emptyMap())
+    private var pendingCommand: JSONObject? = null
+    private var pendingCommandAt = 0L
 
+    private val _pageLanguages = MutableStateFlow<Map<String, String>>(emptyMap())
     val pageLanguages: StateFlow<Map<String, String>> = _pageLanguages
 
-    private val _changes = MutableStateFlow(0)
+    private val _externalStatus = MutableStateFlow<RufoxExternalPageStatus?>(null)
+    val externalStatus: StateFlow<RufoxExternalPageStatus?> = _externalStatus
 
+    private val _changes = MutableStateFlow(0)
     val changes: StateFlow<Int> = _changes
 
     val neverTranslated: Set<String>
         get() = settings.rufoxTranslateNeverHosts
+
+    val targetLanguagePreference: String
+        get() = settings.rufoxTranslateTargetLanguage
+
+    fun effectiveTargetLanguage(): String =
+        translationLanguageCode(settings.rufoxTranslateTargetLanguage)
+            ?: translationLanguageCode(Locale.getDefault().language)
+            ?: "en"
+
+    fun setTargetLanguage(code: String) {
+        val normalized = if (code.isBlank()) "" else (translationLanguageCode(code) ?: return)
+        if (normalized == settings.rufoxTranslateTargetLanguage) return
+        settings.rufoxTranslateTargetLanguage = normalized
+        _changes.update { it + 1 }
+    }
+
+    fun externalStatusFor(url: String?): RufoxExternalPageStatus? {
+        if (url.isNullOrEmpty()) return null
+        return _externalStatus.value?.takeIf { it.url == url }
+    }
+
+    fun isExternalActiveFor(url: String?): Boolean {
+        val status = externalStatusFor(url) ?: return false
+        return status.phase == RufoxExternalTranslationPhase.TRANSLATING ||
+            status.phase == RufoxExternalTranslationPhase.TRANSLATED
+    }
+
+    fun clearExternalStatus() {
+        _externalStatus.value = null
+    }
 
     fun isNeverTranslated(url: String?, nativeSites: List<String> = emptyList()): Boolean {
         val host = hostOf(url) ?: return false
@@ -438,38 +490,51 @@ class RufoxPageTranslator(
         )
     }
 
-    fun showOptions(context: Context, url: String?, onOpenSettings: (() -> Unit)? = null) {
-        val providers = RufoxTranslationProvider.entries
-        val names = providers.map { context.getString(it.title) }.toTypedArray()
-        val builder =
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.rufox_translate_options)
-                .setSingleChoiceItems(names, providers.indexOf(provider)) { dialog, which ->
-                    setProvider(providers[which])
-                    dialog.dismiss()
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-        if (onOpenSettings != null) {
-            builder.setPositiveButton(R.string.rufox_translator_models) { _, _ -> onOpenSettings() }
-        }
-        if (hostOf(url) != null) {
-            val never = isNeverTranslated(url)
-            val label =
-                if (never) R.string.rufox_translate_offer_again
-                else R.string.rufox_translate_never_site
-            builder.setNeutralButton(label) { _, _ -> setNeverTranslate(url, !never) }
-        }
-        builder.show()
+    fun showOptions(
+        context: Context,
+        url: String?,
+        browserStore: BrowserStore? = null,
+        tabId: String? = null,
+        onOpenSettings: (() -> Unit)? = null,
+    ) {
+        RufoxTranslateSheetDialog.show(
+            context = context,
+            translator = this,
+            browserStore = browserStore ?: context.components.core.store,
+            url = url,
+            tabId = tabId,
+            onOpenSettings = onOpenSettings,
+        )
     }
 
     fun setProvider(newProvider: RufoxTranslationProvider) {
         if (newProvider == provider) return
+        val activePort = port
+        val hadExternal = _externalStatus.value != null
         settings.rufoxTranslationProvider = newProvider.id
-        engine?.let { apply(it) }
+        if (newProvider == RufoxTranslationProvider.FIREFOX) {
+            pendingCommand = null
+            _externalStatus.value = null
+            if (hadExternal && activePort != null) {
+                activePort.postMessage(JSONObject().put("cmd", "restore"))
+                scope.launch {
+                    delay(UNINSTALL_AFTER_RESTORE_DELAY_MS)
+                    withContext(Dispatchers.Main) {
+                        if (provider == RufoxTranslationProvider.FIREFOX) {
+                            engine?.let { uninstall(it) }
+                        }
+                    }
+                }
+            } else {
+                engine?.let { apply(it) }
+            }
+        } else {
+            engine?.let { apply(it) }
+        }
         _changes.update { it + 1 }
     }
 
-    private fun hostOf(url: String?): String? =
+    fun hostOf(url: String?): String? =
         url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             ?.let { runCatching { java.net.URI(it).host }.getOrNull() }
             ?.lowercase()
@@ -482,6 +547,13 @@ class RufoxPageTranslator(
         object : MessageHandler {
             override fun onPortConnected(port: Port) {
                 this@RufoxPageTranslator.port = port
+                val queued = pendingCommand
+                if (queued != null && SystemClock.elapsedRealtime() - pendingCommandAt <= PENDING_COMMAND_TTL_MS) {
+                    pendingCommand = null
+                    port.postMessage(queued)
+                } else {
+                    pendingCommand = null
+                }
             }
 
             override fun onPortDisconnected(port: Port) {
@@ -493,10 +565,61 @@ class RufoxPageTranslator(
                 when (json.optString("cmd")) {
                     "tr" -> scope.launch { answer(json, port) }
                     "lang" -> rememberLanguage(json.optString("url"), json.optString("lang"))
-                    "error" -> logger.warn("Page translation failed: ${json.optString("error")}")
+                    "status" -> handleStatusMessage(json)
+                    "error" -> {
+                        val url = json.optString("url")
+                        val err = json.optString("error")
+                        logger.warn("Page translation failed: $err")
+                        if (url.isNotEmpty() && _externalStatus.value?.url == url) {
+                            _externalStatus.value =
+                                RufoxExternalPageStatus(
+                                    url = url,
+                                    phase = RufoxExternalTranslationPhase.ERROR,
+                                    provider = provider,
+                                    targetLanguage = effectiveTargetLanguage(),
+                                    error = err,
+                                )
+                        }
+                    }
                 }
             }
         }
+
+    private fun handleStatusMessage(json: JSONObject) {
+        val url = json.optString("url")
+        if (url.isEmpty() || url.length > MAX_URL_LENGTH) return
+        when (json.optString("state")) {
+            "translating" ->
+                _externalStatus.value =
+                    RufoxExternalPageStatus(
+                        url = url,
+                        phase = RufoxExternalTranslationPhase.TRANSLATING,
+                        provider = provider,
+                        targetLanguage = effectiveTargetLanguage(),
+                    )
+            "translated" ->
+                _externalStatus.value =
+                    RufoxExternalPageStatus(
+                        url = url,
+                        phase = RufoxExternalTranslationPhase.TRANSLATED,
+                        provider = provider,
+                        targetLanguage = effectiveTargetLanguage(),
+                    )
+            "error" ->
+                _externalStatus.value =
+                    RufoxExternalPageStatus(
+                        url = url,
+                        phase = RufoxExternalTranslationPhase.ERROR,
+                        provider = provider,
+                        targetLanguage = effectiveTargetLanguage(),
+                        error = json.optString("error").ifEmpty { null },
+                    )
+            "original" ->
+                if (_externalStatus.value?.url == url) {
+                    _externalStatus.value = null
+                }
+        }
+    }
 
     val provider: RufoxTranslationProvider
         get() = RufoxTranslationProvider.fromId(settings.rufoxTranslationProvider)
@@ -518,13 +641,15 @@ class RufoxPageTranslator(
             url != null &&
             (url.startsWith("https://") || url.startsWith("http://"))
 
+    fun isWebPage(url: String?): Boolean =
+        url != null && (url.startsWith("https://") || url.startsWith("http://"))
+
     fun shouldOffer(url: String?, nativeSites: List<String> = emptyList()): Boolean {
         if (!canTranslate(url) || isNeverTranslated(url, nativeSites)) return false
         val detected = _pageLanguages.value[url]
         if (detected == "mul") return true
         val language = translationLanguageCode(detected) ?: return false
-        return language != translationLanguageCode(targetLanguage()) &&
-            !isExcludedLanguage(language)
+        return language != effectiveTargetLanguage() && !isExcludedLanguage(language)
     }
 
     fun toggleLocal(browserStore: BrowserStore, tabId: String? = null): Boolean {
@@ -534,6 +659,12 @@ class RufoxPageTranslator(
             browserStore.dispatch(TranslationsAction.TranslateRestoreAction(tabId = tab.id))
             return true
         }
+        return translateLocal(browserStore, tab.id)
+    }
+
+    fun translateLocal(browserStore: BrowserStore, tabId: String? = null): Boolean {
+        val state = browserStore.state
+        val tab = tabId?.let { state.findTabOrCustomTab(it) } ?: state.selectedTab ?: return false
         val engineState = tab.translationsState.translationEngineState
         val supported = state.translationEngine.supportedLanguages
         if (supported == null) {
@@ -546,21 +677,23 @@ class RufoxPageTranslator(
         }
         val toLanguages = supported?.toLanguages
         val fromLanguages = supported?.fromLanguages
-        val preferredTarget = translationLanguageCode(targetLanguage())
+        val explicitTarget = translationLanguageCode(settings.rufoxTranslateTargetLanguage)
+        val preferredTarget = effectiveTargetLanguage()
         val toCode =
-            engineState?.initialToLanguage(toLanguages)?.code
-                ?: preferredTarget?.takeIf { code ->
-                    toLanguages == null || toLanguages.any { it.code == code }
-                }
+            explicitTarget?.takeIf { code -> toLanguages == null || toLanguages.any { it.code == code } }
+                ?: engineState?.initialToLanguage(toLanguages)?.code
+                ?: preferredTarget.takeIf { code -> toLanguages == null || toLanguages.any { it.code == code } }
                 ?: engineState?.detectedLanguages?.userPreferredLangTag
                 ?: preferredTarget
         val fromCode =
-            engineState?.initialFromLanguage(fromLanguages)?.code
-                ?: engineState?.detectedLanguages?.documentLangTag?.takeIf { code ->
-                    fromLanguages == null || fromLanguages.any { it.code == code }
-                }
+            engineState?.initialFromLanguage(fromLanguages)?.code?.takeUnless { it == toCode }
+                ?: engineState?.detectedLanguages?.documentLangTag
+                    ?.let(::translationLanguageCode)
+                    ?.takeUnless { it == toCode }
+                    ?.takeIf { code -> fromLanguages == null || fromLanguages.any { it.code == code } }
                 ?: fromLanguages?.firstOrNull { it.code == "en" && it.code != toCode }?.code
-        if (fromCode != null && toCode != null && fromCode != toCode) {
+                ?: fromLanguages?.firstOrNull { it.code != toCode }?.code
+        if (fromCode != null && fromCode != toCode) {
             browserStore.dispatch(
                 TranslationsAction.TranslateAction(
                     tabId = tab.id,
@@ -577,7 +710,50 @@ class RufoxPageTranslator(
         return false
     }
 
-    private fun targetLanguage(): String = Locale.getDefault().language
+    fun applyAndTranslate(
+        browserStore: BrowserStore,
+        newProvider: RufoxTranslationProvider,
+        newTargetLanguage: String,
+        tabId: String? = null,
+    ) {
+        val tab = tabId?.let { browserStore.state.findTabOrCustomTab(it) } ?: browserStore.state.selectedTab
+        val tabUrl = tab?.content?.url
+        val wasLocalActive =
+            tab?.translationsState?.isTranslated == true || tab?.translationsState?.isTranslateProcessing == true
+        setTargetLanguage(newTargetLanguage)
+        val providerChanged = newProvider != provider
+        if (providerChanged) {
+            if (newProvider != RufoxTranslationProvider.FIREFOX && wasLocalActive && tab != null) {
+                browserStore.dispatch(TranslationsAction.TranslateRestoreAction(tabId = tab.id))
+            }
+            setProvider(newProvider)
+        }
+        if (newProvider == RufoxTranslationProvider.FIREFOX) {
+            if (providerChanged) {
+                scope.launch {
+                    delay(SWITCH_TO_LOCAL_DELAY_MS)
+                    withContext(Dispatchers.Main) { translateLocal(browserStore, tab?.id) }
+                }
+            } else {
+                translateLocal(browserStore, tab?.id)
+            }
+        } else if (wasLocalActive && providerChanged) {
+            scope.launch {
+                delay(SWITCH_FROM_LOCAL_DELAY_MS)
+                withContext(Dispatchers.Main) { translateExternal(tabUrl) }
+            }
+        } else {
+            translateExternal(tabUrl)
+        }
+    }
+
+    fun restoreCurrent(browserStore: BrowserStore, tabId: String? = null) {
+        val tab = tabId?.let { browserStore.state.findTabOrCustomTab(it) } ?: browserStore.state.selectedTab
+        if (tab != null && (tab.translationsState.isTranslated || tab.translationsState.isTranslateProcessing)) {
+            browserStore.dispatch(TranslationsAction.TranslateRestoreAction(tabId = tab.id))
+        }
+        restoreExternal()
+    }
 
     private fun rememberLanguage(url: String, language: String) {
         if (url.isEmpty() || url.length > MAX_URL_LENGTH || !LANGUAGE_CODE.matches(language)) return
@@ -590,34 +766,64 @@ class RufoxPageTranslator(
         }
     }
 
-    fun toggle() {
+    private fun buildExternalPayload(cmd: String, current: RufoxTranslationProvider): JSONObject =
+        JSONObject()
+            .put("cmd", cmd)
+            .put(
+                "limits",
+                JSONObject().put("texts", current.maxTexts).put("chars", current.maxChars),
+            )
+
+    fun toggle(url: String? = null) {
         val current = provider
+        if (current == RufoxTranslationProvider.FIREFOX) return
+        val payload = buildExternalPayload("toggle", current)
         val connected = port
-        if (current == RufoxTranslationProvider.FIREFOX || connected == null) {
+        if (connected == null) {
+            pendingCommand = payload
+            pendingCommandAt = SystemClock.elapsedRealtime()
             engine?.let { apply(it) }
-            Toast.makeText(context, R.string.rufox_translate_not_ready, Toast.LENGTH_SHORT).show()
+            if (!url.isNullOrEmpty()) {
+                _externalStatus.value =
+                    RufoxExternalPageStatus(
+                        url = url,
+                        phase = RufoxExternalTranslationPhase.TRANSLATING,
+                        provider = current,
+                        targetLanguage = effectiveTargetLanguage(),
+                    )
+            }
             return
         }
-        val name = context.getString(current.title)
-        val labels =
-            JSONObject()
-                .put("translating", context.getString(R.string.rufox_translate_in_progress))
-                .put("translated", context.getString(R.string.rufox_translate_done))
-                .put("provider", name)
-                .put("original", context.getString(R.string.rufox_translate_original))
-                .put("showOriginal", context.getString(R.string.rufox_translate_show_original))
-                .put("translate", context.getString(R.string.rufox_translate_again))
-                .put("failed", context.getString(R.string.rufox_translate_failed))
-                .put("close", context.getString(R.string.rufox_translate_close))
-        connected.postMessage(
-            JSONObject()
-                .put("cmd", "toggle")
-                .put("labels", labels)
-                .put(
-                    "limits",
-                    JSONObject().put("texts", current.maxTexts).put("chars", current.maxChars),
+        connected.postMessage(payload)
+    }
+
+    fun translateExternal(url: String? = null) {
+        val current = provider
+        if (current == RufoxTranslationProvider.FIREFOX) return
+        val payload = buildExternalPayload("translate", current)
+        if (!url.isNullOrEmpty()) {
+            _externalStatus.value =
+                RufoxExternalPageStatus(
+                    url = url,
+                    phase = RufoxExternalTranslationPhase.TRANSLATING,
+                    provider = current,
+                    targetLanguage = effectiveTargetLanguage(),
                 )
-        )
+        }
+        val connected = port
+        if (connected == null) {
+            pendingCommand = payload
+            pendingCommandAt = SystemClock.elapsedRealtime()
+            engine?.let { apply(it) }
+            return
+        }
+        connected.postMessage(payload)
+    }
+
+    fun restoreExternal() {
+        pendingCommand = null
+        _externalStatus.value = null
+        port?.postMessage(JSONObject().put("cmd", "restore"))
     }
 
     private suspend fun answer(request: JSONObject, port: Port) {
@@ -625,7 +831,7 @@ class RufoxPageTranslator(
         val array = request.optJSONArray("texts") ?: JSONArray()
         val texts = List(array.length()) { array.optString(it) }
         val reply = runCatching {
-            service.translate(provider, texts, targetLanguage())
+            service.translate(provider, texts, effectiveTargetLanguage())
         }
             .fold(
                 onSuccess = {
@@ -672,6 +878,10 @@ class RufoxPageTranslator(
         private const val MAX_URL_LENGTH = 4096
         private const val MAX_REMEMBERED_PAGES = 64
         private const val MAX_NEVER_HOSTS = 500
+        private const val PENDING_COMMAND_TTL_MS = 6000L
+        private const val UNINSTALL_AFTER_RESTORE_DELAY_MS = 180L
+        private const val SWITCH_TO_LOCAL_DELAY_MS = 180L
+        private const val SWITCH_FROM_LOCAL_DELAY_MS = 400L
         private val HOST_LABEL = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
         private val LANGUAGE_CODE = Regex("[a-z]{2,3}")
     }
@@ -680,7 +890,7 @@ class RufoxPageTranslator(
 class RufoxExternalTranslation(private val translator: RufoxPageTranslator) {
     fun canTranslate(url: String?): Boolean = translator.canTranslate(url)
 
-    @Suppress("UNUSED_PARAMETER") fun open(session: SessionState) = translator.toggle()
+    fun open(session: SessionState) = translator.toggle(session.content.url)
 
     companion object {
         fun from(translator: RufoxPageTranslator): RufoxExternalTranslation? =

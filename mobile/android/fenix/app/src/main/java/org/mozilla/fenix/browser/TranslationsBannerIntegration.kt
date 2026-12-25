@@ -2,6 +2,7 @@ package org.mozilla.fenix.browser
 
 import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
-import mozilla.components.browser.state.action.TranslationsAction
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.lib.state.ext.flowScoped
@@ -31,8 +31,10 @@ import org.mozilla.fenix.browser.store.BrowserScreenStore
 import org.mozilla.fenix.databinding.FragmentBrowserBinding
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.theme.FirefoxTheme
+import org.mozilla.fenix.translations.RufoxExternalTranslationPhase
 import org.mozilla.fenix.translations.RufoxTranslationProvider
 import org.mozilla.fenix.translations.TranslationToolbar
+import org.mozilla.fenix.translations.rufoxLanguageDisplayName
 import org.mozilla.fenix.utils.Settings
 
 class TranslationsBannerIntegration(
@@ -46,6 +48,9 @@ class TranslationsBannerIntegration(
 
     private var browserFlowScope: CoroutineScope? = null
     private var dismissedSessionKey: String? = null
+
+    private val translator
+        get() = binding.root.context.components.core.rufoxPageTranslator
 
     private val translationsBanner: ComposeView?
         get() = (binding.root.findViewById<View>(R.id.translationsBanner) as? ComposeView)
@@ -69,25 +74,37 @@ class TranslationsBannerIntegration(
                     hasDisplayError = ts?.translationError?.displayError == true,
                 )
             },
-        ) { status, tab ->
-            val isVisibleState =
+            translator.externalStatus,
+        ) { status, tab, external ->
+            val matchedExternal = external?.takeIf { !tab.url.isNullOrEmpty() && it.url == tab.url }
+            val isLocalProvider =
+                RufoxTranslationProvider.fromId(settings.rufoxTranslationProvider) ==
+                    RufoxTranslationProvider.FIREFOX
+            val localVisible =
                 status.isTranslated ||
                     status.isTranslateProcessing ||
                     tab.isTranslated ||
                     tab.isProcessing ||
-                    tab.hasDisplayError
-            Pair(tab, isVisibleState)
+                    (isLocalProvider && tab.hasDisplayError)
+            val isProcessing =
+                matchedExternal?.phase == RufoxExternalTranslationPhase.TRANSLATING ||
+                    status.isTranslateProcessing ||
+                    tab.isProcessing
+            val isVisibleState = matchedExternal != null || localVisible
+            BannerVisibilityState(
+                tabId = tab.tabId,
+                url = tab.url,
+                isVisible = isVisibleState,
+                isProcessing = isProcessing,
+            )
         }
             .distinctUntilChanged()
-            .collect { (tab, isVisibleState) ->
-                val sessionKey = "${tab.tabId}:${tab.url}"
-                if (tab.isProcessing) {
+            .collect { state ->
+                val sessionKey = "${state.tabId}:${state.url}"
+                if (state.isProcessing) {
                     dismissedSessionKey = null
                 }
-                val isLocalProvider =
-                    RufoxTranslationProvider.fromId(settings.rufoxTranslationProvider) ==
-                        RufoxTranslationProvider.FIREFOX
-                if (isVisibleState && isLocalProvider && dismissedSessionKey != sessionKey) {
+                if (state.isVisible && dismissedSessionKey != sessionKey) {
                     observeFullScreenMediaState()
                     getViewOrInflate().let { banner ->
                         banner.isVisible = true
@@ -99,7 +116,7 @@ class TranslationsBannerIntegration(
                             )
                     }
                 } else {
-                    if (!isVisibleState) {
+                    if (!state.isVisible) {
                         dismissedSessionKey = null
                     }
                     closeBrowserFlowScope()
@@ -144,12 +161,45 @@ class TranslationsBannerIntegration(
     private fun TranslationsBannerHost() {
         val status = browserScreenStore.observeAsComposableState { it.pageTranslationStatus }.value
         val tab = browserStore.observeAsComposableState { it.selectedTab }.value
+        val externalStatus by translator.externalStatus.collectAsState()
+
+        val tabId = tab?.id
+        val tabUrl = tab?.content?.url
+        val matchedExternal = externalStatus?.takeIf { !tabUrl.isNullOrEmpty() && it.url == tabUrl }
+
         val tabTranslations = tab?.translationsState
-        val isProcessing = status.isTranslateProcessing || tabTranslations?.isTranslateProcessing == true
-        val isTranslated = status.isTranslated || tabTranslations?.isTranslated == true
-        val hasError = !isProcessing && !isTranslated && tabTranslations?.translationError?.displayError == true
-        val sourceLanguage = status.fromSelectedLanguage?.localizedDisplayName.orEmpty()
-        val targetLanguage = status.toSelectedLanguage?.localizedDisplayName.orEmpty()
+        val isLocalProvider =
+            RufoxTranslationProvider.fromId(settings.rufoxTranslationProvider) ==
+                RufoxTranslationProvider.FIREFOX
+
+        val isProcessing: Boolean
+        val isTranslated: Boolean
+        val hasError: Boolean
+        val activeProvider: RufoxTranslationProvider
+        val targetLangName: String
+        val sourceLangName: String
+
+        if (matchedExternal != null) {
+            isProcessing = matchedExternal.phase == RufoxExternalTranslationPhase.TRANSLATING
+            isTranslated = matchedExternal.phase == RufoxExternalTranslationPhase.TRANSLATED
+            hasError = matchedExternal.phase == RufoxExternalTranslationPhase.ERROR
+            activeProvider = matchedExternal.provider
+            targetLangName = rufoxLanguageDisplayName(matchedExternal.targetLanguage)
+            sourceLangName = ""
+        } else {
+            isProcessing = status.isTranslateProcessing || tabTranslations?.isTranslateProcessing == true
+            isTranslated = status.isTranslated || tabTranslations?.isTranslated == true
+            hasError =
+                !isProcessing &&
+                    !isTranslated &&
+                    isLocalProvider &&
+                    tabTranslations?.translationError?.displayError == true
+            activeProvider = RufoxTranslationProvider.FIREFOX
+            sourceLangName = status.fromSelectedLanguage?.localizedDisplayName.orEmpty()
+            targetLangName =
+                status.toSelectedLanguage?.localizedDisplayName?.takeIf { it.isNotEmpty() }
+                    ?: rufoxLanguageDisplayName(translator.effectiveTargetLanguage())
+        }
 
         val keyboardState by keyboardAsState()
         val isKeyboardVisible = keyboardState == KeyboardState.Opened
@@ -159,35 +209,41 @@ class TranslationsBannerIntegration(
                 when {
                     isProcessing -> stringResource(R.string.rufox_translate_in_progress)
                     hasError -> stringResource(R.string.rufox_translate_failed)
-                    sourceLanguage.isNotEmpty() && targetLanguage.isNotEmpty() ->
+                    sourceLangName.isNotEmpty() && targetLangName.isNotEmpty() ->
                         stringResource(
-                            R.string.translation_toolbar_translated_from_and_to,
-                            sourceLanguage,
-                            targetLanguage,
+                            R.string.rufox_translate_from_to_short,
+                            sourceLangName,
+                            targetLangName,
                         )
                     else -> stringResource(R.string.rufox_translate_done)
                 }
+            val providerShort = stringResource(activeProvider.shortTitle)
+            val subtitle =
+                stringResource(
+                    R.string.rufox_translate_banner_subtitle,
+                    providerShort,
+                    targetLangName,
+                )
             val actionLabel =
                 when {
-                    isTranslated -> stringResource(R.string.rufox_translate_show_original)
-                    hasError -> stringResource(R.string.rufox_translate_again)
+                    isTranslated -> stringResource(R.string.rufox_translate_original_short)
+                    hasError -> stringResource(R.string.rufox_translate_retry)
                     else -> null
                 }
             val onAction: (() -> Unit)? =
                 when {
                     isTranslated -> {
                         {
-                            tab?.id?.let { id ->
-                                browserStore.dispatch(TranslationsAction.TranslateRestoreAction(tabId = id))
-                            }
+                            translator.restoreCurrent(browserStore, tabId)
                         }
                     }
                     hasError -> {
                         {
-                            binding.root.context.components.core.rufoxPageTranslator.toggleLocal(
-                                browserStore = browserStore,
-                                tabId = tab.id,
-                            )
+                            if (activeProvider == RufoxTranslationProvider.FIREFOX) {
+                                translator.translateLocal(browserStore, tabId)
+                            } else {
+                                translator.translateExternal(tabUrl)
+                            }
                         }
                     }
                     else -> null
@@ -195,18 +251,17 @@ class TranslationsBannerIntegration(
             FirefoxTheme {
                 TranslationToolbar(
                     label = label,
+                    subtitle = subtitle,
                     isProcessing = isProcessing,
                     isError = hasError,
                     actionLabel = actionLabel,
                     onAction = onAction,
                     onExpand = onExpand,
                     onClose = {
-                        if (isProcessing) {
-                            tab?.id?.let { id ->
-                                browserStore.dispatch(TranslationsAction.TranslateRestoreAction(tabId = id))
-                            }
-                        } else {
-                            dismissedSessionKey = "${tab?.id}:${tab?.content?.url}"
+                        when {
+                            isProcessing -> translator.restoreCurrent(browserStore, tabId)
+                            hasError && matchedExternal != null -> translator.clearExternalStatus()
+                            else -> dismissedSessionKey = "$tabId:$tabUrl"
                         }
                         closeBrowserFlowScope()
                         dismissBanner()
@@ -237,5 +292,12 @@ class TranslationsBannerIntegration(
         val isTranslated: Boolean,
         val isProcessing: Boolean,
         val hasDisplayError: Boolean,
+    )
+
+    private data class BannerVisibilityState(
+        val tabId: String?,
+        val url: String?,
+        val isVisible: Boolean,
+        val isProcessing: Boolean,
     )
 }

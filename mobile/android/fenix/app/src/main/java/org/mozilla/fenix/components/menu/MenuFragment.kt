@@ -277,11 +277,24 @@ class MenuFragment : BottomSheetDialogFragment() {
                     snackbarHostState = snackbarHostState,
                     isExpanded = expanded.value || editing,
                 ) {
+                    var hasAnimatedSize by remember { mutableStateOf(false) }
+                    LaunchedEffect(expanded.value, editing) {
+                        if (expanded.value || editing) {
+                            hasAnimatedSize = true
+                        }
+                    }
+                    val shouldAnimateSize = hasAnimatedSize || expanded.value || editing
                     Box(
                         modifier =
-                            Modifier.fillMaxWidth().animateContentSize(
-                                animationSpec = RufoxMotion.sheetSpatial(),
-                                alignment = Alignment.BottomStart,
+                            Modifier.fillMaxWidth().then(
+                                if (shouldAnimateSize) {
+                                    Modifier.animateContentSize(
+                                        animationSpec = RufoxMotion.sheetSpatial(),
+                                        alignment = Alignment.BottomStart,
+                                    )
+                                } else {
+                                    Modifier
+                                },
                             ),
                     ) {
                         if (editing) {

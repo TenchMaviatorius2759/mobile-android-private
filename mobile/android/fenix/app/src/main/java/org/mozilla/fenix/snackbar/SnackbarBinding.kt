@@ -159,16 +159,9 @@ class SnackbarBinding(
                     }
 
                     is SnackbarState.TranslationInProgress -> {
-                        if (currentSession?.id != state.sessionId) {
-                            return@collect
+                        if (currentSession?.id == state.sessionId) {
+                            appStore.dispatch(SnackbarAction.Reset)
                         }
-
-                        snackbarDelegate.show(
-                            text = R.string.translation_in_progress_snackbar,
-                            duration = Snackbar.LENGTH_INDEFINITE,
-                        )
-
-                        appStore.dispatch(SnackbarAction.SnackbarShown)
                     }
 
                     is SnackbarState.UserAccountAuthenticated -> {
