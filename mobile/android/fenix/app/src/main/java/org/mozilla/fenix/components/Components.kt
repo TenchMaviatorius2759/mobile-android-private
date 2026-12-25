@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.components
 
 import android.app.Application
@@ -116,23 +112,10 @@ import org.mozilla.fenix.utils.isLargeScreenSize
 import org.mozilla.fenix.wifi.WifiConnectionMonitor
 import org.mozilla.gecko.search.SearchWidgetProvider
 
-private const val AMO_COLLECTION_MAX_CACHE_AGE = 2 * 24 * 60L // Two days in minutes
+private const val AMO_COLLECTION_MAX_CACHE_AGE = 2 * 24 * 60L
 
-/**
- * Provides access to all components. This class is an implementation of the Service Locator pattern, which helps us
- * manage the dependencies in our app.
- *
- * Note: these aren't just "components" from "android-components": they're any "component" that can be considered a
- * building block of our app.
- */
 class Components(
     private val context: Context,
-    /**
-     * A [CoroutineScope] that is tied to the lifetime of the application process.
-     *
-     * Note: Tasks should be scoped to the container which holds their UI. If necessary, applicationScope can be used
-     * for top-level background work that must remain active for the whole duration of the application.
-     */
     val applicationScope: CoroutineScope,
     private val currentTimeMillis: () -> Long = { System.currentTimeMillis() },
 ) {
@@ -196,7 +179,6 @@ class Components(
     }
 
     val addonsProvider by lazy {
-        // Check if we have a customized (overridden) AMO collection (supported in Nightly & Beta)
         if (FeatureFlags.customExtensionCollectionFeature && settings.amoCollectionOverrideConfigured()) {
             AMOAddonsProvider(
                 context,
@@ -205,7 +187,6 @@ class Components(
                 collectionName = settings.overrideAmoCollection,
             )
         }
-        // Use build config otherwise
         else if (BuildConfig.AMO_COLLECTION_USER.isNotEmpty() && BuildConfig.AMO_COLLECTION_NAME.isNotEmpty()) {
             AMOAddonsProvider(
                 context,
@@ -216,7 +197,6 @@ class Components(
                 maxCacheAgeInMinutes = AMO_COLLECTION_MAX_CACHE_AGE,
             )
         }
-        // Fall back to defaults
         else {
             AMOAddonsProvider(context, core.client, maxCacheAgeInMinutes = AMO_COLLECTION_MAX_CACHE_AGE)
         }
@@ -261,7 +241,6 @@ class Components(
                 else -> RemoteSettingsServer.Prod.into()
             },
             channel = BuildConfig.BUILD_TYPE,
-            // Need to send this value separately, since `isLargeScreenSize()` is a fenix extension
             isLargeScreenSize = context.isLargeScreenSize(),
         )
     }
@@ -325,9 +304,6 @@ class Components(
                             expandedCollections = emptySet(),
                             topSites = core.topSitesStorage.cachedTopSites.sort(),
                             bookmarks = emptyList(),
-                            // Provide an initial state for recent tabs to prevent re-rendering on the home screen.
-                            //  This will otherwise cause a visual jump as the section gets rendered from no state
-                            //  to some state.
                             recentTabs =
                                 if (settings.showRecentTabsFeature) {
                                     core.store.state.asRecentTabs()
@@ -595,7 +571,7 @@ class Components(
         )
     }
 
-    internal val privateTabGroups by lazy {
+    internal val privateTabGroups: PrivateTabGroups by lazy {
         PrivateTabGroups {
             core.store.state.tabs.filter { it.content.private }.mapTo(mutableSetOf()) { it.id }
         }.also { groups ->
@@ -620,6 +596,5 @@ class Components(
     }
 }
 
-/** Returns the [Components] object from within a [Composable]. */
 val components: Components
     @Composable @ReadOnlyComposable get() = LocalContext.current.components

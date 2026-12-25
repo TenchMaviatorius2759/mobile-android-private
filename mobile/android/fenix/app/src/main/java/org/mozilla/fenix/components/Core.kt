@@ -331,7 +331,7 @@ class Core(
         )
     }
 
-    val store by lazy {
+    val store: BrowserStore by lazy {
         val searchExtraParamsNimbus = FxNimbus.features.searchExtraParams.value()
         val searchExtraParams =
             searchExtraParamsNimbus
