@@ -5043,6 +5043,7 @@
                     }
                     case MessageTypeCStoBG.DARK_THEME_DETECTED: {
                         const tabId = sender.tab.id;
+                        rememberRufoxNativeDark(sender.tab.url || sender.url);
                         const frames = TabManager.tabs[tabId];
                         if (!frames) {
                             break;
@@ -7138,8 +7139,63 @@
     const MAX_RETRY_MS = 30000;
     const ANSWER_TIMEOUT_MS = 5000;
     let retryMs = RETRY_MS;
-    // Do not recolor anything until the app has supplied the current exceptions.
+    const RUFOX_NATIVE_DARK_STORAGE_KEY = "rufoxNativeDarkHosts";
+    const RUFOX_MAX_NATIVE_DARK_HOSTS = 500;
     let rufoxExcludedHosts = null;
+    let rufoxPrepaintEnabled = false;
+    const rufoxNativeDarkHosts = new Set();
+
+    function extractRufoxHost(url) {
+        if (typeof url !== "string" || !url) {
+            return null;
+        }
+        try {
+            const host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
+            return host && host.length <= 253 && /^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/.test(host)
+                ? host
+                : null;
+        } catch {
+            return null;
+        }
+    }
+
+    function saveRufoxNativeDarkHosts() {
+        try {
+            chrome.storage.local.set({
+                [RUFOX_NATIVE_DARK_STORAGE_KEY]: [...rufoxNativeDarkHosts]
+            });
+        } catch {}
+    }
+
+    function rememberRufoxNativeDark(url) {
+        const host = extractRufoxHost(url);
+        if (!host || rufoxNativeDarkHosts.has(host)) {
+            return;
+        }
+        rufoxNativeDarkHosts.add(host);
+        while (rufoxNativeDarkHosts.size > RUFOX_MAX_NATIVE_DARK_HOSTS) {
+            rufoxNativeDarkHosts.delete(rufoxNativeDarkHosts.values().next().value);
+        }
+        saveRufoxNativeDarkHosts();
+        if (rufoxPrepaintEnabled && rufoxExcludedHosts !== null) {
+            updateRufoxPrepaint(rufoxExcludedHosts);
+        }
+    }
+
+    try {
+        chrome.storage.local.get({[RUFOX_NATIVE_DARK_STORAGE_KEY]: []}, (data) => {
+            const saved = parseRufoxHosts(data?.[RUFOX_NATIVE_DARK_STORAGE_KEY]);
+            if (saved && saved.size > 0) {
+                for (const host of saved) {
+                    rufoxNativeDarkHosts.add(host);
+                }
+                if (rufoxPrepaintEnabled && rufoxExcludedHosts !== null) {
+                    updateRufoxPrepaint(rufoxExcludedHosts);
+                }
+            }
+        });
+    } catch {}
+
     function parseRufoxHosts(value) {
         if (!Array.isArray(value)) {
             return null;
@@ -7154,10 +7210,11 @@
         if (rufoxExcludedHosts === null) {
             return false;
         }
-        let host;
-        try {
-            host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
-        } catch {
+        let host = extractRufoxHost(url);
+        if (!host) {
+            return false;
+        }
+        if (rufoxNativeDarkHosts.has(host)) {
             return false;
         }
         while (host) {
@@ -7177,9 +7234,9 @@
     let rufoxPrepaintRevision = 0;
     let rufoxPrepaintKey = null;
 
-    // Register before navigation with the current native exclusions, never a site-owned cache.
     function updateRufoxPrepaint(hosts) {
-        const key = hosts === null ? null : [...hosts].sort().join(",");
+        const excludedAll = hosts === null ? null : new Set([...hosts, ...rufoxNativeDarkHosts]);
+        const key = excludedAll === null ? null : [...excludedAll].sort().join(",");
         if (key === rufoxPrepaintKey) {
             return;
         }
@@ -7190,7 +7247,7 @@
                 await rufoxPrepaintRegistration.unregister();
                 rufoxPrepaintRegistration = null;
             }
-            if (revision !== rufoxPrepaintRevision || hosts === null) {
+            if (revision !== rufoxPrepaintRevision || excludedAll === null) {
                 return;
             }
             const api = globalThis.browser?.contentScripts;
@@ -7199,7 +7256,7 @@
             }
             const registration = await api.register({
                 matches: ["http://*/*", "https://*/*"],
-                excludeMatches: [...hosts].flatMap((host) => [
+                excludeMatches: [...excludedAll].flatMap((host) => [
                     `*://*.${host}/*`,
                     `*://*.${host}./*`
                 ]),
@@ -7221,6 +7278,7 @@
     }
 
     function updateRufoxExceptions(hosts, prepaintEnabled = false) {
+        rufoxPrepaintEnabled = prepaintEnabled;
         updateRufoxPrepaint(prepaintEnabled ? hosts : null);
         const current = rufoxExcludedHosts;
         if (

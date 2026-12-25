@@ -1501,12 +1501,15 @@
         );
         if (colorSchemeMeta) {
             const content = colorSchemeMeta.content.toLocaleLowerCase();
+            const tokens = content.trim().split(/\s+/);
             const isStrictlyDark =
                 content === "dark" || content === "only dark";
             const isStrictlyLight =
                 content === "light" || content === "only light";
-            if (isStrictlyDark || isStrictlyLight) {
-                callback(isStrictlyDark);
+            const supportsNativeDark =
+                isSystemDarkModeEnabled() && tokens.includes("dark");
+            if (isStrictlyDark || supportsNativeDark || isStrictlyLight) {
+                callback(isStrictlyDark || supportsNativeDark);
                 return;
             }
         }
@@ -10385,20 +10388,25 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
         removeNode(document.getElementById("dark-reader-svg"));
     }
 
-    const NATIVE_THEME_CHECK_TIMEOUT_MS = 400;
+    const NATIVE_THEME_CHECK_TIMEOUT_MS = 1000;
     let cancelNativeThemeCheck;
 
     function stopNativeThemeCheck() {
         cancelNativeThemeCheck?.();
     }
 
-    // Don't put a generated palette on the page before checking the site's own styles.
     function beforeGeneratedTheme(hints, applyTheme, useNativeTheme) {
         const hint = hints?.[0];
         if (hint?.noDarkTheme) {
             applyTheme();
             return;
         }
+        try {
+            if (sessionStorage.getItem(STORAGE_KEY_WAS_ENABLED_FOR_HOST) === "false") {
+                useNativeTheme();
+                return;
+            }
+        } catch {}
         const nativeSystemTheme = hint?.systemTheme && isSystemDarkModeEnabled();
 
         function check() {

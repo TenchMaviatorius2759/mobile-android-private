@@ -34,10 +34,24 @@
         globalThis.rufoxPrepaint = null;
     }
 
+    function hasKnownNativeDark() {
+        try {
+            if (sessionStorage.getItem("__darkreader__wasEnabledForHost") === "false") {
+                return true;
+            }
+        } catch {}
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta && /\bdark\b/i.test(meta.content || "")) {
+            return true;
+        }
+        return false;
+    }
+
     if (
         globalThis.rufoxThemeReady ||
         document.readyState === "complete" ||
-        document.contentType !== "text/html"
+        document.contentType !== "text/html" ||
+        hasKnownNativeDark()
     ) {
         finish();
         return;
