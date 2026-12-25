@@ -186,7 +186,7 @@ class TranslationsBannerIntegration(
                         {
                             binding.root.context.components.core.rufoxPageTranslator.toggleLocal(
                                 browserStore = browserStore,
-                                tabId = tab?.id,
+                                tabId = tab.id,
                             )
                         }
                     }
