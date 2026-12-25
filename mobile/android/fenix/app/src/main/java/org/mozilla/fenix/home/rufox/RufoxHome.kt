@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -60,6 +61,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -102,6 +105,10 @@ private val KeyboardBlur = 24.dp
 private const val SEARCH_EXTRA_DIM = 0.2f
 private const val TILE_PRESSED_SCALE = 0.96f
 
+internal object RufoxHomeFolderBlur {
+    var isOpen by mutableStateOf(false)
+}
+
 private sealed interface HomeGridEntry {
     val key: String
 
@@ -143,9 +150,10 @@ internal fun RufoxHome(interactor: HomepageInteractor, onShown: () -> Unit, modi
     }
 
     val searchActive by context.components.appStore.observeAsComposableState { it.searchState.isSearchActive }
+    val blurActive = searchActive || RufoxHomeFolderBlur.isOpen
     val scroll = rememberBottomScrollState()
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().keyboardBlur(force = searchActive).inert(searchActive)) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().keyboardBlur(force = blurActive).inert(searchActive)) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = maxHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -276,7 +284,8 @@ internal fun RufoxHomeBackground(searchActive: Boolean, fallback: @Composable ()
             }
     }
 
-    Box(modifier = Modifier.fillMaxSize().keyboardBlur(force = searchActive)) {
+    val blurActive = searchActive || RufoxHomeFolderBlur.isOpen
+    Box(modifier = Modifier.fillMaxSize().keyboardBlur(force = blurActive)) {
         val image = bitmap
         if (version == 0L || image == null) {
             fallback()
@@ -288,7 +297,7 @@ internal fun RufoxHomeBackground(searchActive: Boolean, fallback: @Composable ()
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
-        val dim = RufoxHomePrefs.wallpaperDim + if (searchActive) SEARCH_EXTRA_DIM else 0f
+        val dim = RufoxHomePrefs.wallpaperDim + if (blurActive) SEARCH_EXTRA_DIM else 0f
         RufoxWallpaperScrim(dim)
     }
 }
@@ -381,6 +390,7 @@ private fun Shortcuts(onWallpaper: Boolean, contentColor: Color, onOpen: (String
     var reload by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<ShortcutEdit?>(null) }
     var openFolderId by remember { mutableStateOf<String?>(null) }
+    val folderOrigins = remember { mutableMapOf<String, Offset>() }
     var renamingFolder by remember { mutableStateOf<RufoxShortcutFolder?>(null) }
     var creatingFolderWithIds by remember { mutableStateOf<List<Long>?>(null) }
     var pickingFolderForSite by remember { mutableStateOf<Pair<TopSite, String?>?>(null) }
@@ -549,7 +559,13 @@ private fun Shortcuts(onWallpaper: Boolean, contentColor: Color, onOpen: (String
                 val folder = entry.folder
                 val key = entry.key
                 var menuOpen by remember(key) { mutableStateOf(false) }
-                Box(modifier = Modifier.draggableTile(key = key, state = drag)) {
+                Box(
+                    modifier =
+                        Modifier.draggableTile(key = key, state = drag)
+                            .onGloballyPositioned { coords ->
+                                folderOrigins[folder.id] = coords.boundsInWindow().center
+                            },
+                ) {
                     RufoxFolderTile(
                         title = folder.title,
                         sites = entry.sites,
@@ -624,6 +640,7 @@ private fun Shortcuts(onWallpaper: Boolean, contentColor: Color, onOpen: (String
             RufoxFolderDialog(
                 folder = activeFolder,
                 sites = folderSites,
+                originCenter = folderOrigins[activeFolder.id],
                 canAddMore = canAddMore,
                 hasOtherFolders = folders.size > 1,
                 onOpenSite = onOpen,

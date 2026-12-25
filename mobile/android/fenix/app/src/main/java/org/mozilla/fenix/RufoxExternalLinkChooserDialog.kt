@@ -9,11 +9,14 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.text.TextUtils
+import android.transition.ChangeBounds
+import android.transition.TransitionManager
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -116,15 +119,17 @@ internal object RufoxExternalLinkChooserDialog {
 
         val displayHost = uri.host?.removePrefix("www.")?.takeIf { it.isNotBlank() } ?: uri.toString()
         val displayUrl = uri.toString().removePrefix("https://").removePrefix("http://")
+        val urlPillShape =
+            GradientDrawable().apply {
+                setColor(surfaceHigh)
+                cornerRadius = dpf(14f)
+            }
         val urlPill =
             LinearLayout(themed).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                background =
-                    GradientDrawable().apply {
-                        setColor(surfaceHigh)
-                        cornerRadius = dpf(14f)
-                    }
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(10), dp(12), dp(10))
+                background = urlPillShape
                 layoutParams =
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -133,7 +138,12 @@ internal object RufoxExternalLinkChooserDialog {
                         bottomMargin = dp(14)
                     }
             }
-        urlPill.addView(
+        val urlTextColumn =
+            LinearLayout(themed).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+        val hostTextView =
             TextView(themed).apply {
                 text = displayHost
                 setTextColor(onSurface)
@@ -142,9 +152,9 @@ internal object RufoxExternalLinkChooserDialog {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }
-        )
-        if (displayUrl != displayHost) {
-            urlPill.addView(
+        urlTextColumn.addView(hostTextView)
+        val urlTextView: TextView? =
+            if (displayUrl != displayHost) {
                 TextView(themed).apply {
                     text = displayUrl
                     setTextColor(onSurfaceVariant)
@@ -152,9 +162,76 @@ internal object RufoxExternalLinkChooserDialog {
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.MIDDLE
                     setPadding(0, dp(2), 0, 0)
-                }
-            )
+                }.also(urlTextColumn::addView)
+            } else {
+                null
+            }
+        val expandChevron =
+            ImageView(themed).apply {
+                visibility = View.GONE
+                layoutParams =
+                    LinearLayout.LayoutParams(dp(18), dp(18)).apply {
+                        marginStart = dp(8)
+                    }
+                AppCompatResources.getDrawable(themed, iconsR.drawable.mozac_ic_chevron_down_16)
+                    ?.mutate()
+                    ?.let { drawable ->
+                        drawable.setTint(onSurfaceVariant)
+                        setImageDrawable(drawable)
+                    }
+            }
+        urlPill.addView(urlTextColumn)
+        urlPill.addView(expandChevron)
+
+        var urlExpandable = false
+        var urlExpanded = false
+
+        fun isEllipsized(view: TextView?): Boolean {
+            val layout = view?.layout ?: return false
+            val lines = layout.lineCount
+            return lines > 0 && layout.getEllipsisCount(lines - 1) > 0
         }
+
+        fun updateExpandability() {
+            if (urlExpanded || urlExpandable) return
+            if (isEllipsized(hostTextView) || isEllipsized(urlTextView)) {
+                urlExpandable = true
+                expandChevron.visibility = View.VISIBLE
+                urlPill.background = RippleDrawable(rippleColor, urlPillShape, urlPillShape)
+                urlPill.isClickable = true
+                urlPill.isFocusable = true
+                urlPill.setOnClickListener {
+                    urlExpanded = !urlExpanded
+                    TransitionManager.beginDelayedTransition(
+                        root,
+                        ChangeBounds().apply {
+                            duration = 180L
+                            interpolator = DecelerateInterpolator()
+                        },
+                    )
+                    if (urlExpanded) {
+                        hostTextView.maxLines = 4
+                        hostTextView.ellipsize = TextUtils.TruncateAt.END
+                        if (urlTextView != null) {
+                            urlTextView.maxLines = 16
+                            urlTextView.ellipsize = TextUtils.TruncateAt.END
+                        }
+                    } else {
+                        hostTextView.maxLines = 1
+                        hostTextView.ellipsize = TextUtils.TruncateAt.END
+                        if (urlTextView != null) {
+                            urlTextView.maxLines = 1
+                            urlTextView.ellipsize = TextUtils.TruncateAt.MIDDLE
+                        }
+                    }
+                    expandChevron.animate().rotation(if (urlExpanded) 180f else 0f).setDuration(180L).start()
+                }
+            }
+        }
+
+        val layoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateExpandability() }
+        hostTextView.addOnLayoutChangeListener(layoutListener)
+        urlTextView?.addOnLayoutChangeListener(layoutListener)
         root.addView(urlPill)
 
         fun createActionRow(
