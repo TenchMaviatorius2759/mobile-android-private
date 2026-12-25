@@ -102,8 +102,8 @@ internal object RufoxTranslateSheetDialog {
             MaterialColors.getColor(themed, materialR.attr.colorOutlineVariant, Color.GRAY)
         val rippleColor = ColorStateList.valueOf((onSurface and 0x00FFFFFF) or 0x1F000000)
 
-        val state = browserStore.state
-        val tab = tabId?.let { state.findTabOrCustomTab(it) } ?: state.selectedTab
+        val browserState = browserStore.state
+        val tab = tabId?.let { browserState.findTabOrCustomTab(it) } ?: browserState.selectedTab
         val effectiveUrl = url ?: tab?.content?.url
         val effectiveTabId = tab?.id ?: tabId
         val host = translator.hostOf(effectiveUrl)
@@ -586,7 +586,7 @@ internal object RufoxTranslateSheetDialog {
                     setColor(surfaceHigh)
                     cornerRadii = floatArrayOf(topR, topR, topR, topR, botR, botR, botR, botR)
                 }
-            val nativeSites = state.translationEngine.neverTranslateSites.orEmpty()
+            val nativeSites = browserState.translationEngine.neverTranslateSites.orEmpty()
             val neverSwitch =
                 MaterialSwitch(themed).apply {
                     isChecked = translator.isNeverTranslated(effectiveUrl, nativeSites)
@@ -710,7 +710,7 @@ internal object RufoxTranslateSheetDialog {
             dialog.findViewById<View>(materialR.id.design_bottom_sheet)?.let { sheet ->
                 sheet.setBackgroundColor(Color.TRANSPARENT)
                 BottomSheetBehavior.from(sheet).apply {
-                    state = BottomSheetBehavior.STATE_EXPANDED
+                    this.state = BottomSheetBehavior.STATE_EXPANDED
                     skipCollapsed = true
                 }
             }
@@ -1021,7 +1021,7 @@ internal object RufoxTranslateSheetDialog {
             picker.findViewById<View>(materialR.id.design_bottom_sheet)?.let { sheet ->
                 sheet.setBackgroundColor(Color.TRANSPARENT)
                 BottomSheetBehavior.from(sheet).apply {
-                    state = BottomSheetBehavior.STATE_EXPANDED
+                    this.state = BottomSheetBehavior.STATE_EXPANDED
                     skipCollapsed = true
                 }
             }
