@@ -322,9 +322,9 @@ class RufoxDarkModeController(
         private const val INITIAL_PAINT_DELAY_OOPIF_PREF = "nglayout.initialpaint.delay_in_oopif"
         private const val DARK_BACKGROUND_COLOR_PREF = "browser.display.background_color.dark"
         private const val DARK_INITIAL_PAINT_DELAY_MS = 180
-        private const val DEFAULT_DARK_BG = "#181a1b"
+        private const val DEFAULT_DARK_BG = "#121214"
         private const val OLED_DARK_BG = "#000000"
-        private const val DARK_VIEWPORT_COLOR = 0xFF181A1B.toInt()
+        private const val DARK_VIEWPORT_COLOR = 0xFF121214.toInt()
         private const val CONTENT_DARK = 0
         private const val CONTENT_LIGHT = 1
         private const val UNSET = -1

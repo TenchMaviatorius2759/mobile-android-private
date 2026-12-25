@@ -1395,11 +1395,40 @@
     const COLOR_SCHEME_META_SELECTOR = 'meta[name="color-scheme"]';
     function hasBuiltInDarkTheme() {
         const rootStyle = getComputedStyle(document.documentElement);
+        const rootScheme = (rootStyle.colorScheme || "").trim().toLowerCase();
+        const rootSchemeTokens = rootScheme ? rootScheme.split(/\s+/) : [];
         if (
             rootStyle.filter.includes("invert(1)") ||
-            rootStyle.colorScheme === "dark"
+            rootScheme === "dark" ||
+            (isSystemDarkModeEnabled() && rootSchemeTokens.includes("dark"))
         ) {
             return true;
+        }
+        const rootColor = parseColorWithCache(rootStyle.backgroundColor);
+        const bodyColor = document.body
+            ? parseColorWithCache(
+                  getComputedStyle(document.body).backgroundColor
+              )
+            : {r: 0, g: 0, b: 0, a: 0};
+        if (rootColor && bodyColor) {
+            const isDrBg = (c) => c.r === 24 && c.g === 26 && c.b === 27;
+            if (
+                (rootColor.a >= 0.8 && !isDrBg(rootColor)) ||
+                (bodyColor.a >= 0.8 && !isDrBg(bodyColor))
+            ) {
+                const rootL =
+                    1 -
+                    rootColor.a +
+                    rootColor.a *
+                        getSRGBLightness(rootColor.r, rootColor.g, rootColor.b);
+                const combinedL =
+                    (1 - bodyColor.a) * rootL +
+                    bodyColor.a *
+                        getSRGBLightness(bodyColor.r, bodyColor.g, bodyColor.b);
+                if (combinedL < 0.35) {
+                    return true;
+                }
+            }
         }
         const CELL_SIZE = 256;
         const MAX_ROW_COUNT = 4;
@@ -1413,6 +1442,8 @@
                 Math.min(MAX_ROW_COUNT, Math.ceil(winHeight / CELL_SIZE))
         );
         const processedElements = new Set();
+        let darkSamples = 0;
+        let lightSamples = 0;
         for (let y = Math.floor(stepY / 2); y < winHeight; y += stepY) {
             for (let x = Math.floor(stepX / 2); x < winWidth; x += stepX) {
                 const element = document.elementFromPoint(x, y);
@@ -1430,10 +1461,10 @@
                         : getComputedStyle(element);
                 const bgColor = parseColorWithCache(style.backgroundColor);
                 if (!bgColor) {
-                    return false;
+                    continue;
                 }
                 if (bgColor.r === 24 && bgColor.g === 26 && bgColor.b === 27) {
-                    return false;
+                    continue;
                 }
                 if (bgColor.a === 1) {
                     const bgLightness = getSRGBLightness(
@@ -1442,12 +1473,14 @@
                         bgColor.b
                     );
                     if (bgLightness > 0.6) {
-                        return false;
+                        lightSamples++;
+                    } else if (bgLightness < 0.35) {
+                        darkSamples++;
                     }
                 } else {
                     const textColor = parseColorWithCache(style.color);
                     if (!textColor) {
-                        return false;
+                        continue;
                     }
                     const textLightness = getSRGBLightness(
                         textColor.r,
@@ -1455,21 +1488,20 @@
                         textColor.b
                     );
                     if (textLightness < 0.4) {
-                        return false;
+                        lightSamples++;
+                    } else if (textLightness > 0.6) {
+                        darkSamples++;
                     }
                 }
             }
         }
-        const rootColor = parseColorWithCache(rootStyle.backgroundColor);
-        if (!rootColor) {
+        if (darkSamples > 0 && darkSamples >= lightSamples * 2) {
+            return true;
+        }
+        if (lightSamples > 0 && lightSamples > darkSamples) {
             return false;
         }
-        const bodyColor = document.body
-            ? parseColorWithCache(
-                  getComputedStyle(document.body).backgroundColor
-              )
-            : {r: 0, g: 0, b: 0, a: 0};
-        if (!bodyColor) {
+        if (!rootColor || !bodyColor) {
             return false;
         }
         if (rootColor.a === 0 && bodyColor.a === 0) {
@@ -1494,8 +1526,53 @@
                 getSRGBLightness(bodyColor.r, bodyColor.g, bodyColor.b);
         return finalLightness < 0.5;
     }
+    function hasDarkRootAttributes() {
+        const root = document.documentElement;
+        const body = document.body;
+        const darkClasses = ["dark", "dark-theme", "theme-dark", "dark-mode", "night-mode"];
+        for (const cls of darkClasses) {
+            if (root.classList.contains(cls) || body?.classList.contains(cls)) {
+                return true;
+            }
+        }
+        if (root.hasAttribute("dark") || body?.hasAttribute("dark")) {
+            return true;
+        }
+        const rootTheme = (root.dataset.theme || "").toLowerCase();
+        const bodyTheme = (body?.dataset.theme || "").toLowerCase();
+        if (rootTheme.includes("dark") || bodyTheme.includes("dark")) {
+            return true;
+        }
+        const colorMode = (root.dataset.colorMode || "").toLowerCase();
+        if (
+            colorMode === "dark" ||
+            (colorMode === "auto" && isSystemDarkModeEnabled() && root.dataset.darkTheme)
+        ) {
+            return true;
+        }
+        if (
+            (root.dataset.bsTheme || "").toLowerCase() === "dark" ||
+            (body?.dataset.bsTheme || "").toLowerCase() === "dark"
+        ) {
+            return true;
+        }
+        return false;
+    }
+    function matchesDetectorHintNow(hint) {
+        if (!hint || !hint.target || !hint.match || hint.match.length === 0) {
+            return false;
+        }
+        try {
+            const target = document.querySelector(hint.target);
+            if (!target || typeof target.matches !== "function") {
+                return false;
+            }
+            return target.matches(hint.match.join(", "));
+        } catch {
+            return false;
+        }
+    }
     function runCheck(callback) {
-        var _a, _b;
         const colorSchemeMeta = document.querySelector(
             COLOR_SCHEME_META_SELECTOR
         );
@@ -1513,16 +1590,7 @@
                 return;
             }
         }
-        if (
-            document.documentElement.classList.contains("dark") ||
-            ((_a = document.body) === null || _a === void 0
-                ? void 0
-                : _a.classList.contains("dark")) ||
-            ((_b = document.documentElement.dataset.theme) === null ||
-            _b === void 0
-                ? void 0
-                : _b.toLocaleLowerCase()) === "dark"
-        ) {
+        if (hasDarkRootAttributes()) {
             callback(true);
             return;
         }
@@ -9344,6 +9412,7 @@
     }
     function finishRufoxPrepaint() {
         globalThis.rufoxThemeReady = true;
+        document.documentElement?.setAttribute("data-rufox-dark-reader-ready", "");
         globalThis.rufoxPrepaint?.finish();
     }
 
@@ -10388,7 +10457,7 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
         removeNode(document.getElementById("dark-reader-svg"));
     }
 
-    const NATIVE_THEME_CHECK_TIMEOUT_MS = 1000;
+    const NATIVE_THEME_CHECK_TIMEOUT_MS = 750;
     let cancelNativeThemeCheck;
 
     function stopNativeThemeCheck() {
@@ -10408,13 +10477,17 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
             }
         } catch {}
         const nativeSystemTheme = hint?.systemTheme && isSystemDarkModeEnabled();
+        if (nativeSystemTheme || matchesDetectorHintNow(hint)) {
+            useNativeTheme();
+            return;
+        }
 
         function check() {
             stopNativeThemeCheck();
             if (!(document.documentElement instanceof HTMLHtmlElement)) {
                 return;
             }
-            if (nativeSystemTheme) {
+            if (nativeSystemTheme || matchesDetectorHintNow(hint)) {
                 useNativeTheme();
                 return;
             }
@@ -10424,6 +10497,13 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
                 } else {
                     applyTheme();
                 }
+            });
+        }
+
+        if (hint?.target && hint?.match?.length) {
+            detectUsingHint(hint, () => {
+                stopNativeThemeCheck();
+                useNativeTheme();
             });
         }
 
@@ -10460,6 +10540,7 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
         cancelNativeThemeCheck = () => {
             cancelNativeThemeCheck = null;
             clearTimeout(timeout);
+            stopDetectingUsingHint();
             document.removeEventListener("DOMContentLoaded", afterDomReady);
             for (const [link, done] of pending) {
                 link.removeEventListener("load", done);

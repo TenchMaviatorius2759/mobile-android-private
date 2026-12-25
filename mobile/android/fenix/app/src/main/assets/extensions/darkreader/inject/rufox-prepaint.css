@@ -7,14 +7,14 @@ html:not([data-rufox-dark-reader-ready])::after {
     height: auto !important;
     margin: 0 !important;
     border: 0 !important;
-    background: #181a1b !important;
+    background: #121214 !important;
     box-shadow: none !important;
     z-index: 2147483647 !important;
     pointer-events: none !important;
     transform: none !important;
     filter: none !important;
     transition: none !important;
-    animation: rufox-prepaint-expire 1ms step-end 1400ms forwards !important;
+    animation: rufox-prepaint-expire 1ms step-end 900ms forwards !important;
 }
 
 @keyframes rufox-prepaint-expire {

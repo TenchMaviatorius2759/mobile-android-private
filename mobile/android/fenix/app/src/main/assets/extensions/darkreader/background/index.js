@@ -7008,10 +7008,12 @@
     ) => {
         const settings = UserStorage.settings;
         const tabInfo = _a.getTabInfo(tabURL);
+        if (tabInfo.isInDarkList) {
+            rememberRufoxNativeDark(tabURL);
+        }
         if (
             rufoxAllowsRecoloring(tabURL) &&
             _a.isExtensionSwitchedOn() &&
-            // Rufox owns the exceptions; ignore the stale copy written by older versions.
             isURLEnabled(tabURL, {...settings, disabledFor: [], enabledByDefault: true}, tabInfo) &&
             !topFrameHasDarkTheme
         ) {
@@ -7182,19 +7184,24 @@
         }
     }
 
-    try {
-        chrome.storage.local.get({[RUFOX_NATIVE_DARK_STORAGE_KEY]: []}, (data) => {
-            const saved = parseRufoxHosts(data?.[RUFOX_NATIVE_DARK_STORAGE_KEY]);
-            if (saved && saved.size > 0) {
-                for (const host of saved) {
-                    rufoxNativeDarkHosts.add(host);
+    const rufoxNativeDarkLoaded = new Promise((resolve) => {
+        try {
+            chrome.storage.local.get({[RUFOX_NATIVE_DARK_STORAGE_KEY]: []}, (data) => {
+                const saved = parseRufoxHosts(data?.[RUFOX_NATIVE_DARK_STORAGE_KEY]);
+                if (saved && saved.size > 0) {
+                    for (const host of saved) {
+                        rufoxNativeDarkHosts.add(host);
+                    }
+                    if (rufoxPrepaintEnabled && rufoxExcludedHosts !== null) {
+                        updateRufoxPrepaint(rufoxExcludedHosts);
+                    }
                 }
-                if (rufoxPrepaintEnabled && rufoxExcludedHosts !== null) {
-                    updateRufoxPrepaint(rufoxExcludedHosts);
-                }
-            }
-        });
-    } catch {}
+                resolve();
+            });
+        } catch {
+            resolve();
+        }
+    });
 
     function parseRufoxHosts(value) {
         if (!Array.isArray(value)) {
@@ -7256,10 +7263,7 @@
             }
             const registration = await api.register({
                 matches: ["http://*/*", "https://*/*"],
-                excludeMatches: [...excludedAll].flatMap((host) => [
-                    `*://*.${host}/*`,
-                    `*://*.${host}./*`
-                ]),
+                excludeMatches: [...excludedAll].map((host) => `*://*.${host}/*`),
                 excludeGlobs: ["*.pdf", "*.pdf?*", "*.pdf#*", "*.PDF", "*.PDF?*", "*.PDF#*"],
                 css: [{file: "/inject/rufox-prepaint.css"}],
                 js: [{file: "/inject/rufox-prepaint.js"}],
@@ -7351,9 +7355,7 @@
         }, ANSWER_TIMEOUT_MS);
     }
 
-    // Rufox: settings are loaded from storage during start(); exceptions sent before that would be
-    // overwritten, so the bridge connects only once start() is done.
-    Extension.start().finally(connectRufoxBridge);
+    Promise.allSettled([Extension.start(), rufoxNativeDarkLoaded]).finally(connectRufoxBridge);
     const welcome = `  /''''\\
  (0)==(0)
 /__||||__\\
