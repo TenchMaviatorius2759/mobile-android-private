@@ -1,19 +1,13 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 "use strict";
-
-// Talks only to the Rufox app over native messaging: no content scripts, no
-// network. The app asks for the cookie list, for single cookies to be removed and
-// for imported cookies to be written; a site export uses an exact normal-store query.
-// Whole sites and "remove all" go through
-// GeckoView's StorageController instead.
 
 const APP = "rufox";
 const DEFAULT_STORE = "firefox-default";
+const CONTAINER_STORE_PREFIX = "geckoview-context-";
+const CONTAINER_ID_RE = /^rufox-[a-z0-9-]{1,40}$/;
+const CONTAINER_STORE_RE = /^geckoview-context-rufox-[a-z0-9-]{1,40}$/;
 const MAX_REMOVE = 500;
 const MAX_SET = 500;
+const MAX_CONTAINERS = 30;
 const MAX_COOKIE_BYTES = 8192;
 const SAME_SITE = new Set(["no_restriction", "lax", "strict", "unspecified"]);
 const DOMAIN = /^\.?[a-z0-9.-]+$/i;
@@ -41,10 +35,32 @@ function reply(id, payload) {
 }
 
 async function listCookies() {
-  // partitionKey: {} also returns cookies that Total Cookie Protection keeps
-  // in per-site jars.
-  const cookies = await browser.cookies.getAll({ partitionKey: {} });
+  const cookies = await browser.cookies.getAll({ storeId: DEFAULT_STORE, partitionKey: {} });
   return cookies.map(toCookieJson);
+}
+
+async function listAllCookies(contextIds) {
+  const all = await listCookies();
+  if (!Array.isArray(contextIds)) {
+    return all;
+  }
+  const seen = new Set();
+  for (const rawId of contextIds.slice(0, MAX_CONTAINERS)) {
+    if (!isString(rawId, 64) || !CONTAINER_ID_RE.test(rawId) || seen.has(rawId)) {
+      continue;
+    }
+    seen.add(rawId);
+    const storeId = CONTAINER_STORE_PREFIX + rawId;
+    try {
+      const containerCookies = await browser.cookies.getAll({ storeId, partitionKey: {} });
+      for (const c of containerCookies) {
+        all.push(toCookieJson(c));
+      }
+    } catch {
+      continue;
+    }
+  }
+  return all;
 }
 
 function toCookieJson(c) {
@@ -75,7 +91,6 @@ function siteHost(domain) {
   if (DOMAIN.test(host)) {
     return host;
   }
-  // IPv6 cookies can have a bracketed or bare IPv6 host.
   if (!/^(?:\[[a-f0-9:.]+\]|[a-f0-9:.]+)$/.test(host) || !host.includes(":")) {
     return null;
   }
@@ -91,9 +106,6 @@ async function listUnpartitionedSite(domain) {
   if (!host) {
     throw new Error("Invalid cookie site");
   }
-  // Supplying a domain and no wildcard origin attributes makes Gecko use exact
-  // GetCookiesFromHost rather than GetCookiesWithOriginAttributes. In particular,
-  // the latter can match a GeckoView session context that storeId does not expose.
   const cookies = await browser.cookies.getAll({
     domain: host,
     storeId: DEFAULT_STORE,
@@ -141,8 +153,6 @@ async function removeCookie(c) {
   return removed !== null;
 }
 
-// Imported cookies always go to the normal cookie jar: never to private browsing
-// or a container, whatever the file says.
 async function setCookie(c, now) {
   if (
     !c ||
@@ -169,6 +179,9 @@ async function setCookie(c, now) {
     secure: c.secure === true,
     httpOnly: c.httpOnly === true,
   };
+  if (isString(c.storeId, 64) && CONTAINER_STORE_RE.test(c.storeId)) {
+    details.storeId = c.storeId;
+  }
   if (!c.hostOnly) {
     details.domain = c.domain;
   }
@@ -198,6 +211,8 @@ async function onMessage(message) {
   try {
     if (message.cmd === "list") {
       reply(message.id, { ok: true, cookies: await listCookies() });
+    } else if (message.cmd === "listAll") {
+      reply(message.id, { ok: true, cookies: await listAllCookies(message.contextIds) });
     } else if (message.cmd === "listUnpartitionedSite") {
       reply(message.id, { ok: true, cookies: await listUnpartitionedSite(message.domain) });
     } else if (message.cmd === "remove" && Array.isArray(message.cookies)) {

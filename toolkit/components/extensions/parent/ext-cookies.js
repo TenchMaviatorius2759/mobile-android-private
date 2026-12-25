@@ -13,6 +13,17 @@ const SAME_SITE_STATUSES = new Map([
   [Ci.nsICookie.SAMESITE_UNSET, "unspecified"],
 ]);
 
+const GECKOVIEW_CONTEXT_STORE_PREFIX = "geckoview-context-";
+const GECKOVIEW_CONTEXT_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
+
+const getGeckoViewContextForCookieStoreId = storeId => {
+  if (!storeId || !storeId.startsWith(GECKOVIEW_CONTEXT_STORE_PREFIX)) {
+    return null;
+  }
+  const id = storeId.slice(GECKOVIEW_CONTEXT_STORE_PREFIX.length);
+  return GECKOVIEW_CONTEXT_ID_RE.test(id) ? id : null;
+};
+
 const isIPv4 = host => {
   let match = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
 
@@ -143,7 +154,11 @@ const convertCookie = ({ cookie, isPrivate }) => {
     result.expirationDate = cookie.expiry / 1000;
   }
 
-  if (cookie.originAttributes.userContextId) {
+  if (cookie.originAttributes.geckoViewSessionContextId) {
+    result.storeId =
+      GECKOVIEW_CONTEXT_STORE_PREFIX +
+      cookie.originAttributes.geckoViewSessionContextId;
+  } else if (cookie.originAttributes.userContextId) {
     result.storeId = getCookieStoreIdForContainer(
       cookie.originAttributes.userContextId
     );
@@ -281,11 +296,10 @@ const checkSetCookiePermissions = (extension, uri, cookie) => {
  *  - storeId {string} The storeId of the cookie.
  */
 const oaFromDetails = (details, context, allowPattern) => {
-  // Default values, may be filled in based on details.
   let originAttributes = {
     userContextId: 0,
+    geckoViewSessionContextId: "",
     privateBrowsingId: 0,
-    // The following two keys may be deleted if allowPattern=true
     firstPartyDomain: details.firstPartyDomain ?? "",
     partitionKey: fromExtPartitionKey(details.partitionKey, details.url),
   };
@@ -300,11 +314,16 @@ const oaFromDetails = (details, context, allowPattern) => {
       isPrivate = true;
     } else {
       isPrivate = false;
-      let userContextId = getContainerForCookieStoreId(storeId);
-      if (!userContextId) {
-        throw new ExtensionError(`Invalid cookie store id: "${storeId}"`);
+      let gvContextId = getGeckoViewContextForCookieStoreId(storeId);
+      if (gvContextId) {
+        originAttributes.geckoViewSessionContextId = gvContextId;
+      } else {
+        let userContextId = getContainerForCookieStoreId(storeId);
+        if (!userContextId) {
+          throw new ExtensionError(`Invalid cookie store id: "${storeId}"`);
+        }
+        originAttributes.userContextId = userContextId;
       }
-      originAttributes.userContextId = userContextId;
     }
   }
 

@@ -28,12 +28,13 @@ import mozilla.components.support.utils.ext.getWindowInsets
 import mozilla.components.support.utils.ext.isKeyboardVisible
 import mozilla.components.support.utils.ext.mandatorySystemGestureInsets
 import mozilla.telemetry.glean.private.NoExtras
+import org.mozilla.fenix.FenixApplication
 import org.mozilla.fenix.GleanMetrics.Events
 import org.mozilla.fenix.R
 import org.mozilla.fenix.browser.SwipeGestureListener
 import org.mozilla.fenix.browser.TabPreview
 import org.mozilla.fenix.components.toolbar.gestures.ToolbarHorizontalGesturesHandler.Companion.GESTURE_FINISH_PERCENT
-import org.mozilla.fenix.containers.rufoxTabsInSameScope
+import org.mozilla.fenix.containers.rufoxOrderedTabsInSameScope
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.maxActiveTime
 
@@ -167,10 +168,17 @@ class ToolbarHorizontalGesturesHandler(
     private fun getDestination(): Destination {
         val isLtr = activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_LTR
         val currentTab = store.state.selectedTab ?: return Destination.None
+        val appComponents = (activity.applicationContext as? FenixApplication)?.components
         val tabs =
-            store.state.rufoxTabsInSameScope(currentTab).filter {
-                it.isActive(maxActiveTime)
-            }
+            store.state
+                .rufoxOrderedTabsInSameScope(
+                    tab = currentTab,
+                    snapshot = appComponents?.tabDataCoordinator?.tabsSnapshot?.value,
+                    privateGroups = appComponents?.privateTabGroups?.groups?.value.orEmpty(),
+                )
+                .filter {
+                    it.isActive(maxActiveTime)
+                }
 
         val currentIndex = tabs.indexOfFirst { it.id == currentTab.id }
 

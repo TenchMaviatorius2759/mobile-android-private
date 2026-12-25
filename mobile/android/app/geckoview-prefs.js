@@ -316,8 +316,7 @@ pref("network.http.http2.default-hpack-buffer", 4096);
 // HTTP/2 Server Push (bug 790388)
 pref("network.http.http2.push-allowance", 32768);
 
-// Reduce HTTP Idle connection timeout on Android to improve battery life (bug 1007959)
-pref("network.http.keep-alive.timeout", 109);
+pref("network.http.keep-alive.timeout", 35);
 
 // Update connection limits; especially for proxies (bug 648603)
 pref("network.http.max-persistent-connections-per-proxy", 20);
@@ -440,11 +439,16 @@ pref("dom.security.unexpected_system_load_telemetry_enabled", false);
 // Privacy and security → Ministry certificates.
 pref("security.rurefox.ministry_ca.permitted", "ru,xn--p1ai,su");
 
-// Rufox: faster page loads. More parallel connections, no request pacing,
-// no initial paint delay and larger image decode chunks.
 pref("network.http.max-connections", 256);
 pref("network.http.max-persistent-connections-per-server", 8);
 pref("network.http.max-urgent-start-excessive-connections-per-host", 5);
 pref("network.http.pacing.requests.enabled", false);
+pref("network.http.response.timeout", 60);
+pref("network.http.connection-retry-timeout", 150);
+pref("network.http.fast-fallback-to-IPv4", true);
+pref("network.http.tcp_keepalive.long_lived_idle_time", 60);
+pref("network.http.http3.0rtt_timeout", 1500);
+pref("network.dns.native_https_timeout_android", 3000);
+pref("network.dns.skip_ipv6_when_no_addresses", true);
 pref("nglayout.initialpaint.delay", 0);
 pref("image.mem.decode_bytes_at_a_time", 65536);

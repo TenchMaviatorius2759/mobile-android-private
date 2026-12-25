@@ -22,11 +22,13 @@ import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.concept.engine.HitResult
 import mozilla.components.feature.contextmenu.ContextMenuCandidate
+import mozilla.components.feature.tabdata.coordinator.data.TabsSnapshot
 import mozilla.components.feature.tabs.TabsUseCases
 import mozilla.components.ui.icons.R as iconsR
 import org.json.JSONArray
 import org.json.JSONObject
 import org.mozilla.fenix.R
+import org.mozilla.fenix.tabgroups.PrivateTabGroups
 import java.util.UUID
 
 internal val String?.rufoxContainerContextId: String?
@@ -45,6 +47,74 @@ internal fun BrowserState.rufoxTabsInSameScope(tab: TabSessionState): List<TabSe
         it.contextId.rufoxContainerContextId == containerId
     }
 }
+
+internal fun List<TabSessionState>.rufoxOrderedByGroups(
+    private: Boolean,
+    containerContextId: String?,
+    snapshot: TabsSnapshot? = null,
+    privateGroups: List<PrivateTabGroups.Group> = emptyList(),
+): List<TabSessionState> {
+    if (size <= 1 || containerContextId != null) {
+        return this
+    }
+    val groupMembersByGroupId: Map<String, List<String>>
+    val tabToGroupId: Map<String, String>
+    if (private) {
+        if (privateGroups.isEmpty()) return this
+        groupMembersByGroupId = privateGroups.associate { it.id to it.tabIds }
+        tabToGroupId = buildMap {
+            for (group in privateGroups) {
+                for (id in group.tabIds) {
+                    put(id, group.id)
+                }
+            }
+        }
+    } else {
+        val openGroups = snapshot?.openTabGroups.orEmpty()
+        if (openGroups.isEmpty()) return this
+        groupMembersByGroupId = openGroups.associate { it.id to it.tabIds }
+        tabToGroupId = buildMap {
+            for (group in openGroups) {
+                for (id in group.tabIds) {
+                    put(id, group.id)
+                }
+            }
+        }
+    }
+    if (tabToGroupId.isEmpty()) return this
+    val byId = associateBy { it.id }
+    val emittedGroups = HashSet<String>()
+    val emittedTabs = HashSet<String>()
+    val ordered = ArrayList<TabSessionState>(size)
+    for (candidate in this) {
+        if (candidate.id in emittedTabs) continue
+        val groupId = tabToGroupId[candidate.id]
+        if (groupId == null) {
+            ordered.add(candidate)
+            emittedTabs.add(candidate.id)
+        } else if (emittedGroups.add(groupId)) {
+            for (memberId in groupMembersByGroupId[groupId].orEmpty()) {
+                val member = byId[memberId] ?: continue
+                if (emittedTabs.add(member.id)) {
+                    ordered.add(member)
+                }
+            }
+        }
+    }
+    return ordered
+}
+
+internal fun BrowserState.rufoxOrderedTabsInSameScope(
+    tab: TabSessionState,
+    snapshot: TabsSnapshot? = null,
+    privateGroups: List<PrivateTabGroups.Group> = emptyList(),
+): List<TabSessionState> =
+    rufoxTabsInSameScope(tab).rufoxOrderedByGroups(
+        private = tab.content.private,
+        containerContextId = tab.contextId.rufoxContainerContextId,
+        snapshot = snapshot,
+        privateGroups = privateGroups,
+    )
 
 private val RUFOX_CONTEXT_ID = Regex("^rufox-[a-z0-9-]{1,40}$")
 

@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.core.text.BidiFormatter
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import mozilla.components.browser.state.action.TabListAction
 import mozilla.components.browser.state.state.createTab
@@ -137,14 +138,20 @@ fun TabStrip(
         appStore.stateFlow.map { it.mode.isPrivate }
     }
         .collectAsState(initial = false)
-    val state by remember {
-        browserStore.stateFlow.map {
-            it.toTabStripState(
+    val tabDataCoordinator = components.tabDataCoordinator
+    val privateTabGroups = components.privateTabGroups
+    val state by remember(isSelectDisabled, isPossiblyPrivateMode) {
+        combine(
+            browserStore.stateFlow,
+            tabDataCoordinator.tabsSnapshot,
+            privateTabGroups.groups,
+        ) { browserState, snapshot, groups ->
+            browserState.toTabStripState(
                 isSelectDisabled = isSelectDisabled,
                 isPossiblyPrivateMode = isPossiblyPrivateMode,
                 addTab = onAddTabClick,
                 closeTab = { isPrivate, numberOfTabs ->
-                    it.selectedTabId?.let { selectedTabId ->
+                    browserState.selectedTabId?.let { selectedTabId ->
                         closeTab(
                             numberOfTabs = numberOfTabs,
                             isPrivate = isPrivate,
@@ -155,6 +162,8 @@ fun TabStrip(
                         )
                     }
                 },
+                snapshot = snapshot,
+                privateGroups = groups,
             )
         }
     }

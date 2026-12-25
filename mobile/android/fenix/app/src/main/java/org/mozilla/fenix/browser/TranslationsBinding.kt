@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.browser
 
 import androidx.annotation.VisibleForTesting
@@ -15,7 +11,6 @@ import kotlinx.coroutines.flow.mapNotNull
 import mozilla.components.browser.state.action.TranslationsAction
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.BrowserState
-import mozilla.components.browser.state.state.TranslationsState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.translate.initialFromLanguage
 import mozilla.components.concept.engine.translate.initialToLanguage
@@ -29,25 +24,8 @@ import org.mozilla.fenix.components.appstate.AppAction.SnackbarAction
 import org.mozilla.fenix.components.appstate.snackbar.SnackbarState
 import org.mozilla.fenix.ext.navigateSafe
 import org.mozilla.fenix.translations.RufoxPageTranslator
-import org.mozilla.fenix.translations.RufoxTranslationProvider
-import org.mozilla.fenix.translations.TranslationDialogBottomSheet
 import org.mozilla.fenix.translations.TranslationsFlowState
 
-/**
- * A binding for observing [TranslationsState] changes from the [BrowserStore] and updating the
- * translations action button.
- *
- * @param browserStore [BrowserStore] observed for any changes related to [TranslationsState].
- * @param browserScreenStore [BrowserScreenStore] integrating all browsing features.
- * @param appStore [AppStore] integrating all application wide features.
- * @param navController [NavController] used for navigation.
- * @param onTranslationStatusUpdate Invoked when the translation status of the current page is
- *   updated.
- * @param onShowTranslationsDialog Invoked when [TranslationDialogBottomSheet] should be
- *   automatically shown to the user.
- * @param mainDispatcher The [CoroutineDispatcher] on which the state observation and updates will
- *   occur. Defaults to [Dispatchers.Main].
- */
 class TranslationsBinding(
     private val browserStore: BrowserStore,
     private val browserScreenStore: BrowserScreenStore? = null,
@@ -61,7 +39,6 @@ class TranslationsBinding(
 
     @Suppress("LongMethod", "CognitiveComplexMethod")
     override suspend fun onState(flow: Flow<BrowserState>) {
-        // Browser level flows
         val browserFlow =
             flow
                 .mapNotNull { state -> state }
@@ -69,7 +46,6 @@ class TranslationsBinding(
                     it.translationEngine
                 }
 
-        // Session level flows
         val sessionFlow =
             flow
                 .mapNotNull { state -> state.selectedTab }
@@ -77,7 +53,6 @@ class TranslationsBinding(
                     Triple(it.id, it.content.url, Pair(it.translationsState, it.readerState))
                 }
 
-        // Applying the flows together
         sessionFlow
             .combine(browserFlow) { sessionState, browserState ->
                 TranslationsFlowState(
@@ -86,7 +61,6 @@ class TranslationsBinding(
                 )
             }
             .collect { state ->
-                // Browser Translations State Behavior (Global)
                 val browserTranslationsState = state.browserState.translationEngine
                 val translateFromLanguages =
                     browserTranslationsState.supportedLanguages?.fromLanguages
@@ -94,8 +68,6 @@ class TranslationsBinding(
                 val isEngineSupported = browserTranslationsState.isEngineSupported
                 val isTranslationsEnabled = browserTranslationsState.isTranslationsEnabled
                 val isTranslationsActive = isEngineSupported == true && isTranslationsEnabled
-
-                // Session Translations State Behavior (Tab)
                 val sessionTranslationsState = state.sessionState.translationsState
 
                 if (state.sessionState.readerState.active) {
@@ -106,7 +78,6 @@ class TranslationsBinding(
                             isTranslateProcessing = false,
                         )
                     )
-                    // The already translated case
                 } else if (isTranslationsActive && sessionTranslationsState.isTranslated) {
                     val fromSelected =
                         sessionTranslationsState.translationEngineState?.initialFromLanguage(
@@ -117,20 +88,19 @@ class TranslationsBinding(
                             translateToLanguages
                         )
 
-                    if (fromSelected != null && toSelected != null) {
-                        onTranslationStateUpdated(
-                            PageTranslationStatus(
-                                isTranslationPossible = true,
-                                isTranslated = true,
-                                isTranslateProcessing =
-                                    sessionTranslationsState.isTranslateProcessing,
-                                fromSelectedLanguage = fromSelected,
-                                toSelectedLanguage = toSelected,
-                            )
+                    onTranslationStateUpdated(
+                        PageTranslationStatus(
+                            isTranslationPossible = true,
+                            isTranslated = true,
+                            isTranslateProcessing = sessionTranslationsState.isTranslateProcessing,
+                            fromSelectedLanguage = fromSelected,
+                            toSelectedLanguage = toSelected,
                         )
-                    }
-                    // A translation is processing or expected to process
-                } else if (isTranslationsActive && sessionTranslationsState.isExpectedTranslate) {
+                    )
+                } else if (
+                    isTranslationsActive &&
+                        (sessionTranslationsState.isExpectedTranslate || sessionTranslationsState.isTranslateProcessing)
+                ) {
                     onTranslationStateUpdated(
                         PageTranslationStatus(
                             isTranslationPossible = true,
@@ -147,20 +117,7 @@ class TranslationsBinding(
                         )
                     )
                 }
-                val shouldShowPopup =
-                    rufoxTranslator?.let { translator ->
-                        val language =
-                            sessionTranslationsState.translationEngineState
-                                ?.detectedLanguages
-                                ?.documentLangTag
-                        translator.provider == RufoxTranslationProvider.FIREFOX &&
-                            !translator.isNeverTranslated(
-                                state.sessionState.content.url,
-                                browserTranslationsState.neverTranslateSites.orEmpty(),
-                            ) &&
-                            !translator.isExcludedLanguage(language)
-                    } ?: true
-                // A translation offer is expected
+                val shouldShowPopup = rufoxTranslator == null
                 if (isTranslationsActive && sessionTranslationsState.isOfferTranslate) {
                     browserStore.dispatch(
                         TranslationsAction.TranslateOfferAction(
@@ -171,7 +128,6 @@ class TranslationsBinding(
                     if (shouldShowPopup) offerToTranslateCurrentPage()
                 }
 
-                // Trigger automatic popup to show errors
                 if (
                     isTranslationsActive &&
                         shouldShowPopup &&

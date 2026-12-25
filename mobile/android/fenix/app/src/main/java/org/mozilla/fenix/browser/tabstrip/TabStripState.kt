@@ -5,7 +5,10 @@ import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.TabSessionState
+import mozilla.components.feature.tabdata.coordinator.data.TabsSnapshot
 import org.mozilla.fenix.containers.rufoxContainerContextId
+import org.mozilla.fenix.containers.rufoxOrderedByGroups
+import org.mozilla.fenix.tabgroups.PrivateTabGroups
 
 private const val MAX_TABS_WITH_CLOSE_BUTTON_VISIBLE = 7
 
@@ -43,6 +46,8 @@ internal fun BrowserState.toTabStripState(
     isPossiblyPrivateMode: Boolean,
     addTab: () -> Unit,
     closeTab: (isPrivate: Boolean, numberOfTabs: Int) -> Unit,
+    snapshot: TabsSnapshot? = null,
+    privateGroups: List<PrivateTabGroups.Group> = emptyList(),
 ): TabStripState {
     val isPrivateMode =
         if (isSelectDisabled) {
@@ -58,7 +63,7 @@ internal fun BrowserState.toTabStripState(
             selectedTab?.contextId.rufoxContainerContextId
         }
 
-    val tabs =
+    val scopedTabs =
         if (isPrivateMode) {
             getNormalOrPrivateTabs(private = true)
         } else {
@@ -66,6 +71,13 @@ internal fun BrowserState.toTabStripState(
                 it.contextId.rufoxContainerContextId == activeContainerId
             }
         }
+    val tabs =
+        scopedTabs.rufoxOrderedByGroups(
+            private = isPrivateMode,
+            containerContextId = activeContainerId,
+            snapshot = snapshot,
+            privateGroups = privateGroups,
+        )
 
     return TabStripState(
         tabs =

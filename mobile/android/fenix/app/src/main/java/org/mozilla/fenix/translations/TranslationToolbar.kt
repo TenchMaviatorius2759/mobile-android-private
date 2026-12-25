@@ -1,18 +1,18 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.translations
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,55 +34,96 @@ import org.mozilla.fenix.theme.FirefoxTheme
 private val ROUNDED_CORNER_SHAPE: Shape
     @Composable
     get() =
-        MaterialTheme.shapes.extraSmall.copy(
+        MaterialTheme.shapes.medium.copy(
             bottomStart = CornerSize(0.dp),
             bottomEnd = CornerSize(0.dp),
         )
 
-/**
- * A translation toolbar for browsers.
- *
- * @param label Translation toolbar label that is displayed when the current page has been translated by the translation
- *   feature.
- * @param onExpand Invoked when user wants to expand the translations controls..
- * @param onClose Invoked when user wants to close the translation toolbar.
- */
 @Composable
 fun TranslationToolbar(
     label: String,
+    isProcessing: Boolean = false,
+    isError: Boolean = false,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
     onExpand: () -> Unit = {},
     onClose: () -> Unit = {},
 ) {
+    val containerColor =
+        if (isError) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
+        }
+    val contentColor =
+        if (isError) {
+            MaterialTheme.colorScheme.onErrorContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+
     Surface(
-        modifier = Modifier.fillMaxWidth().height(40.dp).clip(ROUNDED_CORNER_SHAPE),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.87f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth().height(44.dp).clip(ROUNDED_CORNER_SHAPE),
+        color = containerColor,
+        contentColor = contentColor,
+        tonalElevation = 2.dp,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(iconsR.drawable.mozac_ic_translate_active_24),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.tertiary,
-            )
+            when {
+                isProcessing ->
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                isError ->
+                    Icon(
+                        painter = painterResource(iconsR.drawable.mozac_ic_warning_fill_24),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp),
+                    )
+                else ->
+                    Icon(
+                        painter = painterResource(iconsR.drawable.mozac_ic_translate_active_24),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+            }
 
             Text(
                 text = label,
-                modifier = Modifier.padding(start = 8.dp).weight(1f),
+                modifier = Modifier.padding(start = 10.dp).weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = FirefoxTheme.typography.body2,
+                style = MaterialTheme.typography.bodyMedium,
             )
+
+            if (actionLabel != null && onAction != null) {
+                TextButton(
+                    onClick = onAction,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = actionLabel,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
 
             IconButton(
                 onClick = onExpand,
-                contentDescription = stringResource(R.string.translation_toolbar_expand_action),
+                contentDescription = stringResource(R.string.rufox_translate_options),
             ) {
                 Icon(
-                    painter = painterResource(iconsR.drawable.mozac_ic_chevron_up_24),
+                    painter = painterResource(iconsR.drawable.mozac_ic_settings_24),
                     contentDescription = null,
+                    modifier = Modifier.size(20.dp),
                 )
             }
 
@@ -93,6 +134,7 @@ fun TranslationToolbar(
                 Icon(
                     painter = painterResource(iconsR.drawable.mozac_ic_cross_20),
                     contentDescription = null,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }

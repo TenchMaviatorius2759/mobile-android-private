@@ -400,6 +400,7 @@ KNOWN_SETTINGS = {
 RUFOX_SETTINGS: set[str] = {"pref_key_rufox_gecko_prefs", "pref_key_rufox_dark_mode", "pref_key_rufox_ministry_certs",
                          "pref_key_rufox_containers",
                          "pref_key_rufox_cookies",
+                         "pref_key_rufox_data_transfer",
                          "pref_key_rufox_debug_log",
                          "pref_key_rufox_general"}
 

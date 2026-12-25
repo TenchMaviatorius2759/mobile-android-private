@@ -110,6 +110,22 @@ internal object RufoxHomePrefs {
         prefs.edit { putString(KEY_GRID_ORDER, cleaned.joinToString(",")) }
     }
 
+    fun restoreLayout(
+        showTitleValue: Boolean,
+        showShortcutsValue: Boolean,
+        showFavoritesValue: Boolean,
+        wallpaperDimValue: Float,
+        folders: List<RufoxShortcutFolder>,
+        gridOrder: List<String>,
+    ) {
+        saveShowTitle(showTitleValue)
+        saveShowShortcuts(showShortcutsValue)
+        saveShowFavorites(showFavoritesValue)
+        saveWallpaperDim(wallpaperDimValue)
+        saveFolders(folders.take(MAX_FOLDERS))
+        saveHomeGridOrder(gridOrder)
+    }
+
     fun createFolder(
         title: String,
         shortcutIds: List<Long> = emptyList(),
@@ -267,10 +283,19 @@ internal object RufoxHomePrefs {
     }
 
     suspend fun importWallpaper(context: Context, uri: Uri): Boolean {
+        val bytes =
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { readLimited(it) }
+                }.getOrNull()
+            } ?: return false
+        return importWallpaperBytes(context, bytes)
+    }
+
+    suspend fun importWallpaperBytes(context: Context, bytes: ByteArray): Boolean {
+        if (bytes.isEmpty() || bytes.size > MAX_INPUT_BYTES) return false
         val ok = withContext(Dispatchers.IO) {
             runCatching {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { readLimited(it) }
-                    ?: return@runCatching false
                 val bitmap = decodeScaled(bytes) ?: return@runCatching false
                 val target = wallpaperFile(context)
                 val tmp = File(context.filesDir, "$WALLPAPER_FILE.tmp")

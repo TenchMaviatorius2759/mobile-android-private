@@ -1,11 +1,9 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.gecko
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
+import androidx.core.os.LocaleListCompat
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import mozilla.components.browser.engine.gecko.autofill.GeckoAutocompleteStorageDelegate
 import mozilla.components.browser.engine.gecko.crash.GeckoCrashPullDelegate
@@ -19,6 +17,7 @@ import mozilla.components.lib.crash.handler.CrashHandlerService
 import mozilla.components.lib.crash.store.CrashAction
 import mozilla.components.service.sync.autofill.GeckoCreditCardsAddressesStorageDelegate
 import mozilla.components.service.sync.logins.GeckoLoginStorageDelegate
+import mozilla.components.support.locale.LocaleManager
 import org.mozilla.fenix.Config
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.ext.components
@@ -30,17 +29,23 @@ import org.mozilla.geckoview.GeckoRuntimeSettings
 object GeckoProvider {
     private var runtime: GeckoRuntime? = null
 
-    /**
-     * Gets the existing [GeckoRuntime] instance or creates a new one if it hasn't been initialized. This method is
-     * synchronized to ensure that only a single instance of the runtime is created.
-     *
-     * @param context The application context used to initialize the runtime and its settings.
-     * @param autofillStorage Lazy provider for credit card and address storage.
-     * @param loginStorage Lazy provider for login and password storage.
-     * @param trackingProtectionPolicy The policy defining how tracking protection should be configured.
-     * @param applicationScope The [CoroutineScope] used for background operations within the autocomplete delegate.
-     * @return The singleton [GeckoRuntime] instance.
-     */
+    fun resolveRequestedLocales(context: Context): Array<String> {
+        val tags = LinkedHashSet<String>()
+        runCatching { LocaleManager.getCurrentLocale(context) }
+            .getOrNull()
+            ?.toLanguageTag()
+            ?.takeIf { it.isNotBlank() }
+            ?.let(tags::add)
+        val systemLocales = LocaleListCompat.getAdjustedDefault()
+        for (i in 0 until systemLocales.size()) {
+            systemLocales.get(i)?.toLanguageTag()?.takeIf { it.isNotBlank() }?.let(tags::add)
+        }
+        if (tags.isEmpty()) {
+            tags.add(Locale.getDefault().toLanguageTag())
+        }
+        return tags.toTypedArray()
+    }
+
     @Synchronized
     fun getOrCreateRuntime(
         context: Context,
@@ -107,11 +112,11 @@ object GeckoProvider {
     ): GeckoRuntimeSettings {
         val builder =
             GeckoRuntimeSettings.Builder()
+                .locales(resolveRequestedLocales(context))
                 .crashHandler(CrashHandlerService::class.java)
                 .experimentDelegate(NimbusExperimentDelegate())
                 .contentBlocking(
                     policy.toContentBlockingSetting(
-                        // Rufox: tracking parameters are cut from links between sites, in every tab.
                         queryParameterStripping = true,
                         queryParameterStrippingPrivateBrowsing = true,
                         queryParameterStrippingAllowList = "",
@@ -129,9 +134,6 @@ object GeckoProvider {
                         safeBrowsingRealTimeSimulationNegativeCacheEnabled = false,
                         safeBrowsingRealTimeSimulationNegativeCacheTTLSec = 300,
                     ).apply {
-                        // Rufox: GeckoView writes the providers' prefs on every start, so a value
-                        // set in about:config or geckoview-prefs.js is lost after a restart.
-                        // Without a data-sharing URL nothing is sent to Google's threatHits.
                         setSafeBrowsingProviders(
                             ContentBlocking.GOOGLE_LEGACY_SAFE_BROWSING_PROVIDER,
                             ContentBlocking.SafeBrowsingProvider.from(ContentBlocking.GOOGLE_SAFE_BROWSING_PROVIDER)
@@ -169,10 +171,6 @@ object GeckoProvider {
     }
 }
 
-/**
- * Click and campaign identifiers that let sites and ad networks follow a person from site to site.
- * Gecko adds the list from Remote Settings on top of this one.
- */
 private const val RUFOX_STRIP_LIST =
     "fbclid,gclid,gclsrc,dclid,gbraid,wbraid,msclkid,yclid,ysclid,_openstat,twclid,ttclid,igshid,li_fat_id," +
         "mc_cid,mc_eid,_hsenc,_hsmi,__hssc,__hstc,__hsfp,hsCtaTracking,mkt_tok,oly_anon_id,oly_enc_id,vero_id," +

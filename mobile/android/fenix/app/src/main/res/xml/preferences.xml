@@ -112,6 +112,12 @@
             app:isPreferenceVisible="false"
             android:title="@string/preferences_import_bookmarks" />
 
+        <androidx.preference.Preference
+            android:key="@string/pref_key_rufox_data_transfer"
+            app:iconSpaceReserved="false"
+            android:summary="@string/rufox_data_transfer_summary"
+            android:title="@string/rufox_data_transfer_title" />
+
         <org.mozilla.fenix.settings.DefaultBrowserPreference
             android:key="@string/pref_key_make_default_browser"
             app:iconSpaceReserved="false"

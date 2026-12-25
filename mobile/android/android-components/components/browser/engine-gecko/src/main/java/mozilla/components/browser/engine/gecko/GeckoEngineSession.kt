@@ -120,6 +120,8 @@ class GeckoEngineSession(
     internal var lastLoadRequestUri: String? = null
     internal var lastLoadRequestIsFromDirectNavigation: Boolean = false
     internal var pageLoadingUrl: String? = null
+    @Volatile private var isPageLoading: Boolean = false
+    @Volatile private var pendingLoadStart: Boolean = false
     internal var appRedirectUrl: String? = null
     internal var scrollY: Int = 0
 
@@ -215,6 +217,23 @@ class GeckoEngineSession(
 
         if (parent != null) {
             loader.referrer((parent as GeckoEngineSession).geckoSession)
+        }
+
+        val activeUrl = currentUrl
+        val isSameDocHash =
+            !initialLoad &&
+                activeUrl != null &&
+                url.contains('#') &&
+                url.substringBefore('#') == activeUrl.substringBefore('#')
+
+        if ((isPageLoading || pendingLoadStart) && !initialLoad && scheme != JS_SCHEME && !isSameDocHash) {
+            geckoSession.stop()
+            isPageLoading = false
+            pendingLoadStart = false
+        }
+
+        if (!isSameDocHash && scheme != JS_SCHEME && url != ABOUT_BLANK) {
+            pendingLoadStart = true
         }
 
         geckoSession.load(loader)
@@ -369,19 +388,23 @@ class GeckoEngineSession(
             )
     }
 
-    /** See [EngineSession.stopLoading] */
     override fun stopLoading() {
+        isPageLoading = false
+        pendingLoadStart = false
         geckoSession.stop()
     }
 
-    /** See [EngineSession.reload] */
     override fun reload(flags: LoadUrlFlags) {
         initialLoadRequest?.let {
-            // We have a pending initial load request, which means we never
-            // successfully loaded a page. Calling reload now would just reload
-            // about:blank. To prevent that we trigger the initial load again.
             loadUrl(it.url, it.parent, it.flags, it.additionalHeaders)
-        } ?: geckoSession.reload(flags.getGeckoFlags())
+        } ?: run {
+            if (isPageLoading || pendingLoadStart) {
+                geckoSession.stop()
+                isPageLoading = false
+            }
+            pendingLoadStart = true
+            geckoSession.reload(flags.getGeckoFlags())
+        }
     }
 
     /** See [EngineSession.goBack] */
@@ -1065,7 +1088,7 @@ class GeckoEngineSession(
                 notifyObservers {
                     onExcludedOnTrackingProtectionChange(isIgnoredForTrackingProtection())
                 }
-                // Reset the status of the translation state for the page
+                pendingLoadStart = false
                 notifyObservers { onTranslatePageChange() }
                 notifyObservers { onLocationChange(url, hasUserGesture) }
             }
@@ -1260,18 +1283,16 @@ class GeckoEngineSession(
             }
 
             override fun onPageStart(session: GeckoSession, url: String) {
-                // This log statement is temporary and parsed by FNPRMS for performance measurements. It can be
-                // removed once FNPRMS is replaced: https://github.com/mozilla-mobile/android-components/issues/8662
-                fnprmsLogger.info("handleMessage GeckoView:PageStart uri=") // uri intentionally blank
+                fnprmsLogger.info("handleMessage GeckoView:PageStart uri=")
 
                 pageLoadingUrl = url
+                pendingLoadStart = false
 
-                // Ignore initial load of about:blank (see
-                // https://github.com/mozilla-mobile/android-components/issues/403)
                 if (initialLoad && url == ABOUT_BLANK) {
                     return
                 }
 
+                isPageLoading = true
                 notifyObservers {
                     onProgress(PROGRESS_START)
                     onLoadingStateChange(true)
@@ -1279,15 +1300,11 @@ class GeckoEngineSession(
             }
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
-                // This log statement is temporary and parsed by FNPRMS for performance measurements. It can be
-                // removed once FNPRMS is replaced: https://github.com/mozilla-mobile/android-components/issues/8662
-                fnprmsLogger.info("handleMessage GeckoView:PageStop uri=null") // uri intentionally hard-coded to null
-                // by the time we reach here, any new request will come from web content.
-                // If it comes from the chrome, loadUrl(url) or loadData(string) will set it to
-                // false.
+                fnprmsLogger.info("handleMessage GeckoView:PageStop uri=null")
 
-                // Ignore initial load of about:blank (see
-                // https://github.com/mozilla-mobile/android-components/issues/403)
+                pendingLoadStart = false
+                isPageLoading = false
+
                 if (initialLoad && pageLoadingUrl == ABOUT_BLANK) {
                     return
                 }

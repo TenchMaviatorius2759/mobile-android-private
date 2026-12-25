@@ -320,7 +320,8 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler, SystemIns
                     browserScreenStore = browserScreenStore,
                     binding = binding,
                     onExpand = {
-                        val directions = BrowserFragmentDirections.actionBrowserFragmentToTranslationsDialogFragment()
+                        val directions =
+                            BrowserFragmentDirections.actionBrowserFragmentToTranslationsSettingsFragment()
                         findNavController().navigateSafe(R.id.browserFragment, directions)
                     },
                 ),

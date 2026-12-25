@@ -618,6 +618,12 @@ class Settings(
             default = false,
         )
 
+    var rufoxAskExternalLinkMode by
+        booleanPreference(
+            appContext.getPreferenceKey(R.string.pref_key_rufox_ask_external_link_mode),
+            default = true,
+        )
+
     var openLinksInAPrivateTab by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_open_links_in_a_private_tab),

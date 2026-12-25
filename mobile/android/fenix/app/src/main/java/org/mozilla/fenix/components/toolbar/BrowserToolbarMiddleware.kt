@@ -236,6 +236,7 @@ internal sealed class PageEndActionsInteractions(override val source: Source) : 
     data object RufoxTranslateClicked : PageEndActionsInteractions(Source.AddressBar.PageEnd)
     data object RufoxTranslateLongClicked : PageEndActionsInteractions(Source.AddressBar.PageEnd)
     data object RufoxNeverTranslateSiteClicked : PageEndActionsInteractions(Source.AddressBar.PageEnd)
+    data object RufoxTranslateSettingsClicked : PageEndActionsInteractions(Source.AddressBar.PageEnd)
     data class RufoxTranslatorPicked(val providerId: String) : PageEndActionsInteractions(Source.AddressBar.PageEnd)
     data object RufoxContainerBadgeClicked : PageEndActionsInteractions(Source.AddressBar.PageEnd)
 }
@@ -554,14 +555,11 @@ class BrowserToolbarMiddleware(
 
             is PageEndActionsInteractions.RufoxTranslateClicked -> {
                 val translator = uiContext.components.core.rufoxPageTranslator
+                appStore.dispatch(SnackbarDismissed)
                 if (translator.provider != RufoxTranslationProvider.FIREFOX) {
                     translator.toggle()
                 } else {
-                    appStore.dispatch(SnackbarDismissed)
-                    navController.navigateSafe(
-                        resId = R.id.browserFragment,
-                        directions = BrowserFragmentDirections.actionBrowserFragmentToTranslationsDialogFragment(),
-                    )
+                    translator.toggleLocal(browserStore)
                 }
                 next(action)
             }
@@ -571,6 +569,14 @@ class BrowserToolbarMiddleware(
                 val url = browserStore.state.selectedTab?.content?.url
                 translator.setNeverTranslate(url, !translator.isNeverTranslated(url))
                 updateEndPageActions(store)
+                next(action)
+            }
+
+            is PageEndActionsInteractions.RufoxTranslateSettingsClicked -> {
+                navController.navigateSafe(
+                    resId = R.id.browserFragment,
+                    directions = BrowserFragmentDirections.actionBrowserFragmentToTranslationsSettingsFragment(),
+                )
                 next(action)
             }
 
@@ -596,10 +602,12 @@ class BrowserToolbarMiddleware(
                 Translations.action.record(Translations.ActionExtra("main_flow_toolbar"))
 
                 appStore.dispatch(SnackbarDismissed)
-                navController.navigateSafe(
-                    resId = R.id.browserFragment,
-                    directions = BrowserFragmentDirections.actionBrowserFragmentToTranslationsDialogFragment(),
-                )
+                val translator = uiContext.components.core.rufoxPageTranslator
+                if (translator.provider != RufoxTranslationProvider.FIREFOX) {
+                    translator.toggle()
+                } else {
+                    translator.toggleLocal(browserStore)
+                }
                 next(action)
             }
 
@@ -833,8 +841,11 @@ class BrowserToolbarMiddleware(
             listOf(
                 ToolbarActionConfig(ToolbarAction.RufoxStop) { showStop },
                 ToolbarActionConfig(ToolbarAction.RufoxTranslate) {
+                    val translationStatus = browserScreenStore.state.pageTranslationStatus
                     !showStop &&
-                        (isRufoxTranslateAvailable() || browserScreenStore.state.pageTranslationStatus.isTranslated)
+                        (isRufoxTranslateAvailable() ||
+                            translationStatus.isTranslated ||
+                            translationStatus.isTranslateProcessing)
                 },
                 ToolbarActionConfig(ToolbarAction.Share) {
                     isWideScreen && !tabStripEnabled && !shareShortcutEnabled
@@ -1158,12 +1169,25 @@ class BrowserToolbarMiddleware(
         CombinedEventAndMenu(PageEndActionsInteractions.RufoxTranslateLongClicked) {
             val translator = uiContext.components.core.rufoxPageTranslator
             val current = translator.provider
+            val url = browserStore.state.selectedTab?.content?.url
+            val neverLabel =
+                if (translator.isNeverTranslated(url)) {
+                    R.string.rufox_translate_offer_again
+                } else {
+                    R.string.rufox_translate_never_site
+                }
             listOf(
                 BrowserToolbarMenuButton(
                     icon = DrawableResIcon(iconsR.drawable.mozac_ic_cross_circle_24),
-                    text = StringResText(R.string.rufox_translate_never_site),
-                    contentDescription = StringResContentDescription(R.string.rufox_translate_never_site),
+                    text = StringResText(neverLabel),
+                    contentDescription = StringResContentDescription(neverLabel),
                     onClick = PageEndActionsInteractions.RufoxNeverTranslateSiteClicked,
+                ),
+                BrowserToolbarMenuButton(
+                    icon = DrawableResIcon(iconsR.drawable.mozac_ic_settings_24),
+                    text = StringResText(R.string.rufox_translate_options),
+                    contentDescription = StringResContentDescription(R.string.rufox_translate_options),
+                    onClick = PageEndActionsInteractions.RufoxTranslateSettingsClicked,
                 ),
                 BrowserToolbarMenuDivider,
             ) +
@@ -1455,17 +1479,18 @@ class BrowserToolbarMiddleware(
                 )
 
             ToolbarAction.RufoxTranslate -> {
-                val isTranslated = browserScreenStore.state.pageTranslationStatus.isTranslated
+                val status = browserScreenStore.state.pageTranslationStatus
+                val isActive = status.isTranslated || status.isTranslateProcessing
                 ActionButtonRes(
                     drawableResId =
-                        if (isTranslated) iconsR.drawable.mozac_ic_translate_active_24
+                        if (isActive) iconsR.drawable.mozac_ic_translate_active_24
                         else iconsR.drawable.mozac_ic_translate_24,
                     contentDescription =
-                        if (isTranslated) R.string.browser_menu_translated else R.string.browser_toolbar_translate,
-                    state = if (isTranslated) ActionButton.State.ACTIVE else ActionButton.State.DEFAULT,
+                        if (isActive) R.string.browser_menu_translated else R.string.browser_toolbar_translate,
+                    state = if (isActive) ActionButton.State.ACTIVE else ActionButton.State.DEFAULT,
                     onClick = PageEndActionsInteractions.RufoxTranslateClicked,
                     onLongClick = buildRufoxTranslateMenu(),
-                    emphasized = isTranslated,
+                    emphasized = isActive,
                 )
             }
 

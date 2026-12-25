@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.browser
 
 import android.view.View
@@ -17,8 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
+import mozilla.components.browser.state.action.TranslationsAction
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.lib.state.ext.flowScoped
@@ -30,21 +29,12 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.browser.store.BrowserScreenState
 import org.mozilla.fenix.browser.store.BrowserScreenStore
 import org.mozilla.fenix.databinding.FragmentBrowserBinding
+import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.theme.FirefoxTheme
+import org.mozilla.fenix.translations.RufoxTranslationProvider
 import org.mozilla.fenix.translations.TranslationToolbar
 import org.mozilla.fenix.utils.Settings
 
-/**
- * Helper for showing the translations banner.
- *
- * @param settings [Settings] used to access user settings.
- * @param browserStore [BrowserStore] to sync browser state changes from.
- * @param browserScreenStore [BrowserScreenStore] to sync the current translations status from.
- * @param binding [FragmentBrowserBinding] to inflate the banner into when needed.
- * @param onExpand invoked when user wants to expand the translations controls.
- * @param mainDispatcher The [CoroutineDispatcher] on which the state observation and updates will occur. Defaults to
- *   [Dispatchers.Main].
- */
 class TranslationsBannerIntegration(
     private val settings: Settings,
     private val browserStore: BrowserStore,
@@ -55,6 +45,7 @@ class TranslationsBannerIntegration(
 ) : AbstractBinding<BrowserScreenState>(browserScreenStore, mainDispatcher) {
 
     private var browserFlowScope: CoroutineScope? = null
+    private var dismissedSessionKey: String? = null
 
     private val translationsBanner: ComposeView?
         get() = (binding.root.findViewById<View>(R.id.translationsBanner) as? ComposeView)
@@ -65,10 +56,38 @@ class TranslationsBannerIntegration(
     }
 
     override suspend fun onState(flow: Flow<BrowserScreenState>) {
-        flow
-            .distinctUntilChangedBy { it.pageTranslationStatus.isTranslated }
-            .collect {
-                if (it.pageTranslationStatus.isTranslated) {
+        combine(
+            flow.map { it.pageTranslationStatus },
+            browserStore.stateFlow.map { state ->
+                val tab = state.selectedTab
+                val ts = tab?.translationsState
+                BannerTabSnapshot(
+                    tabId = tab?.id,
+                    url = tab?.content?.url,
+                    isTranslated = ts?.isTranslated == true,
+                    isProcessing = ts?.isTranslateProcessing == true,
+                    hasDisplayError = ts?.translationError?.displayError == true,
+                )
+            },
+        ) { status, tab ->
+            val isVisibleState =
+                status.isTranslated ||
+                    status.isTranslateProcessing ||
+                    tab.isTranslated ||
+                    tab.isProcessing ||
+                    tab.hasDisplayError
+            Pair(tab, isVisibleState)
+        }
+            .distinctUntilChanged()
+            .collect { (tab, isVisibleState) ->
+                val sessionKey = "${tab.tabId}:${tab.url}"
+                if (tab.isProcessing) {
+                    dismissedSessionKey = null
+                }
+                val isLocalProvider =
+                    RufoxTranslationProvider.fromId(settings.rufoxTranslationProvider) ==
+                        RufoxTranslationProvider.FIREFOX
+                if (isVisibleState && isLocalProvider && dismissedSessionKey != sessionKey) {
                     observeFullScreenMediaState()
                     getViewOrInflate().let { banner ->
                         banner.isVisible = true
@@ -80,14 +99,17 @@ class TranslationsBannerIntegration(
                             )
                     }
                 } else {
+                    if (!isVisibleState) {
+                        dismissedSessionKey = null
+                    }
                     closeBrowserFlowScope()
-                    // Ensure we're not inflating the stub just to hide it.
                     dismissBanner()
                 }
             }
     }
 
     private fun observeFullScreenMediaState() {
+        if (browserFlowScope != null) return
         browserFlowScope =
             browserStore.flowScoped(dispatcher = mainDispatcher) { flow ->
                 flow
@@ -98,7 +120,7 @@ class TranslationsBannerIntegration(
                         translationsBanner?.apply {
                             isVisible = !isInFullScreen
                             if (!isInFullScreen) {
-                                (behavior as TranslationsBannerBehavior).forceExpand(this)
+                                (behavior as? TranslationsBannerBehavior)?.forceExpand(this)
                             }
                         }
                     }
@@ -120,33 +142,72 @@ class TranslationsBannerIntegration(
 
     @Composable
     private fun TranslationsBannerHost() {
-        val sourceLanguage =
-            browserScreenStore
-                .observeAsComposableState {
-                    it.pageTranslationStatus.fromSelectedLanguage?.localizedDisplayName ?: ""
-                }
-                .value
-        val targetLanguage =
-            browserScreenStore
-                .observeAsComposableState {
-                    it.pageTranslationStatus.toSelectedLanguage?.localizedDisplayName ?: ""
-                }
-                .value
+        val status = browserScreenStore.observeAsComposableState { it.pageTranslationStatus }.value
+        val tab = browserStore.observeAsComposableState { it.selectedTab }.value
+        val tabTranslations = tab?.translationsState
+        val isProcessing = status.isTranslateProcessing || tabTranslations?.isTranslateProcessing == true
+        val isTranslated = status.isTranslated || tabTranslations?.isTranslated == true
+        val hasError = !isProcessing && !isTranslated && tabTranslations?.translationError?.displayError == true
+        val sourceLanguage = status.fromSelectedLanguage?.localizedDisplayName.orEmpty()
+        val targetLanguage = status.toSelectedLanguage?.localizedDisplayName.orEmpty()
 
         val keyboardState by keyboardAsState()
         val isKeyboardVisible = keyboardState == KeyboardState.Opened
 
-        if (!isKeyboardVisible) {
-            FirefoxTheme {
-                TranslationToolbar(
-                    label =
+        if (!isKeyboardVisible && (isProcessing || isTranslated || hasError)) {
+            val label =
+                when {
+                    isProcessing -> stringResource(R.string.rufox_translate_in_progress)
+                    hasError -> stringResource(R.string.rufox_translate_failed)
+                    sourceLanguage.isNotEmpty() && targetLanguage.isNotEmpty() ->
                         stringResource(
                             R.string.translation_toolbar_translated_from_and_to,
                             sourceLanguage,
                             targetLanguage,
-                        ),
+                        )
+                    else -> stringResource(R.string.rufox_translate_done)
+                }
+            val actionLabel =
+                when {
+                    isTranslated -> stringResource(R.string.rufox_translate_show_original)
+                    hasError -> stringResource(R.string.rufox_translate_again)
+                    else -> null
+                }
+            val onAction: (() -> Unit)? =
+                when {
+                    isTranslated -> {
+                        {
+                            tab?.id?.let { id ->
+                                browserStore.dispatch(TranslationsAction.TranslateRestoreAction(tabId = id))
+                            }
+                        }
+                    }
+                    hasError -> {
+                        {
+                            binding.root.context.components.core.rufoxPageTranslator.toggleLocal(
+                                browserStore = browserStore,
+                                tabId = tab?.id,
+                            )
+                        }
+                    }
+                    else -> null
+                }
+            FirefoxTheme {
+                TranslationToolbar(
+                    label = label,
+                    isProcessing = isProcessing,
+                    isError = hasError,
+                    actionLabel = actionLabel,
+                    onAction = onAction,
                     onExpand = onExpand,
                     onClose = {
+                        if (isProcessing) {
+                            tab?.id?.let { id ->
+                                browserStore.dispatch(TranslationsAction.TranslateRestoreAction(tabId = id))
+                            }
+                        } else {
+                            dismissedSessionKey = "${tab?.id}:${tab?.content?.url}"
+                        }
                         closeBrowserFlowScope()
                         dismissBanner()
                     },
@@ -169,4 +230,12 @@ class TranslationsBannerIntegration(
         set(value) {
             (layoutParams as? CoordinatorLayout.LayoutParams)?.behavior = value
         }
+
+    private data class BannerTabSnapshot(
+        val tabId: String?,
+        val url: String?,
+        val isTranslated: Boolean,
+        val isProcessing: Boolean,
+        val hasDisplayError: Boolean,
+    )
 }

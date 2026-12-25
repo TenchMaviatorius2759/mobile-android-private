@@ -2210,7 +2210,9 @@ LocaleData.prototype = {
   },
 
   get uiLocale() {
-    return Services.locale.appLocaleAsBCP47;
+    return (
+      Services.locale.requestedLocales[0] || Services.locale.appLocaleAsBCP47
+    );
   },
 
   get availableLocales() {

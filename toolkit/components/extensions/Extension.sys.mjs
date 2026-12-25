@@ -3729,7 +3729,9 @@ export class Extension extends ExtensionData {
   }
 
   get manifestCacheKey() {
-    return [this.id, this.version, Services.locale.appLocaleAsBCP47];
+    let locale =
+      Services.locale.requestedLocales[0] || Services.locale.appLocaleAsBCP47;
+    return [this.id, this.version, locale];
   }
 
   saveStartupData() {
@@ -4007,15 +4009,16 @@ export class Extension extends ExtensionData {
     return new Map([["@@extension_id", this.uuid]]);
   }
 
-  // Reads the locale file for the given Gecko-compatible locale code, or if
-  // no locale is given, the available locale closest to the UI locale.
-  // Sets the currently selected locale on success.
   async initLocale(locale = undefined) {
     if (locale === undefined) {
       let locales = await this.promiseLocales();
+      let requested = Services.locale.requestedLocales;
+      let desired = requested.length
+        ? requested
+        : Services.locale.appLocalesAsBCP47;
 
       let matches = Services.locale.negotiateLanguages(
-        Services.locale.appLocalesAsBCP47,
+        desired,
         Array.from(locales.keys()),
         this.defaultLocale
       );

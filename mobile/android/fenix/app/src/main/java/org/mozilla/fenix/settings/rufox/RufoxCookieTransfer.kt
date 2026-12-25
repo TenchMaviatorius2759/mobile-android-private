@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.settings.rufox
 
 import org.json.JSONArray
@@ -16,24 +12,14 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-/** What an imported file turned out to be. */
 internal sealed interface RufoxCookieFile {
-    /** Cookies that can be imported right away. */
     data class Plain(val cookies: List<RufoxCookie>) : RufoxCookieFile
 
-    /** A Rufox file locked with a password. */
     data class Encrypted(val envelope: JSONObject) : RufoxCookieFile
 }
 
-/** The password does not open the file, or the file was changed after it was written. */
 internal class RufoxWrongPasswordException : Exception()
 
-/**
- * Moving cookies between browsers. Plain files are a JSON list in the shape the Cookie-Editor
- * extension uses, which Chrome and Firefox extensions read. Rufox files wrap that list in AES-GCM
- * with a key derived from a password by PBKDF2, because a cookie file is a way into every account
- * in it. Imports also accept the Netscape cookies.txt format.
- */
 internal object RufoxCookieTransfer {
     private const val FORMAT = "rufox-cookies"
     private const val VERSION = 1
@@ -45,17 +31,15 @@ internal object RufoxCookieTransfer {
     private const val KEY_BITS = 256
     private const val TAG_BITS = 128
 
-    /** Files larger than this are not read. */
     const val MAX_FILE_BYTES = 5 * 1024 * 1024
-
-    /** At most this many cookies are taken from one file. */
     const val MAX_COOKIES = 10_000
 
+    private val containerStoreRegex = Regex("^geckoview-context-rufox-[a-z0-9-]{1,40}$")
     private val random = SecureRandom()
-    private val associatedData = "$FORMAT:$VERSION".toByteArray(Charsets.UTF_8)
 
-    /** The cookies as a plain JSON list. */
-    fun toPlainJson(cookies: List<RufoxCookie>): String =
+    fun isValidContainerStoreId(storeId: String): Boolean = containerStoreRegex.matches(storeId)
+
+    fun toJsonArray(cookies: List<RufoxCookie>): JSONArray =
         JSONArray(
             cookies.map { c ->
                 JSONObject()
@@ -70,26 +54,46 @@ internal object RufoxCookieTransfer {
                     .put("session", c.session || c.expirationDate <= 0.0)
                     .apply {
                         if (!c.session && c.expirationDate > 0.0) put("expirationDate", c.expirationDate)
+                        if (isValidContainerStoreId(c.storeId)) put("storeId", c.storeId)
                         if (c.firstPartyDomain.isNotEmpty()) put("firstPartyDomain", c.firstPartyDomain)
                         if (c.partitionTopLevelSite.isNotEmpty()) {
                             put("partitionKey", JSONObject().put("topLevelSite", c.partitionTopLevelSite))
                         }
                     }
             },
-        ).toString(2)
+        )
 
-    /** The cookies locked with [password]. */
-    fun encrypt(cookies: List<RufoxCookie>, password: CharArray): String {
+    fun toPlainJson(cookies: List<RufoxCookie>): String = toJsonArray(cookies).toString(2)
+
+    fun encrypt(cookies: List<RufoxCookie>, password: CharArray): String =
+        encryptPayload(
+            plainText = toPlainJson(cookies),
+            password = password,
+            format = FORMAT,
+            version = VERSION,
+        )
+
+    fun decrypt(envelope: JSONObject, password: CharArray): List<RufoxCookie> {
+        val plain = decryptPayload(envelope, password, FORMAT, VERSION)
+        return parseJsonList(JSONArray(plain))
+    }
+
+    internal fun encryptPayload(
+        plainText: String,
+        password: CharArray,
+        format: String,
+        version: Int,
+    ): String {
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val iv = ByteArray(IV_BYTES).also(random::nextBytes)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, deriveKey(password, salt, ITERATIONS), GCMParameterSpec(TAG_BITS, iv))
-        cipher.updateAAD(associatedData)
-        val data = cipher.doFinal(toPlainJson(cookies).toByteArray(Charsets.UTF_8))
+        cipher.updateAAD("$format:$version".toByteArray(Charsets.UTF_8))
+        val data = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
         val base64 = Base64.getEncoder()
         return JSONObject()
-            .put("format", FORMAT)
-            .put("version", VERSION)
+            .put("format", format)
+            .put("version", version)
             .put("kdf", "PBKDF2-HMAC-SHA256")
             .put("iterations", ITERATIONS)
             .put("salt", base64.encodeToString(salt))
@@ -98,10 +102,15 @@ internal object RufoxCookieTransfer {
             .toString(2)
     }
 
-    /** Opens a Rufox file. Throws [RufoxWrongPasswordException] if [password] does not fit. */
-    fun decrypt(envelope: JSONObject, password: CharArray): List<RufoxCookie> {
+    internal fun decryptPayload(
+        envelope: JSONObject,
+        password: CharArray,
+        expectedFormat: String,
+        expectedVersion: Int,
+    ): String {
         val iterations = envelope.optInt("iterations")
-        require(envelope.optInt("version") == VERSION) { "unsupported version" }
+        require(envelope.optString("format") == expectedFormat) { "unexpected format" }
+        require(envelope.optInt("version") == expectedVersion) { "unsupported version" }
         require(iterations in MIN_ITERATIONS..MAX_ITERATIONS) { "bad iteration count" }
         val base64 = Base64.getDecoder()
         val salt = base64.decode(envelope.getString("salt"))
@@ -112,17 +121,16 @@ internal object RufoxCookieTransfer {
             try {
                 val cipher = Cipher.getInstance("AES/GCM/NoPadding")
                 cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, salt, iterations), GCMParameterSpec(TAG_BITS, iv))
-                cipher.updateAAD(associatedData)
+                cipher.updateAAD("$expectedFormat:$expectedVersion".toByteArray(Charsets.UTF_8))
                 cipher.doFinal(data)
-            } catch (e: GeneralSecurityException) {
+            } catch (_: GeneralSecurityException) {
                 throw RufoxWrongPasswordException()
             }
-        return parseJsonList(JSONArray(String(plain, Charsets.UTF_8)))
+        return String(plain, Charsets.UTF_8)
     }
 
-    /** Works out what [text] is. Throws [IllegalArgumentException] for files it can't read. */
     fun read(text: String): RufoxCookieFile {
-        val trimmed = text.trimStart('﻿', ' ', '\n', '\r', '\t')
+        val trimmed = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         return try {
             when {
                 trimmed.startsWith("{") -> {
@@ -148,7 +156,7 @@ internal object RufoxCookieTransfer {
         }
     }
 
-    private fun parseJsonList(array: JSONArray): List<RufoxCookie> =
+    internal fun parseJsonList(array: JSONArray): List<RufoxCookie> =
         (0 until minOf(array.length(), MAX_COOKIES)).mapNotNull { index ->
             val json = array.optJSONObject(index) ?: return@mapNotNull null
             val rawDomain = json.optString("domain").trim().lowercase()
@@ -158,6 +166,7 @@ internal object RufoxCookieTransfer {
             val partition =
                 json.optJSONObject("partitionKey")?.optString("topLevelSite")
                     ?: json.optString("partitionTopLevelSite")
+            val storeId = json.optString("storeId").takeIf(::isValidContainerStoreId).orEmpty()
             RufoxCookie(
                 name = json.optString("name"),
                 value = json.optString("value"),
@@ -168,7 +177,7 @@ internal object RufoxCookieTransfer {
                 sameSite = normalizeSameSite(json.optString("sameSite")),
                 session = json.optBoolean("session", expires <= 0.0) || expires <= 0.0,
                 expirationDate = expires,
-                storeId = "",
+                storeId = storeId,
                 firstPartyDomain = json.optString("firstPartyDomain"),
                 partitionTopLevelSite = partition.orEmpty(),
             )

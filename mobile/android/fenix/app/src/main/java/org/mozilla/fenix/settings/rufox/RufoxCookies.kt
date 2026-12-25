@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.settings.rufox
 
 import kotlinx.coroutines.CompletableDeferred
@@ -23,13 +19,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/**
- * One cookie as the bundled extension reports it.
- *
- * @property expirationDate Seconds since the epoch, 0 for session cookies.
- * @property partitionTopLevelSite The site whose jar holds the cookie under Total Cookie
- *   Protection, empty for unpartitioned cookies.
- */
 data class RufoxCookie(
     val name: String,
     val value: String,
@@ -56,7 +45,6 @@ data class RufoxCookie(
             .put("firstPartyDomain", firstPartyDomain)
             .put("partitionTopLevelSite", partitionTopLevelSite)
 
-    /** Everything the extension needs to write this cookie back. */
     fun toSetJson(): JSONObject =
         JSONObject()
             .put("name", name)
@@ -71,6 +59,11 @@ data class RufoxCookie(
             .put("expirationDate", expirationDate)
             .put("firstPartyDomain", firstPartyDomain)
             .put("partitionTopLevelSite", partitionTopLevelSite)
+            .apply {
+                if (RufoxCookieTransfer.isValidContainerStoreId(storeId)) {
+                    put("storeId", storeId)
+                }
+            }
 
     companion object {
         fun fromJson(json: JSONObject) =
@@ -91,19 +84,9 @@ data class RufoxCookie(
     }
 }
 
-/**
- * GeckoView has no API to list cookies, so a small built-in extension with the cookies
- * permission does it and answers over native messaging. It is installed only while the cookie
- * manager is open. Whole sites and "delete all" go through GeckoView directly.
- */
 class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoRuntime) {
     private var started = false
 
-    /**
-     * Makes sure the extension is installed and connected. It is installed once per app run and
-     * then stays: it has no content scripts and no network access and answers only the app, and
-     * starting it anew each time made the cookie screen slow to open.
-     */
     suspend fun start() {
         installMutex.withLock {
             if (!installed) {
@@ -129,7 +112,6 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
         }
     }
 
-    /** Tells the app this user is done; the extension stays installed. */
     fun stop() {
         if (started) {
             started = false
@@ -139,7 +121,13 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
 
     suspend fun list(): List<RufoxCookie> = readCookies(JSONObject().put("cmd", "list"))
 
-    /** Unpartitioned cookies for this site in the regular, non-container cookie store. */
+    suspend fun listAll(containerContextIds: List<String>): List<RufoxCookie> =
+        readCookies(
+            JSONObject()
+                .put("cmd", "listAll")
+                .put("contextIds", JSONArray(containerContextIds)),
+        )
+
     suspend fun listUnpartitionedSite(baseDomain: String): List<RufoxCookie> =
         readCookies(JSONObject().put("cmd", "listUnpartitionedSite").put("domain", baseDomain))
 
@@ -155,17 +143,12 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
         return reply.optInt("removed")
     }
 
-    /** Writes imported cookies into the normal cookie jar and returns how many were accepted. */
     suspend fun set(cookies: List<RufoxCookie>): Int =
         cookies.chunked(SET_CHUNK).sumOf { chunk ->
             val message = JSONObject().put("cmd", "set").put("cookies", JSONArray(chunk.map { it.toSetJson() }))
             request(message).optInt("written")
         }
 
-    /**
-     * Removes the cookies of [baseDomain] and its subdomains, partitioned ones included, and with
-     * [everything] also its storage, caches and logins.
-     */
     suspend fun clearSite(baseDomain: String, everything: Boolean = false) =
         clearBaseDomain(runtime, baseDomain, if (everything) SITE_STORAGE else StorageController.ClearFlags.COOKIES)
 
@@ -224,19 +207,13 @@ class RufoxCookieManager(private val engine: Engine, private val runtime: GeckoR
                 }
             }
 
-        /** Whether the cookie manager screen or a cleanup is using the extension right now. */
         val isInUse: Boolean
             get() = users.get() > 0
 
-        /**
-         * Cookies, local storage, IndexedDB, caches and HTTP logins of a site. Permissions and site
-         * settings stay.
-         */
         const val SITE_STORAGE =
             StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.DOM_STORAGES or
                 StorageController.ClearFlags.ALL_CACHES or StorageController.ClearFlags.AUTH_SESSIONS
 
-        /** Clears [flags] for [baseDomain] through GeckoView, without the extension. */
         suspend fun clearBaseDomain(runtime: GeckoRuntime, baseDomain: String, flags: Long) {
             withContext(Dispatchers.Main) {
                 suspendCancellableCoroutine { cont ->

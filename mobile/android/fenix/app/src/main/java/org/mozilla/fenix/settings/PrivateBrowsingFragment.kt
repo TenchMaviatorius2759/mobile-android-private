@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.settings
 
 import android.content.Intent
@@ -29,17 +25,12 @@ import org.mozilla.fenix.settings.biometric.DefaultBiometricUtils
 import org.mozilla.fenix.settings.biometric.ext.isAuthenticatorAvailable
 import org.mozilla.fenix.settings.biometric.ext.isDeviceLockCapable
 
-/** Lets the user customize Private browsing options. */
 class PrivateBrowsingFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment {
     private lateinit var startForResult: ActivityResultLauncher<Intent>
 
     override fun onResume() {
         super.onResume()
         showToolbar(getString(R.string.preferences_private_browsing_options))
-
-        // If user changes their device lock status (i.e. adds or removes device lock),
-        // check the device pin status and determine if private browsing lock toggle
-        // should be shown upon resuming.
         updatePreferences()
     }
 
@@ -71,9 +62,35 @@ class PrivateBrowsingFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFr
             }
         }
 
-        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_open_links_in_a_private_tab).apply {
-            onPreferenceChangeListener = SharedPreferenceUpdater()
+        val askExternalLinkModePref =
+            requirePreference<SwitchPreferenceCompat>(R.string.pref_key_rufox_ask_external_link_mode)
+        val openLinksPrivatePref =
+            requirePreference<SwitchPreferenceCompat>(R.string.pref_key_open_links_in_a_private_tab)
+
+        askExternalLinkModePref.apply {
+            isChecked = context.components.settings.rufoxAskExternalLinkMode
+            setOnPreferenceChangeListener { _, newValue ->
+                val enabled = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
+                context.components.settings.rufoxAskExternalLinkMode = enabled
+                if (enabled && context.components.settings.openLinksInAPrivateTab) {
+                    context.components.settings.openLinksInAPrivateTab = false
+                    openLinksPrivatePref.isChecked = false
+                }
+                true
+            }
+        }
+
+        openLinksPrivatePref.apply {
             isChecked = context.components.settings.openLinksInAPrivateTab
+            setOnPreferenceChangeListener { _, newValue ->
+                val enabled = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
+                context.components.settings.openLinksInAPrivateTab = enabled
+                if (enabled && context.components.settings.rufoxAskExternalLinkMode) {
+                    context.components.settings.rufoxAskExternalLinkMode = false
+                    askExternalLinkModePref.isChecked = false
+                }
+                true
+            }
         }
 
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_allow_screenshots_in_private_mode).apply {
@@ -95,7 +112,6 @@ class PrivateBrowsingFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFr
                 }
         }
 
-        // Show divider only if user does not have a device lock set
         requirePreference<PreferenceCategory>(R.string.pref_key_pbm_lock_category_divider).apply {
             isVisible =
                 deviceCapable &&
@@ -133,8 +149,6 @@ class PrivateBrowsingFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFr
                 )
 
                 PrivateBrowsingLocked.promptShown.record()
-
-                // Cancel toggle change until biometric is successful
                 false
             }
         }
@@ -158,7 +172,6 @@ class PrivateBrowsingFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFr
         val newValue = !requireComponents.settings.privateBrowsingModeLocked
         recordPbmLockFeatureEnabledStateTelemetry(newValue)
         requireComponents.settings.privateBrowsingModeLocked = newValue
-        // Update switch state manually
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_private_browsing_locked_enabled).apply {
             isChecked = !isChecked
         }
@@ -173,7 +186,6 @@ class PrivateBrowsingFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFr
 
         recordPbmLockFeatureEnabledStateTelemetry(pbmLockEnabled)
         requireComponents.settings.privateBrowsingModeLocked = pbmLockEnabled
-        // Update switch state manually
         (preference as? SwitchPreferenceCompat)?.isChecked = pbmLockEnabled
         updateScreenshotPreference(pbmLockEnabled)
     }

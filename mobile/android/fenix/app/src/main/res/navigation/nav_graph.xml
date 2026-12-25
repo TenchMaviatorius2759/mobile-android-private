@@ -507,6 +507,13 @@
             android:id="@+id/action_browserFragment_to_translationsDialogFragment"
             app:destination="@id/translationsDialogFragment" />
         <action
+            android:id="@+id/action_browserFragment_to_translationsSettingsFragment"
+            app:destination="@id/translations_settings_graph"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
             android:id="@+id/action_loginsListFragment"
             app:destination="@id/savedLogins"
             app:enterAnim="@anim/slide_in_right"
@@ -708,6 +715,13 @@
         <action
             android:id="@+id/action_settingsFragment_to_rufoxCookiesFragment"
             app:destination="@id/rufoxCookiesFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
+            android:id="@+id/action_settingsFragment_to_rufoxDataTransferFragment"
+            app:destination="@id/rufoxDataTransferFragment"
             app:enterAnim="@anim/slide_in_right"
             app:exitAnim="@anim/slide_out_left"
             app:popEnterAnim="@anim/slide_in_left"
@@ -1054,6 +1068,10 @@
         android:id="@+id/rufoxCookiesFragment"
         android:name="org.mozilla.fenix.settings.rufox.RufoxCookiesFragment"
         android:label="@string/rufox_cookies_title" />
+    <fragment
+        android:id="@+id/rufoxDataTransferFragment"
+        android:name="org.mozilla.fenix.settings.rufox.RufoxDataTransferFragment"
+        android:label="@string/rufox_data_transfer_title" />
     <fragment
         android:id="@+id/rufoxContainersFragment"
         android:name="org.mozilla.fenix.settings.rufox.RufoxContainersFragment"

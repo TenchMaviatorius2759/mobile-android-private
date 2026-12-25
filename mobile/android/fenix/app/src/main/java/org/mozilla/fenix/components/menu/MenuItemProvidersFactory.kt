@@ -184,6 +184,9 @@ class MenuItemProvidersFactory(
                             context.components.core.rufoxPageTranslator.showOptions(context, url)
                         },
                     showOptionsAsPrimaryAction = item == FenixMenuItem.TranslateOptions,
+                    onLocalTranslate = { tabId ->
+                        context.components.core.rufoxPageTranslator.toggleLocal(browserStore, tabId)
+                    },
                 )
 
             FenixMenuItem.SummarizePage ->

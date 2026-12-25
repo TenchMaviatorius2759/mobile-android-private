@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.translations
 
 import kotlinx.coroutines.CoroutineScope
@@ -33,19 +29,6 @@ import org.mozilla.fenix.components.menu.MenuTarget
 import org.mozilla.fenix.components.menu.store.MenuAction
 import org.mozilla.fenix.nimbus.FxNimbus
 
-/**
- * [MenuItemProvider] for the menu item allowing to translate the current page.
- *
- * Shown only where translating is actually available, and showing the language the page is already translated to.
- *
- * @param browserStore [BrowserStore] used to know whether the current page can be or already is translated, and to get
- *   the current page to translate.
- * @param target [MenuTarget] for which this menu item would be shown for.
- * @param translationsSettings [TranslationsEnabledSettings] whether the user turned translations off.
- * @param scope [CoroutineScope] used to keep the item up to date for as long as it can be shown.
- * @param isFeatureEnabled whether the translations feature is enabled.
- * @param showOptionsAsPrimaryAction Whether the browser menu already offers translation in the site header.
- */
 class TranslationsMenuItemProvider(
     private val browserStore: BrowserStore,
     private val target: MenuTarget,
@@ -55,6 +38,7 @@ class TranslationsMenuItemProvider(
     private val externalTranslation: RufoxExternalTranslation? = null,
     private val rufoxOptions: RufoxTranslateOptions? = null,
     private val showOptionsAsPrimaryAction: Boolean = false,
+    private val onLocalTranslate: ((String) -> Unit)? = null,
 ) : MenuItemProvider {
     override val itemsFlow: StateFlow<List<MenuItem>> =
         if (target == MenuTarget.CustomizeMenu) {
@@ -75,14 +59,10 @@ class TranslationsMenuItemProvider(
                 .stateIn(
                     scope = scope,
                     started = SharingStarted.Eagerly,
-                    // Whether the user turned translations off is only known after reading it from disk, until then
-                    // they are assumed to still be on - as in the menu this replaces. Nothing is shown anyway for as
-                    // long as the engine has not reported that it supports this device.
                     initialValue = listOfNotNull(browserStore.state.translationsItem(isEnabled = true)),
                 )
         }
 
-    /** Translating is only offered for a page that can be translated, and to a user that has the feature enabled. */
     private fun BrowserState.translationsItem(isEnabled: Boolean): MenuItem? {
         if (!isEnabled || !isFeatureEnabled || translationEngine.isEngineSupported != true) return null
 
@@ -92,12 +72,10 @@ class TranslationsMenuItemProvider(
 
         return when (tab.translationsState.isTranslated) {
             true -> translatedItem(language = translatedLanguage(tab)).withOptions(usesSiteTile = isWebPage)
-            // Reader view shows a stripped down version of the page and a PDF is not a page at all.
             else -> translatableItem(canTranslate).withOptions(usesSiteTile = isWebPage && canTranslate)
         }
     }
 
-    /** The language the current page was translated to, named the way the user would name it. */
     private fun BrowserState.translatedLanguage(tab: SessionState): String? {
         val translatedTo =
             tab.translationsState.translationEngineState?.requestedTranslationPair?.toLanguage ?: return null
@@ -141,8 +119,13 @@ class TranslationsMenuItemProvider(
         }
 
         val tabId = target.browserSessionFrom(browserStore.state)?.id ?: return
-
-        menu.navigate(MenuFragmentDirections.actionMenuFragmentToTranslationsDialogFragment(sessionId = tabId))
+        val localTranslate = onLocalTranslate
+        if (localTranslate != null) {
+            menu.dismiss()
+            localTranslate(tabId)
+        } else {
+            menu.navigate(MenuFragmentDirections.actionMenuFragmentToTranslationsDialogFragment(sessionId = tabId))
+        }
     }
 
     private fun translatedItem(language: String?) =
@@ -180,17 +163,10 @@ class TranslationsMenuItemProvider(
     }
 }
 
-/** Menu event for translating the page with the external provider chosen in settings. */
 internal data object RufoxExternalTranslateRequested : MenuEvent
 
-/** Menu event for the translator options behind the gear next to "Translate". */
 internal data object RufoxTranslateOptionsRequested : MenuEvent
 
-/**
- * Opens the translator options for a page.
- *
- * @param show Called with the address of the page the menu was opened on.
- */
 class RufoxTranslateOptions(val show: (String?) -> Unit)
 
 private fun SessionState.isReaderViewActive() = (this as? TabSessionState)?.readerState?.active == true

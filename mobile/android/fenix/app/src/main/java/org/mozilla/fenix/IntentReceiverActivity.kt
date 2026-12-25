@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix
 
 import android.app.Activity
@@ -12,7 +8,11 @@ import android.os.Bundle
 import android.os.StrictMode
 import android.view.ContextThemeWrapper
 import androidx.annotation.VisibleForTesting
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import mozilla.appservices.fxaclient.contentUrl
+import mozilla.components.browser.state.state.SessionState
+import mozilla.components.concept.engine.EngineSession.LoadUrlFlags
+import mozilla.components.feature.customtabs.isCustomTabIntent
 import mozilla.components.feature.intent.ext.sanitize
 import mozilla.components.feature.intent.processing.IntentProcessor
 import mozilla.components.feature.intent.processing.TabIntentProcessor.Companion.EXTRA_APP_LINK_LAUNCH_TYPE
@@ -37,47 +37,86 @@ import org.mozilla.fenix.settings.SupportUtils
 import org.mozilla.fenix.shortcut.NewTabShortcutIntentProcessor
 import org.mozilla.fenix.shortcut.UninstallShortcutIntentProcessor
 
-/** Processes incoming intents and sends them to the corresponding activity. */
 class IntentReceiverActivity : Activity() {
 
     private val logger = Logger("IntentReceiverActivity")
+    private var chooserDialog: BottomSheetDialog? = null
 
     @VisibleForTesting
     override fun onCreate(savedInstanceState: Bundle?) {
-        // DO NOT MOVE ANYTHING ABOVE THIS getProfilerTime CALL.
         val startTimeProfiler = components.core.engine.profiler?.getProfilerTime()
 
-        // The intent property is nullable, but the rest of the code below
-        // assumes it is not. If it's null, then we make a new one and open
-        // the HomeActivity.
         val intent = intent?.let { Intent(it) } ?: Intent()
         intent.sanitize().stripUnwantedFlags()
 
-        // DO NOT MOVE the app link intent launch type setting below the super.onCreate call
-        // as it impacts the activity lifecycle observer and causes false launch type detection.
-        // e.g. COLD launch is interpreted as WARM due to [Activity.onActivityCreated] being called
-        // earlier.
-        if (intent.dataString != null) { // data is null when there's no URI to load, e.g. Search widget.
+        if (intent.dataString != null) {
             val type = components.appLinkIntentLaunchTypeProvider.getExternalIntentLaunchType(HomeActivity::class.java)
             intent.putExtra(EXTRA_APP_LINK_LAUNCH_TYPE, type)
         }
 
-        // StrictMode violation on certain devices such as Samsung
         components.strictMode.allowViolation(StrictMode::allowThreadDiskReads) {
             super.onCreate(savedInstanceState)
         }
 
-        processIntent(intent)
+        val promptUri = promptExternalLinkUri(intent)
+        if (promptUri != null) {
+            chooserDialog =
+                RufoxExternalLinkChooserDialog.show(
+                    activity = this,
+                    uri = promptUri,
+                    onPick = { isPrivate, containerContextId ->
+                        chooserDialog = null
+                        processIntent(
+                            intent = intent,
+                            overridePrivate = isPrivate,
+                            containerContextId = containerContextId,
+                        )
+                    },
+                    onCancel = {
+                        chooserDialog = null
+                        finish()
+                    },
+                )
+        } else {
+            processIntent(intent)
+        }
 
         components.core.engine.profiler?.addMarker(
             MarkersActivityLifecycleCallbacks.MARKER_NAME,
             startTimeProfiler,
             "IntentReceiverActivity.onCreate",
         )
-        StartupTimeline.onActivityCreateEndIntentReceiver() // DO NOT MOVE ANYTHING BELOW HERE.
+        StartupTimeline.onActivityCreateEndIntentReceiver()
     }
 
-    fun processIntent(intent: Intent) {
+    override fun onDestroy() {
+        chooserDialog?.setOnDismissListener(null)
+        chooserDialog?.dismiss()
+        chooserDialog = null
+        super.onDestroy()
+    }
+
+    private fun promptExternalLinkUri(intent: Intent): Uri? {
+        if (!components.settings.rufoxAskExternalLinkMode || components.settings.openLinksInAPrivateTab) {
+            return null
+        }
+        if (intent.action != Intent.ACTION_VIEW) return null
+        if (intent.type == INTENT_TYPE_PDF) return null
+        if (intent.hasExtra(PRIVATE_BROWSING_MODE)) return null
+        if (isCustomTabIntent(intent) || this.isIntentInternal()) return null
+        val data = intent.toSafeIntent().data ?: return null
+        val scheme = data.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return null
+        if (isFxaPairingLink(data, fxaServerUrl())) return null
+        return data
+    }
+
+    @JvmOverloads
+    fun processIntent(
+        intent: Intent,
+        overridePrivate: Boolean? = null,
+        containerContextId: String? = null,
+    ) {
         val data = intent.toSafeIntent().data
         if (intent.action == Intent.ACTION_VIEW && data != null && isFxaPairingLink(data, fxaServerUrl())) {
             SyncAuth.pairingLinkOpened.record(
@@ -89,13 +128,36 @@ class IntentReceiverActivity : Activity() {
             return
         }
 
-        // Call process for side effects, short on the first that returns true
-
-        var private = components.settings.openLinksInAPrivateTab
-        if (!private) {
-            // if PRIVATE_BROWSING_MODE is already set to true, honor that
-            private = intent.getBooleanExtra(PRIVATE_BROWSING_MODE, false)
+        if (containerContextId != null && data != null) {
+            Events.openedLink.record(Events.OpenedLinkExtra("NORMAL"))
+            components.useCases.tabsUseCases.addTab(
+                url = data.toString(),
+                selectTab = true,
+                startLoading = true,
+                flags = LoadUrlFlags.external(),
+                contextId = containerContextId,
+                source = SessionState.Source.External.ActionView(null),
+                private = false,
+            )
+            val launchIntent =
+                Intent(this, HomeActivity::class.java).apply {
+                    putExtra(PRIVATE_BROWSING_MODE, false)
+                    putExtra(HomeActivity.OPEN_TO_BROWSER, true)
+                }
+            components.strictMode.allowViolation(StrictMode::allowThreadDiskReads) {
+                startActivity(launchIntent)
+            }
+            finish()
+            return
         }
+
+        var private =
+            overridePrivate
+                ?: if (components.settings.openLinksInAPrivateTab) {
+                    true
+                } else {
+                    intent.getBooleanExtra(PRIVATE_BROWSING_MODE, false)
+                }
         intent.putExtra(PRIVATE_BROWSING_MODE, private)
         if (private) {
             Events.openedLink.record(Events.OpenedLinkExtra("PRIVATE"))
@@ -123,7 +185,6 @@ class IntentReceiverActivity : Activity() {
         launch(intent, intentProcessorType)
     }
 
-    /** Returns the configured Firefox Accounts server URL. */
     private fun fxaServerUrl(): String = FxaServer.config(this).server.contentUrl()
 
     private fun persistUriReadPermission(uri: Uri) {
@@ -145,21 +206,16 @@ class IntentReceiverActivity : Activity() {
                 intentProcessorType.shouldOpenToBrowser(intent),
             )
         }
-        // StrictMode violation on certain devices such as Samsung
         components.strictMode.allowViolation(StrictMode::allowThreadDiskReads) {
             startActivity(intent)
         }
-        finish() // must finish() after starting the other activity
+        finish()
     }
 
-    /** Opens a scanned Firefox Accounts pairing link in [org.mozilla.fenix.settings.account.AuthCustomTabActivity]. */
     @VisibleForTesting
     internal fun launchAuthCustomTab(pairingUrl: Uri) {
-        // Neither the receiver's transparent theme nor the application context defines colorSurface, which the custom
-        // tab intent reads, so resolve it against the app theme explicitly.
         val themedContext = ContextThemeWrapper(this, R.style.NormalTheme)
         val intent = SupportUtils.createAuthCustomTabIntent(themedContext, pairingUrl.toString())
-        // StrictMode violation on certain devices such as Samsung
         components.strictMode.allowViolation(StrictMode::allowThreadDiskReads) {
             startActivity(intent)
         }
@@ -191,15 +247,11 @@ class IntentReceiverActivity : Activity() {
     }
 
     private fun addReferrerInformation(intent: Intent) {
-        // Pass along referrer information when possible.
-        // unfortunately you can get a RuntimeException thrown from android here
         @Suppress("TooGenericExceptionCaught")
         val r =
             try {
-                // NB: referrer can be spoofed by the calling application. Use with caution.
                 referrer
             } catch (_: RuntimeException) {
-                // this could happen if the referrer intent contains data we can't deserialize
                 return
             } ?: return
         intent.putExtra(EXTRA_ACTIVITY_REFERRER_PACKAGE, r.host)
@@ -208,29 +260,20 @@ class IntentReceiverActivity : Activity() {
                 val category = packageManagerCompatHelper.getApplicationInfoCompat(host, 0).category
                 intent.putExtra(EXTRA_ACTIVITY_REFERRER_CATEGORY, category)
             } catch (_: PackageManager.NameNotFoundException) {
-                // At least we tried.
+                Unit
             }
         }
     }
 }
 
 private fun Intent.stripUnwantedFlags() {
-    // Explicitly remove the new task and clear task flags (Our browser activity is a single
-    // task activity and we never want to start a second task here).
     flags = flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv()
     flags = flags and Intent.FLAG_ACTIVITY_CLEAR_TASK.inv()
-
-    // IntentReceiverActivity is started with the "excludeFromRecents" flag (set in manifest). We
-    // do not want to propagate this flag from the intent receiver activity to the browser.
     flags = flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS.inv()
 }
 
 private const val FXA_PAIRING_PATH = "/pair"
 
-/**
- * Returns whether [uri] has the same origin as [fxaServerUrl] and the Firefox Accounts pairing path. [fxaServerUrl] is
- * the origin of the configured account server, as returned by `FxaServer.contentUrl()`.
- */
 @VisibleForTesting
 internal fun isFxaPairingLink(uri: Uri, fxaServerUrl: String): Boolean =
     uri.toString().lowercase().isSameOriginAs(fxaServerUrl) && uri.path == FXA_PAIRING_PATH

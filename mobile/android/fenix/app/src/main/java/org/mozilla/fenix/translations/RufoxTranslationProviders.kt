@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.translations
 
 import android.content.Context
@@ -24,9 +20,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mozilla.components.browser.state.action.TranslationsAction
+import mozilla.components.browser.state.selector.findTabOrCustomTab
+import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.SessionState
+import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.Engine
 import mozilla.components.concept.engine.translate.LanguageSetting
+import mozilla.components.concept.engine.translate.TranslationOperation
+import mozilla.components.concept.engine.translate.initialFromLanguage
+import mozilla.components.concept.engine.translate.initialToLanguage
 import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.Port
 import mozilla.components.concept.engine.webextension.WebExtension
@@ -40,16 +42,6 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.utils.Settings
 
-/**
- * Who translates pages. Firefox translates on the device and sends nothing anywhere. Google and
- * Yandex translate the page in place: its text, but not its address or cookies, goes to them.
- *
- * @property id Value stored in settings.
- * @property title Name shown to the user.
- * @property description What happens to the page with this provider.
- * @property maxTexts How many text pieces fit into one request.
- * @property maxChars How many characters fit into one request.
- */
 enum class RufoxTranslationProvider(
     val id: String,
     @param:StringRes val title: Int,
@@ -80,17 +72,11 @@ enum class RufoxTranslationProvider(
     );
 
     companion object {
-        /** The provider stored under [id], falling back to Google. */
         fun fromId(id: String?): RufoxTranslationProvider =
             entries.firstOrNull { it.id == id } ?: GOOGLE
     }
 }
 
-/**
- * Requests to the translation services. Google is called the way the TWP (Translate Web Pages)
- * extension does it: the page translator endpoint with the key the Google page widget uses. Yandex
- * is called like its Android app, the way TranslateYou does it. No cookies are sent.
- */
 internal class RufoxTranslationService(private val client: Client) {
     private var apiKey: String? = null
     private var apiKeyTime = 0L
@@ -232,7 +218,6 @@ internal class RufoxTranslationService(private val client: Client) {
         private val KEY_PATTERN =
             Regex("""['"]x-goog-api-key['"]\s*:\s*['"](\w{39})['"]""", RegexOption.IGNORE_CASE)
 
-        /** The key TWP falls back to when the widget script can't be read. */
         private val FALLBACK_KEY =
             byteArrayOf(
                 65,
@@ -306,10 +291,6 @@ internal class RufoxTranslationService(private val client: Client) {
                 }
             }
 
-        /**
-         * Turns one translated piece back into plain text. Google wraps long texts sentence by
-         * sentence as `<i>original</i> <b>translation</b>`; only the translations are kept.
-         */
         internal fun cleanGooglePiece(piece: String): String {
             var result = piece
             if (result.contains("<pre")) {
@@ -333,10 +314,6 @@ internal class RufoxTranslationService(private val client: Client) {
             return unescapeHtml(LEFTOVER_TAG.replace(result, ""))
         }
 
-        /**
-         * Yandex answers `{"code": 200, "lang": "en-ru", "text": [...]}`, one translation per
-         * piece.
-         */
         internal fun parseYandex(json: JSONObject, expected: Int): List<String> {
             val code = json.optInt("code", 0)
             check(code == HTTP_OK) {
@@ -349,7 +326,6 @@ internal class RufoxTranslationService(private val client: Client) {
             return List(expected) { array.optString(it) }
         }
 
-        /** Google answers `[[translations…], [detected languages…]]`, one translation per piece. */
         internal fun parseGoogle(array: JSONArray, expected: Int): List<String> {
             val translations = array.optJSONArray(0) ?: error("Google sent no translations")
             check(translations.length() == expected) {
@@ -360,12 +336,6 @@ internal class RufoxTranslationService(private val client: Client) {
     }
 }
 
-/**
- * Translates the selected page in place with Google or Yandex. A small built-in extension finds the
- * page text and swaps it for the translation; the requests themselves are made here, so the
- * extension needs no access to the translation services. Calling [toggle] on a translated page
- * brings the original back.
- */
 class RufoxPageTranslator(
     private val context: Context,
     private val settings: Settings,
@@ -378,28 +348,21 @@ class RufoxPageTranslator(
     private var port: Port? = null
     private val _pageLanguages = MutableStateFlow<Map<String, String>>(emptyMap())
 
-    /**
-     * Languages of recently opened pages, by address, as guessed on the device by the extension.
-     */
     val pageLanguages: StateFlow<Map<String, String>> = _pageLanguages
 
     private val _changes = MutableStateFlow(0)
 
-    /** Moves on whenever the provider or the sites never to translate change. */
     val changes: StateFlow<Int> = _changes
 
-    /** Sites never offered for translation, subdomains included. */
     val neverTranslated: Set<String>
         get() = settings.rufoxTranslateNeverHosts
 
-    /** Whether [url] is on a site the user asked never to translate. */
     fun isNeverTranslated(url: String?, nativeSites: List<String> = emptyList()): Boolean {
         val host = hostOf(url) ?: return false
         return neverTranslated.any { host == it || host.endsWith(".$it") } ||
             nativeSites.any { hostOf(it) == host }
     }
 
-    /** Stops or resumes offering to translate the site of [url]. */
     fun setNeverTranslate(url: String?, never: Boolean): Boolean {
         val host = hostOf(url) ?: return false
         val current = neverTranslated
@@ -475,11 +438,7 @@ class RufoxPageTranslator(
         )
     }
 
-    /**
-     * The translator options for the page at [url]: which translator to use, and whether to offer
-     * translating this site at all. Opened from the gear next to "Translate" in the menu.
-     */
-    fun showOptions(context: Context, url: String?) {
+    fun showOptions(context: Context, url: String?, onOpenSettings: (() -> Unit)? = null) {
         val providers = RufoxTranslationProvider.entries
         val names = providers.map { context.getString(it.title) }.toTypedArray()
         val builder =
@@ -490,6 +449,9 @@ class RufoxPageTranslator(
                     dialog.dismiss()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
+        if (onOpenSettings != null) {
+            builder.setPositiveButton(R.string.rufox_translator_models) { _, _ -> onOpenSettings() }
+        }
         if (hostOf(url) != null) {
             val never = isNeverTranslated(url)
             val label =
@@ -500,7 +462,6 @@ class RufoxPageTranslator(
         builder.show()
     }
 
-    /** Switches pages to be translated by [newProvider]. */
     fun setProvider(newProvider: RufoxTranslationProvider) {
         if (newProvider == provider) return
         settings.rufoxTranslationProvider = newProvider.id
@@ -537,11 +498,9 @@ class RufoxPageTranslator(
             }
         }
 
-    /** The provider chosen in settings. */
     val provider: RufoxTranslationProvider
         get() = RufoxTranslationProvider.fromId(settings.rufoxTranslationProvider)
 
-    /** Installs the extension when Google or Yandex is chosen and removes it for Firefox. */
     fun apply(engine: Engine) {
         if (this.engine !== engine) {
             this.engine = engine
@@ -554,13 +513,11 @@ class RufoxPageTranslator(
         if (provider == RufoxTranslationProvider.FIREFOX) uninstall(engine) else install(engine)
     }
 
-    /** Whether [url] is a page that can be translated in place. */
     fun canTranslate(url: String?): Boolean =
         provider != RufoxTranslationProvider.FIREFOX &&
             url != null &&
             (url.startsWith("https://") || url.startsWith("http://"))
 
-    /** A balanced mixed page gets a manual shortcut, not an automatic translation. */
     fun shouldOffer(url: String?, nativeSites: List<String> = emptyList()): Boolean {
         if (!canTranslate(url) || isNeverTranslated(url, nativeSites)) return false
         val detected = _pageLanguages.value[url]
@@ -568,6 +525,56 @@ class RufoxPageTranslator(
         val language = translationLanguageCode(detected) ?: return false
         return language != translationLanguageCode(targetLanguage()) &&
             !isExcludedLanguage(language)
+    }
+
+    fun toggleLocal(browserStore: BrowserStore, tabId: String? = null): Boolean {
+        val state = browserStore.state
+        val tab = tabId?.let { state.findTabOrCustomTab(it) } ?: state.selectedTab ?: return false
+        if (tab.translationsState.isTranslated || tab.translationsState.isTranslateProcessing) {
+            browserStore.dispatch(TranslationsAction.TranslateRestoreAction(tabId = tab.id))
+            return true
+        }
+        val engineState = tab.translationsState.translationEngineState
+        val supported = state.translationEngine.supportedLanguages
+        if (supported == null) {
+            browserStore.dispatch(
+                TranslationsAction.OperationRequestedAction(
+                    tabId = tab.id,
+                    operation = TranslationOperation.FETCH_SUPPORTED_LANGUAGES,
+                )
+            )
+        }
+        val toLanguages = supported?.toLanguages
+        val fromLanguages = supported?.fromLanguages
+        val preferredTarget = translationLanguageCode(targetLanguage())
+        val toCode =
+            engineState?.initialToLanguage(toLanguages)?.code
+                ?: preferredTarget?.takeIf { code ->
+                    toLanguages == null || toLanguages.any { it.code == code }
+                }
+                ?: engineState?.detectedLanguages?.userPreferredLangTag
+                ?: preferredTarget
+        val fromCode =
+            engineState?.initialFromLanguage(fromLanguages)?.code
+                ?: engineState?.detectedLanguages?.documentLangTag?.takeIf { code ->
+                    fromLanguages == null || fromLanguages.any { it.code == code }
+                }
+                ?: fromLanguages?.firstOrNull { it.code == "en" && it.code != toCode }?.code
+        if (fromCode != null && toCode != null && fromCode != toCode) {
+            browserStore.dispatch(
+                TranslationsAction.TranslateAction(
+                    tabId = tab.id,
+                    fromLanguage = fromCode,
+                    toLanguage = toCode,
+                    options = null,
+                )
+            )
+            return true
+        }
+        val messageRes =
+            if (supported == null) R.string.rufox_translate_not_ready else R.string.rufox_translate_failed
+        Toast.makeText(context, messageRes, Toast.LENGTH_SHORT).show()
+        return false
     }
 
     private fun targetLanguage(): String = Locale.getDefault().language
@@ -583,7 +590,6 @@ class RufoxPageTranslator(
         }
     }
 
-    /** Translates the page shown in the selected tab, or shows its original if it is translated. */
     fun toggle() {
         val current = provider
         val connected = port
@@ -671,23 +677,12 @@ class RufoxPageTranslator(
     }
 }
 
-/**
- * The "Translate page" menu entry when Google or Yandex is chosen.
- *
- * @param translator The in-page translator.
- */
 class RufoxExternalTranslation(private val translator: RufoxPageTranslator) {
-    /** Whether [url] is a page the provider can translate. */
     fun canTranslate(url: String?): Boolean = translator.canTranslate(url)
 
-    /** Translates the selected page in place, or brings back its original. */
     @Suppress("UNUSED_PARAMETER") fun open(session: SessionState) = translator.toggle()
 
     companion object {
-        /**
-         * Returns the in-page translator when Google or Yandex is chosen, or null when Firefox
-         * translates.
-         */
         fun from(translator: RufoxPageTranslator): RufoxExternalTranslation? =
             translator
                 .takeIf { it.provider != RufoxTranslationProvider.FIREFOX }
