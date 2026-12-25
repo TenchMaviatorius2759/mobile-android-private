@@ -197,6 +197,7 @@ import org.mozilla.fenix.privacyreport.PrivacyReportNotificationScheduler
 import org.mozilla.fenix.session.PrivateNotificationService
 import org.mozilla.fenix.settings.SupportUtils
 import org.mozilla.fenix.settings.rufox.RufoxPreferenceStyle
+import org.mozilla.fenix.settings.rufox.RufoxSettingsExitCard
 import org.mozilla.fenix.shortcut.NewTabShortcutIntentProcessor.Companion.ACTION_OPEN_PRIVATE_TAB
 import org.mozilla.fenix.splashscreen.ApplyExperimentsOperation
 import org.mozilla.fenix.splashscreen.DefaultExperimentsOperationStorage
@@ -614,6 +615,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         setContentView(binding.root)
         RufoxScreenCrossfade.play(this)
         supportFragmentManager.registerFragmentLifecycleCallbacks(RufoxPreferenceStyle, true)
+        supportFragmentManager.registerFragmentLifecycleCallbacks(RufoxSettingsExitCard, true)
         ProfilerMarkers.addListenerForOnGlobalLayout(components.core.engine, this, binding.root)
 
         privateNotificationObserver =

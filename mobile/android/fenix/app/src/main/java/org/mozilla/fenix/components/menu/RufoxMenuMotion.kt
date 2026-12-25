@@ -16,8 +16,8 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import org.mozilla.fenix.R
 
 private const val PRIVATE_HOME_MENU_BACKGROUND_ALPHA = 100
-internal const val RUFOX_SHEET_HIDE_FRICTION = 0.06f
-internal const val RUFOX_SHEET_DISMISS_VELOCITY = 1400
+internal const val RUFOX_SHEET_HIDE_FRICTION = 0.025f
+internal const val RUFOX_SHEET_DISMISS_VELOCITY = 2600
 
 internal class RufoxMenuSheetDialog(context: Context, theme: Int) : BottomSheetDialog(context, theme) {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

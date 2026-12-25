@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -107,6 +106,7 @@ import org.mozilla.fenix.utils.RufoxMotion
 private const val EXPANDED_OFFSET = 56
 private const val COLLAPSED_HEIGHT_RATIO = 0.62f
 private const val EDITOR_HEIGHT_RATIO = 0.8f
+private const val COLLAPSE_PULL_THRESHOLD_PX = 24f
 
 class MenuFragment : BottomSheetDialogFragment() {
     private val args by navArgs<MenuFragmentArgs>()
@@ -216,6 +216,22 @@ class MenuFragment : BottomSheetDialogFragment() {
                         expanded.value = true
                         return available
                     }
+
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource,
+                    ): Offset {
+                        if (
+                            expanded.value &&
+                                source == NestedScrollSource.UserInput &&
+                                available.y > COLLAPSE_PULL_THRESHOLD_PX
+                        ) {
+                            expanded.value = false
+                            return available
+                        }
+                        return Offset.Zero
+                    }
                 }
             }
             val behavior = bottomSheetBehavior
@@ -259,16 +275,12 @@ class MenuFragment : BottomSheetDialogFragment() {
                             useDarkBackground = isHeaderDark,
                         ),
                     snackbarHostState = snackbarHostState,
-                    cornerShape =
-                        MaterialTheme.shapes.extraLarge.copy(
-                            bottomStart = CornerSize(0.dp),
-                            bottomEnd = CornerSize(0.dp),
-                        ),
+                    isExpanded = expanded.value || editing,
                 ) {
                     Box(
                         modifier =
                             Modifier.fillMaxWidth().animateContentSize(
-                                animationSpec = RufoxMotion.defaultSpatial(),
+                                animationSpec = RufoxMotion.sheetSpatial(),
                                 alignment = Alignment.BottomStart,
                             ),
                     ) {

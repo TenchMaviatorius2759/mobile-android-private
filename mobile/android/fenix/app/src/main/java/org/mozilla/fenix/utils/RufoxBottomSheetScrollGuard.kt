@@ -91,5 +91,5 @@ internal fun Modifier.rufoxBottomSheetScrollGuard(
         .nestedScroll(connection)
 }
 
-private val DEFAULT_DISMISS_UNLOCK_SLOP = 44.dp
+private val DEFAULT_DISMISS_UNLOCK_SLOP = 84.dp
 private const val SCROLL_EPSILON_PX = 0.5f

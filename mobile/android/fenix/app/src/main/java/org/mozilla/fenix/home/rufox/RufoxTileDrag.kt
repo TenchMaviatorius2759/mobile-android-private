@@ -31,9 +31,12 @@ import kotlin.math.abs
 import org.mozilla.fenix.utils.RufoxMotion
 
 private const val DRAGGED_SCALE = 1.06f
-private const val MERGE_TARGET_SCALE = 1.08f
-private const val MERGE_CENTER_X_RATIO = 0.34f
-private const val MERGE_CENTER_Y_RATIO = 0.36f
+private const val MERGE_TARGET_SCALE = 1.09f
+private const val SHORTCUT_MERGE_X_RATIO = 0.34f
+private const val SHORTCUT_MERGE_Y_RATIO = 0.36f
+private const val FOLDER_MERGE_X_RATIO = 0.42f
+private const val FOLDER_MERGE_Y_RATIO = 0.42f
+private const val MERGE_LOCK_HYSTERESIS_RATIO = 0.48f
 
 internal class TileDragState {
     var dragged by mutableStateOf<String?>(null)
@@ -76,20 +79,64 @@ internal class TileDragState {
             val targetRect = slots[to]
             val dx = center.x - targetRect.center.x
             val dy = center.y - targetRect.center.y
+            val isFolderTarget = targetKey.startsWith("f:")
+            val lockedOnTarget = mergeTarget == targetKey
+            val xRatio =
+                when {
+                    lockedOnTarget -> MERGE_LOCK_HYSTERESIS_RATIO
+                    isFolderTarget -> FOLDER_MERGE_X_RATIO
+                    else -> SHORTCUT_MERGE_X_RATIO
+                }
+            val yRatio =
+                when {
+                    lockedOnTarget -> MERGE_LOCK_HYSTERESIS_RATIO
+                    isFolderTarget -> FOLDER_MERGE_Y_RATIO
+                    else -> SHORTCUT_MERGE_Y_RATIO
+                }
             val inCenter =
-                abs(dx) <= targetRect.width * MERGE_CENTER_X_RATIO &&
-                    abs(dy) <= targetRect.height * MERGE_CENTER_Y_RATIO
+                abs(dx) <= targetRect.width * xRatio &&
+                    abs(dy) <= targetRect.height * yRatio
             if (inCenter) {
                 val changed = mergeTarget != targetKey
                 mergeTarget = targetKey
                 return if (changed) DragUpdate.MergeHover(targetKey) else DragUpdate.None
             }
 
-            val approachingFromLeft = slot.center.x < targetRect.center.x && dx < 0f
-            val approachingFromRight = slot.center.x > targetRect.center.x && dx > 0f
-            val sameRow = abs(slot.center.y - targetRect.center.y) < targetRect.height * 0.5f
-            if (sameRow && (approachingFromLeft || approachingFromRight)) {
-                mergeTarget = null
+            if (isFolderTarget) {
+                val rowTol = targetRect.height * 0.5f
+                val hasBeyondRight =
+                    slots.any {
+                        abs(it.center.y - targetRect.center.y) < rowTol &&
+                            it.center.x > targetRect.center.x + targetRect.width * 0.5f
+                    }
+                val hasBeyondLeft =
+                    slots.any {
+                        abs(it.center.y - targetRect.center.y) < rowTol &&
+                            it.center.x < targetRect.center.x - targetRect.width * 0.5f
+                    }
+                val hasBeyondTop =
+                    slots.any { it.center.y < targetRect.center.y - targetRect.height * 0.5f }
+                val overshotOuterEdge =
+                    (dx > 0f && !hasBeyondRight) ||
+                        (dx < 0f && !hasBeyondLeft) ||
+                        (dy < 0f && !hasBeyondTop)
+                if (overshotOuterEdge) {
+                    val changed = mergeTarget != targetKey
+                    mergeTarget = targetKey
+                    return if (changed) DragUpdate.MergeHover(targetKey) else DragUpdate.None
+                }
+            }
+
+            val approachingX =
+                (slot.center.x < targetRect.center.x && dx < 0f) ||
+                    (slot.center.x > targetRect.center.x && dx > 0f)
+            val approachingY =
+                (slot.center.y < targetRect.center.y && dy < 0f) ||
+                    (slot.center.y > targetRect.center.y && dy > 0f)
+            if (approachingX || approachingY) {
+                if (!lockedOnTarget) {
+                    mergeTarget = null
+                }
                 return DragUpdate.None
             }
         }

@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.appcompat.R as appcompatR
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.ui.graphics.toArgb
 import com.google.android.material.R as materialR
@@ -50,7 +51,7 @@ internal object RufoxExternalLinkChooserDialog {
         val onSurfaceVariant =
             MaterialColors.getColor(themed, materialR.attr.colorOnSurfaceVariant, Color.LTGRAY)
         val primary =
-            MaterialColors.getColor(themed, materialR.attr.colorPrimary, Color.CYAN)
+            MaterialColors.getColor(themed, appcompatR.attr.colorPrimary, Color.CYAN)
         val rippleColor = ColorStateList.valueOf((onSurface and 0x00FFFFFF) or 0x1F000000)
 
         var handled = false

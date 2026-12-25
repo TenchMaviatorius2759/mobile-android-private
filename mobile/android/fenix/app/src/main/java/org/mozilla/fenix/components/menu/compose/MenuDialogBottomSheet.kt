@@ -1,29 +1,56 @@
 package org.mozilla.fenix.components.menu.compose
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import mozilla.components.compose.base.BottomSheetHandle
 import org.mozilla.fenix.utils.RufoxMotion
 import org.mozilla.fenix.utils.rufoxBottomSheetScrollGuard
+
+private val COMPACT_TOP_RADIUS = 28.dp
+private val EXPANDED_TOP_RADIUS = 20.dp
+private val MENU_DISMISS_UNLOCK_SLOP = 96.dp
+private val HANDLE_WIDTH_COMPACT = 36.dp
+private val HANDLE_WIDTH_EXPANDED = 48.dp
+private val HANDLE_HEIGHT = 4.dp
 
 @Composable
 fun MenuDialogBottomSheet(
@@ -31,18 +58,42 @@ fun MenuDialogBottomSheet(
     onRequestDismiss: () -> Unit,
     menuHandleState: MenuHandleState,
     snackbarHostState: SnackbarHostState,
-    cornerShape: Shape =
-        MaterialTheme.shapes.large.copy(
-            bottomStart = CornerSize(0.dp),
-            bottomEnd = CornerSize(0.dp),
-        ),
+    cornerShape: Shape? = null,
+    isExpanded: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val topRadius by animateDpAsState(
+        targetValue = if (isExpanded) EXPANDED_TOP_RADIUS else COMPACT_TOP_RADIUS,
+        animationSpec = RufoxMotion.sheetSpatial(),
+        label = "menuSheetTopRadius",
+    )
+    val resolvedShape =
+        cornerShape ?: RoundedCornerShape(topStart = topRadius, topEnd = topRadius, bottomStart = 0.dp, bottomEnd = 0.dp)
+    val revealProgress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        revealProgress.animateTo(1f, animationSpec = RufoxMotion.sheetSpatial())
+    }
+    val edgeHighlight = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+
     Box {
         Column(
             modifier =
-                Modifier.clip(cornerShape)
+                Modifier.clip(resolvedShape)
                     .background(MaterialTheme.colorScheme.surface)
+                    .drawWithContent {
+                        drawContent()
+                        val r = topRadius.toPx()
+                        val strokePx = 1.dp.toPx()
+                        val half = strokePx / 2f
+                        val path =
+                            Path().apply {
+                                moveTo(half, r)
+                                quadraticTo(half, half, r, half)
+                                lineTo(size.width - r, half)
+                                quadraticTo(size.width - half, half, size.width - half, r)
+                            }
+                        drawPath(path = path, color = edgeHighlight, style = Stroke(width = strokePx))
+                    }
                     .nestedScroll(rememberNestedScrollInteropConnection())
         ) {
             if (menuHandleState.visible) {
@@ -51,12 +102,20 @@ fun MenuDialogBottomSheet(
                     onRequestDismiss = onRequestDismiss,
                     contentDescription = menuHandleState.contentDescription,
                     isMenuDragBarDark = menuHandleState.useDarkBackground,
-                    cornerShape = cornerShape,
+                    isExpanded = isExpanded,
+                    cornerShape = resolvedShape,
                 )
             }
 
             Box(
-                modifier = Modifier.fillMaxWidth().rufoxBottomSheetScrollGuard(),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .graphicsLayer {
+                            val p = revealProgress.value.coerceIn(0f, 1f)
+                            alpha = 0.25f + 0.75f * p
+                            translationY = (1f - p) * 14f * density
+                        }
+                        .rufoxBottomSheetScrollGuard(unlockSlop = MENU_DISMISS_UNLOCK_SLOP),
             ) {
                 content()
             }
@@ -75,32 +134,57 @@ private fun MenuBottomSheetHandle(
     onRequestDismiss: () -> Unit,
     contentDescription: String,
     isMenuDragBarDark: Boolean = false,
-    cornerShape: Shape =
-        MaterialTheme.shapes.large.copy(
-            bottomStart = CornerSize(0.dp),
-            bottomEnd = CornerSize(0.dp),
-        ),
+    isExpanded: Boolean = false,
+    cornerShape: Shape = RoundedCornerShape(topStart = COMPACT_TOP_RADIUS, topEnd = COMPACT_TOP_RADIUS),
 ) {
-    val handleColor by animateColorAsState(
+    val handleBg by animateColorAsState(
         targetValue = if (isMenuDragBarDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+        animationSpec = RufoxMotion.fastEffects(),
+        label = "menuHandleBg",
+    )
+    val pillWidth: Dp by animateDpAsState(
+        targetValue = if (isExpanded) HANDLE_WIDTH_EXPANDED else HANDLE_WIDTH_COMPACT,
+        animationSpec = RufoxMotion.sheetSpatial(),
+        label = "menuHandleWidth",
+    )
+    val pillColor by animateColorAsState(
+        targetValue =
+            if (isExpanded) {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.40f)
+            },
         animationSpec = RufoxMotion.fastEffects(),
         label = "menuHandleColor",
     )
     Column(
         modifier =
             Modifier.fillMaxWidth()
-                .background(
-                    color = handleColor,
-                    shape = cornerShape,
-                )
+                .background(color = handleBg, shape = cornerShape)
                 .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BottomSheetHandle(
-            onRequestDismiss = onRequestDismiss,
-            contentDescription = contentDescription,
-            modifier = modifier,
-        )
+        Box(
+            modifier =
+                modifier
+                    .clickable(onClick = onRequestDismiss)
+                    .semantics {
+                        this.contentDescription = contentDescription
+                        this.role = Role.Button
+                    }
+                    .padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.width(pillWidth).height(HANDLE_HEIGHT)) {
+                val radius = size.height / 2f
+                drawRoundRect(
+                    color = pillColor,
+                    topLeft = Offset.Zero,
+                    size = Size(size.width, size.height),
+                    cornerRadius = CornerRadius(radius, radius),
+                )
+            }
+        }
     }
 }
 

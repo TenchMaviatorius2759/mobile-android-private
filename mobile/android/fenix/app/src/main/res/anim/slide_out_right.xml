@@ -1,15 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- This Source Code Form is subject to the terms of the Mozilla Public
-   - License, v. 2.0. If a copy of the MPL was not distributed with this
-   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
-<!-- Rufox: shared-axis movement with Material 3 Expressive easing. -->
 <set xmlns:android="http://schemas.android.com/apk/res/android"
     android:shareInterpolator="false">
-    <translate android:fromXDelta="0%" android:toXDelta="30%"
-        android:interpolator="@interpolator/rufox_emphasized_accelerate"
-        android:duration="200"/>
-    <alpha android:fromAlpha="1.0" android:toAlpha="0"
-        android:interpolator="@android:interpolator/linear"
-        android:startOffset="0"
-        android:duration="120" />
+    <scale
+        android:duration="350"
+        android:fromXScale="1.0"
+        android:fromYScale="1.0"
+        android:interpolator="@interpolator/rufox_mornye_standard"
+        android:pivotX="50%"
+        android:pivotY="50%"
+        android:toXScale="0.88"
+        android:toYScale="0.88" />
+    <translate
+        android:duration="350"
+        android:fromXDelta="0%"
+        android:interpolator="@interpolator/rufox_mornye_cubic_in"
+        android:toXDelta="100%" />
+    <alpha
+        android:duration="190"
+        android:fromAlpha="1.0"
+        android:interpolator="@interpolator/rufox_mornye_cubic_in"
+        android:startOffset="160"
+        android:toAlpha="0.92" />
 </set>
