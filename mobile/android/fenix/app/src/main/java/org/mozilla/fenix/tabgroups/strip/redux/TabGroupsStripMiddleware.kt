@@ -57,8 +57,7 @@ class TabGroupsStripMiddleware(
         val tabId = addTab(groupId) ?: return
         val priv = privateTabGroups
         val bStore = browserStore
-        val isPrivateGroup = priv?.groups?.value?.any { it.id == groupId } == true
-        if (isPrivateGroup && priv != null && bStore != null) {
+        if (priv != null && bStore != null && priv.groups.value.any { it.id == groupId }) {
             scope.launch(dispatcher) {
                 val ready =
                     withTimeoutOrNull(PRIVATE_TAB_WAIT_MS) {
