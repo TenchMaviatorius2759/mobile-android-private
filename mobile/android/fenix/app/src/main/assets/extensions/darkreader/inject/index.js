@@ -10474,8 +10474,13 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
             removeSVGFilter();
             removeDynamicTheme();
             onDarkThemeDetected();
+            const releasePrepaint = () => {
+                requestAnimationFrame(() => requestAnimationFrame(finishRufoxPrepaint));
+            };
             if (document.readyState === "loading" && globalThis.rufoxPrepaint) {
-                document.addEventListener("DOMContentLoaded", finishRufoxPrepaint, {once: true});
+                document.addEventListener("DOMContentLoaded", releasePrepaint, {once: true});
+            } else if (globalThis.rufoxPrepaint) {
+                releasePrepaint();
             } else {
                 finishRufoxPrepaint();
             }

@@ -1,26 +1,19 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 "use strict";
-
-// Guesses the language of the page on the device, from its text and its lang
-// attribute, so the app can skip offering a translation into the same
-// language. Only the language code leaves the page; the text stays here.
 
 (() => {
   const SAMPLE_CHARS = 4000;
   const MAX_NODES = 1200;
   const MIN_LETTERS = 40;
   const DOMINANT_FRACTION = 0.6;
+  const MIXED_CYRILLIC_FRACTION = 0.3;
   const MAIN = "main, [role='main'], article";
   const IGNORE = "nav, aside, footer, [role='navigation'], [hidden], [aria-hidden='true'], " +
-    "script, style, noscript, template, code, pre, textarea, [contenteditable='true'], #rufox-translate-banner";
+    "script, style, noscript, template, code, pre, textarea, [contenteditable='true']";
   const NON_LATIN = new Set(["ru", "uk", "be", "bg", "sr", "mk", "kk", "zh", "ja", "ko", "ar", "he", "el"]);
   const NON_CYRILLIC = new Set(["en", "fi", "de", "fr", "it", "es", "pt", "pl", "tr", "nl", "sv"]);
   const CYRILLIC = new Set(["ru", "uk", "be", "bg", "sr", "mk", "kk", "ky", "mn"]);
+  const ENGLISH_WORDS = /\b(?:the|and|for|with|that|this|from|have|are|you|not|but|was|all)\b/gi;
 
-  // Letters that only some Cyrillic languages use.
   const CYRILLIC_MARKERS = {
     ru: /[ыэёЫЭЁ]/gu,
     uk: /[іїєґІЇЄҐ]/gu,
@@ -59,7 +52,9 @@
     const [best, hits] = scores[0];
     if (hits >= 2 && hits >= scores[1][1] * 2) return best;
     if (CYRILLIC.has(declared)) return declared;
-    return hits > 0 && best === "ru" ? "ru" : "";
+    if (hits > 0 && best === "ru") return "ru";
+    if (hits === 0) return "ru";
+    return best;
   }
 
   function detect() {
@@ -67,30 +62,91 @@
     const mainText = sampleText(main);
     const useMain = count(mainText, /\p{L}/gu) >= MIN_LETTERS;
     const text = useMain ? mainText : sampleText(document.body);
-    const declared = code(useMain ? main.closest("[lang]")?.lang : document.documentElement.lang);
+    const declared =
+      code(useMain ? main.closest("[lang]")?.lang : document.documentElement.lang) ||
+      code(document.documentElement.lang);
     const letters = count(text, /\p{L}/gu);
     if (letters < MIN_LETTERS) return { language: declared, sparse: true };
 
     const cyrillic = count(text, /\p{Script=Cyrillic}/gu);
     const latin = count(text, /\p{Script=Latin}/gu);
     if (cyrillic / letters >= DOMINANT_FRACTION) {
-      return { language: cyrillicLanguage(text, declared) };
+      return { language: cyrillicLanguage(text, declared), sparse: false };
+    }
+    if ((latin + cyrillic) / letters >= DOMINANT_FRACTION && cyrillic / letters >= MIXED_CYRILLIC_FRACTION) {
+      return { language: cyrillicLanguage(text, declared), sparse: false };
     }
     if (latin / letters >= DOMINANT_FRACTION) {
-      return { language: NON_LATIN.has(declared) ? "" : declared };
+      if (declared && !NON_LATIN.has(declared)) {
+        return { language: declared, sparse: false };
+      }
+      if (count(text, ENGLISH_WORDS) >= 3) {
+        return { language: "en", sparse: false };
+      }
+      return { language: NON_LATIN.has(declared) ? "" : declared, sparse: false };
     }
-    if ((latin + cyrillic) / letters >= DOMINANT_FRACTION) return { language: "mul" };
-    return { language: NON_CYRILLIC.has(declared) || CYRILLIC.has(declared) ? "" : declared };
+    const kana = count(text, /[\p{Script=Hiragana}\p{Script=Katakana}]/gu);
+    const han = count(text, /\p{Script=Han}/gu);
+    if ((kana + han) / letters >= DOMINANT_FRACTION) {
+      if (kana >= 3 || declared === "ja") return { language: "ja", sparse: false };
+      return { language: declared === "zh" || !declared ? "zh" : declared, sparse: false };
+    }
+    if (count(text, /\p{Script=Hangul}/gu) / letters >= DOMINANT_FRACTION) {
+      return { language: "ko", sparse: false };
+    }
+    if (count(text, /\p{Script=Arabic}/gu) / letters >= DOMINANT_FRACTION) {
+      return { language: declared && !NON_CYRILLIC.has(declared) ? declared : "ar", sparse: false };
+    }
+    if (count(text, /\p{Script=Hebrew}/gu) / letters >= DOMINANT_FRACTION) {
+      return { language: "he", sparse: false };
+    }
+    if (count(text, /\p{Script=Greek}/gu) / letters >= DOMINANT_FRACTION) {
+      return { language: "el", sparse: false };
+    }
+    return { language: NON_CYRILLIC.has(declared) || CYRILLIC.has(declared) ? "" : declared, sparse: false };
   }
 
-  function report({ language }) {
-    browser.runtime.sendMessage({ cmd: "lang", lang: language || "und" }).catch(() => {});
+  let lastUrl = "";
+  let lastLang = "";
+  let recheckTimer = null;
+  let rechecksForUrl = 0;
+
+  function report(result) {
+    const lang = result.language || "und";
+    const url = location.href;
+    if (url === lastUrl && lang === lastLang) return;
+    if (url !== lastUrl) {
+      lastUrl = url;
+      rechecksForUrl = 0;
+    }
+    lastLang = lang;
+    browser.runtime.sendMessage({ cmd: "lang", lang }).catch(() => {});
+  }
+
+  function scheduleRecheck(delayMs) {
+    clearTimeout(recheckTimer);
+    recheckTimer = setTimeout(() => {
+      rechecksForUrl++;
+      report(detect());
+    }, delayMs);
   }
 
   const first = detect();
-  if (first.sparse) {
-    setTimeout(() => report(detect()), 700);
-  } else {
-    report(first);
+  report(first);
+  scheduleRecheck(first.sparse ? 700 : 1200);
+
+  window.addEventListener("popstate", () => scheduleRecheck(500));
+  window.addEventListener("hashchange", () => scheduleRecheck(500));
+
+  if (document.body) {
+    const observer = new MutationObserver(() => {
+      if (location.href !== lastUrl) {
+        rechecksForUrl = 0;
+        scheduleRecheck(600);
+      } else if (rechecksForUrl < 4) {
+        scheduleRecheck(1000);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
   }
 })();

@@ -1,10 +1,9 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.darkmode
 
+import android.content.Context
+import android.graphics.Color
 import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import java.net.IDN
 import java.net.URI
 import kotlinx.coroutines.CoroutineScope
@@ -27,13 +26,6 @@ import org.json.JSONObject
 import org.mozilla.fenix.R
 import org.mozilla.fenix.utils.Settings
 
-/**
- * How websites are darkened.
- *
- * @property id Value stored in settings.
- * @property title Name shown to the user.
- * @property description What the mode does.
- */
 enum class RufoxSiteDarkMode(
     val id: String,
     @param:StringRes val title: Int,
@@ -43,18 +35,10 @@ enum class RufoxSiteDarkMode(
     DARK("dark", R.string.rufox_dark_mode_dark, R.string.rufox_dark_mode_dark_desc);
 
     companion object {
-        /** Legacy modes and the default all follow the device without forcing dark. */
         fun fromId(id: String): RufoxSiteDarkMode = if (id == LIGHT.id) LIGHT else DARK
     }
 }
 
-/**
- * Applies site theme settings and passes site exceptions to the bundled Dark Reader. Dark Reader is
- * only installed when recoloring is enabled and the device is in dark mode.
- *
- * @param settings Where the mode and the exceptions are stored.
- * @param deviceIsDark Whether Android is in dark mode, independent of the app theme.
- */
 @OptIn(ExperimentalAndroidComponentsApi::class)
 class RufoxDarkModeController(
     private val settings: Settings,
@@ -66,8 +50,6 @@ class RufoxDarkModeController(
     private var appliedDarkReader: Boolean? = null
     private var updatingDarkReader = false
     private var clearingLegacyColors = false
-
-    // Host of the page on screen and the content theme last given to Gecko for it.
     private var activeHost: String? = null
     private var appliedScheme: Int = UNSET
 
@@ -90,25 +72,24 @@ class RufoxDarkModeController(
             }
         }
 
-    /** The current mode. */
     val mode: RufoxSiteDarkMode
         get() = RufoxSiteDarkMode.fromId(settings.rufoxSiteDarkMode)
 
-    /** Whether to recolor sites that don't have their own dark theme. */
     val recolorSites: Boolean
         get() = settings.rufoxRecolorSites
 
-    /** Whether the browser currently requests dark for sites without exceptions. */
     fun requestsDarkSites(): Boolean = siteUsesDarkTheme(mode, deviceIsDark(), excluded = false)
 
-    /** Sites that stay light, subdomains included. */
+    fun viewportClearColor(context: Context): Int =
+        when {
+            settings.shouldUseOledTheme -> Color.BLACK
+            settings.shouldUseDarkTheme || requestsDarkSites() -> DARK_VIEWPORT_COLOR
+            else -> ContextCompat.getColor(context, R.color.fx_mobile_surface)
+        }
+
     val exceptions: Set<String>
         get() = settings.rufoxDarkModeExceptions
 
-    /**
-     * Applies the stored mode to [engine]: tells sites which theme to use and installs or
-     * uninstalls Dark Reader.
-     */
     fun apply(engine: Engine) {
         if (this.engine !== engine) {
             appliedScheme = UNSET
@@ -121,7 +102,6 @@ class RufoxDarkModeController(
         refresh()
     }
 
-    /** Updates an already running engine after the Android theme changes. */
     fun refresh() {
         val engine = engine ?: return
         clearLegacyColors(engine)
@@ -130,10 +110,6 @@ class RufoxDarkModeController(
         syncDarkReader(engine)
     }
 
-    /**
-     * Reports whether privacy.resistFingerprinting is on. It makes every site see a light theme, so
-     * dark themes of sites can't work with it.
-     */
     fun checkFingerprintingResistance(onResult: (Boolean) -> Unit) {
         val engine = engine ?: return onResult(false)
         engine.getBrowserPref(
@@ -143,12 +119,6 @@ class RufoxDarkModeController(
         )
     }
 
-    /**
-     * Follows the page on screen. Gecko has one content theme for all pages, so it's switched to
-     * light while an excluded site is shown and back to dark for the rest. Without this, sites with
-     * their own dark theme stayed dark even when excluded: only Dark Reader knew the exceptions.
-     * Collects in [scope] for as long as it lives.
-     */
     fun observe(store: BrowserStore, scope: CoroutineScope) {
         scope.launch {
             store
@@ -164,7 +134,6 @@ class RufoxDarkModeController(
         engine?.let { applyColorScheme(it) }
     }
 
-    /** The active site's colour scheme, with excluded sites always requesting light. */
     fun preferredColorScheme(): PreferredColorScheme =
         if (siteUsesDarkTheme(mode, deviceIsDark(), activeHost?.let(::isExcluded) == true)) {
             PreferredColorScheme.Dark
@@ -177,11 +146,33 @@ class RufoxDarkModeController(
         if (engine.settings.preferredColorScheme != preferred) {
             engine.settings.preferredColorScheme = preferred
         }
-        val scheme = if (preferred == PreferredColorScheme.Dark) CONTENT_DARK else CONTENT_LIGHT
-        // A menu-triggered reload needs an acknowledgement from Gecko, even if an earlier
-        // write of the same value is still pending.
+        val isDark = preferred == PreferredColorScheme.Dark
+        val scheme = if (isDark) CONTENT_DARK else CONTENT_LIGHT
         if (scheme == appliedScheme && onApplied == null) return
         appliedScheme = scheme
+        val paintDelay = if (isDark) DARK_INITIAL_PAINT_DELAY_MS else 0
+        engine.setBrowserPref(
+            INITIAL_PAINT_DELAY_PREF,
+            paintDelay,
+            Branch.USER,
+            onSuccess = {},
+            onError = {},
+        )
+        engine.setBrowserPref(
+            INITIAL_PAINT_DELAY_OOPIF_PREF,
+            paintDelay,
+            Branch.USER,
+            onSuccess = {},
+            onError = {},
+        )
+        val darkBg = if (settings.shouldUseOledTheme) OLED_DARK_BG else DEFAULT_DARK_BG
+        engine.setBrowserPref(
+            DARK_BACKGROUND_COLOR_PREF,
+            darkBg,
+            Branch.USER,
+            onSuccess = {},
+            onError = {},
+        )
         engine.setBrowserPref(
             CONTENT_COLOR_SCHEME,
             scheme,
@@ -195,26 +186,18 @@ class RufoxDarkModeController(
         )
     }
 
-    /** Selects a site theme, retaining the Dark Reader choice when switching to Light. */
     fun setMode(newMode: RufoxSiteDarkMode) {
         if (mode == newMode) return
-        // Preserve the previous "force" choice before replacing its stored mode.
         settings.rufoxRecolorSites = recolorSites
         settings.rufoxSiteDarkMode = newMode.id
         refresh()
     }
 
-    /** Stores the optional Dark Reader setting. */
     fun setRecolorSites(enabled: Boolean) {
         settings.rufoxRecolorSites = enabled
         refresh()
     }
 
-    /**
-     * Makes [host] stay light, or dark again. Turning dark again also drops the exception of a
-     * parent domain that covered it, since that is what kept the page light. [onApplied] is used by
-     * the browser menu to reload only after the theme update.
-     */
     fun setExcluded(host: String, excluded: Boolean, onApplied: (() -> Unit)? = null) {
         val normalized = normalizeHost(host) ?: return
         settings.rufoxDarkModeExceptions =
@@ -224,7 +207,6 @@ class RufoxDarkModeController(
         exceptionsChanged(onApplied)
     }
 
-    /** Replaces the exception [old] with [new]. Returns false if [new] is not a host name. */
     fun replaceException(old: String, new: String): Boolean {
         val normalized = normalizeHost(new) ?: return false
         settings.rufoxDarkModeExceptions = exceptions - old + normalized
@@ -232,7 +214,6 @@ class RufoxDarkModeController(
         return true
     }
 
-    /** Whether [host] stays light: it or one of its parent domains is an exception. */
     fun isExcluded(host: String): Boolean {
         val normalized = normalizeHost(host) ?: return false
         return exceptions.any { covers(it, normalized) }
@@ -248,8 +229,6 @@ class RufoxDarkModeController(
         }
     }
 
-    // Only migrate profiles that used the removed simplified mode. Otherwise leave custom Gecko
-    // colour and accessibility preferences alone.
     private fun clearLegacyColors(engine: Engine) {
         if (settings.rufoxSiteDarkMode != "colors" || clearingLegacyColors) return
         clearingLegacyColors = true
@@ -274,8 +253,6 @@ class RufoxDarkModeController(
 
     private fun shouldRecolorSites(): Boolean = requestsDarkSites() && recolorSites
 
-    // Installing and uninstalling are asynchronous. Reconcile again after completion so quick
-    // toggles or Android theme changes cannot leave the extension in the opposite state.
     private fun syncDarkReader(engine: Engine) {
         val enabled = shouldRecolorSites()
         if (updatingDarkReader || enabled == appliedDarkReader) return
@@ -341,6 +318,13 @@ class RufoxDarkModeController(
         internal const val EXTENSION_URL = "resource://android/assets/extensions/darkreader/"
         internal const val NATIVE_APP = "rufox"
         private const val CONTENT_COLOR_SCHEME = "layout.css.prefers-color-scheme.content-override"
+        private const val INITIAL_PAINT_DELAY_PREF = "nglayout.initialpaint.delay"
+        private const val INITIAL_PAINT_DELAY_OOPIF_PREF = "nglayout.initialpaint.delay_in_oopif"
+        private const val DARK_BACKGROUND_COLOR_PREF = "browser.display.background_color.dark"
+        private const val DARK_INITIAL_PAINT_DELAY_MS = 180
+        private const val DEFAULT_DARK_BG = "#181a1b"
+        private const val OLED_DARK_BG = "#000000"
+        private const val DARK_VIEWPORT_COLOR = 0xFF181A1B.toInt()
         private const val CONTENT_DARK = 0
         private const val CONTENT_LIGHT = 1
         private const val UNSET = -1
@@ -372,11 +356,6 @@ class RufoxDarkModeController(
         private fun covers(exception: String, host: String) =
             host == exception || host.endsWith(".$exception")
 
-        /**
-         * Turns [host] into the form Dark Reader compares against: lower case, punycode for
-         * international names such as .рф, without a leading "www.". Also accepts pasted HTTP(S)
-         * links.
-         */
         fun normalizeHost(host: String): String? {
             val input = host.trim()
             return if ("://" in input) hostFromUrl(input) else normalizeDomain(input)

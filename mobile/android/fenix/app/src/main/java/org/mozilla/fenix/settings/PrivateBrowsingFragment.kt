@@ -68,7 +68,9 @@ class PrivateBrowsingFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFr
             requirePreference<SwitchPreferenceCompat>(R.string.pref_key_open_links_in_a_private_tab)
 
         askExternalLinkModePref.apply {
-            isChecked = context.components.settings.rufoxAskExternalLinkMode
+            isChecked =
+                context.components.settings.rufoxAskExternalLinkMode &&
+                    !context.components.settings.openLinksInAPrivateTab
             setOnPreferenceChangeListener { _, newValue ->
                 val enabled = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
                 context.components.settings.rufoxAskExternalLinkMode = enabled

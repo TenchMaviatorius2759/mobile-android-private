@@ -165,6 +165,7 @@ import org.mozilla.fenix.tabstray.ext.isActiveDownload
 import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.translations.RufoxTranslationProvider
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
+import org.mozilla.fenix.translations.translationLanguageCode
 import org.mozilla.fenix.utils.RufoxWindowFocus
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.utils.Stories.hasUrlOfAHomeScreenStory
@@ -1151,10 +1152,15 @@ class BrowserToolbarMiddleware(
             RufoxTranslationProvider.YANDEX,
             -> translator.shouldOffer(tab?.content?.url, state.translationEngine.neverTranslateSites.orEmpty())
             RufoxTranslationProvider.FIREFOX -> {
-                val language = tab?.translationsState?.translationEngineState?.detectedLanguages?.documentLangTag
+                val detectedTag =
+                    tab?.translationsState?.translationEngineState?.detectedLanguages?.documentLangTag
+                        ?: browserScreenStore.state.pageTranslationStatus.fromSelectedLanguage?.code
+                val detectedCode = translationLanguageCode(detectedTag)
+                val targetCode = translator.effectiveTargetLanguage()
                 browserScreenStore.state.pageTranslationStatus.isTranslationPossible &&
+                    (detectedCode == null || detectedCode != targetCode) &&
                     !translator.isNeverTranslated(tab?.content?.url, state.translationEngine.neverTranslateSites.orEmpty()) &&
-                    !translator.isExcludedLanguage(language)
+                    !translator.isExcludedLanguage(detectedTag)
             }
         }
     }

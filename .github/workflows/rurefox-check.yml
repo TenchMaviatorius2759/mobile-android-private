@@ -26,7 +26,7 @@ jobs:
     env:
       MOZCONFIG: ${{ github.workspace }}/rurefox/mozconfig/check-arm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Проверить, что вырезанное не вернулось
         run: python3 rurefox/scripts/check-removed-features.py
@@ -46,7 +46,7 @@ jobs:
         run: ./mach gradle fenix:assembleRelease
 
       - name: Сохранить APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: fenix-check-unsigned
           path: ${{ env.RUREFOX_OBJDIR }}/gradle/build/mobile/android/fenix/app/outputs/apk/release/*.apk

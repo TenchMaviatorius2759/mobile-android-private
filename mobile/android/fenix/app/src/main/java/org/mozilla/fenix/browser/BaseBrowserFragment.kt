@@ -2146,6 +2146,9 @@ abstract class BaseBrowserFragment :
         val components = requireComponents
 
         components.core.rufoxDarkMode.refresh()
+        binding.browserLayout.setBackgroundColor(
+            components.core.rufoxDarkMode.viewportClearColor(requireContext()),
+        )
         hideToolbar()
 
         BiometricAuthenticationManager.biometricAuthenticationNeededInfo.shouldShowAuthenticationPrompt = true

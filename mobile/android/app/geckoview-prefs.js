@@ -450,5 +450,5 @@ pref("network.http.tcp_keepalive.long_lived_idle_time", 60);
 pref("network.http.http3.0rtt_timeout", 1500);
 pref("network.dns.native_https_timeout_android", 3000);
 pref("network.dns.skip_ipv6_when_no_addresses", true);
-pref("nglayout.initialpaint.delay", 0);
+pref("nglayout.initialpaint.delay", 150);
 pref("image.mem.decode_bytes_at_a_time", 65536);

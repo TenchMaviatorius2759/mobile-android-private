@@ -647,7 +647,6 @@ class RufoxPageTranslator(
     fun shouldOffer(url: String?, nativeSites: List<String> = emptyList()): Boolean {
         if (!canTranslate(url) || isNeverTranslated(url, nativeSites)) return false
         val detected = _pageLanguages.value[url]
-        if (detected == "mul") return true
         val language = translationLanguageCode(detected) ?: return false
         return language != effectiveTargetLanguage() && !isExcludedLanguage(language)
     }

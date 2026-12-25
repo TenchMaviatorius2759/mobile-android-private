@@ -2,6 +2,7 @@ package org.mozilla.fenix
 
 import android.app.Activity
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -20,6 +21,7 @@ import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.R as appcompatR
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.ui.graphics.toArgb
 import com.google.android.material.R as materialR
@@ -37,7 +39,19 @@ internal object RufoxExternalLinkChooserDialog {
         onPick: (private: Boolean, containerContextId: String?) -> Unit,
         onCancel: () -> Unit,
     ): BottomSheetDialog {
-        val themed = ContextThemeWrapper(activity, R.style.NormalTheme)
+        val themed = ContextThemeWrapper(activity, R.style.NormalTheme).apply {
+            val nightOverride =
+                when (AppCompatDelegate.getDefaultNightMode()) {
+                    AppCompatDelegate.MODE_NIGHT_YES -> Configuration.UI_MODE_NIGHT_YES
+                    AppCompatDelegate.MODE_NIGHT_NO -> Configuration.UI_MODE_NIGHT_NO
+                    else -> null
+                }
+            if (nightOverride != null) {
+                val config = Configuration(activity.resources.configuration)
+                config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightOverride
+                applyOverrideConfiguration(config)
+            }
+        }
         val density = themed.resources.displayMetrics.density
         fun dp(value: Int): Int = (value * density).toInt()
         fun dpf(value: Float): Float = value * density
@@ -55,7 +69,7 @@ internal object RufoxExternalLinkChooserDialog {
         val rippleColor = ColorStateList.valueOf((onSurface and 0x00FFFFFF) or 0x1F000000)
 
         var handled = false
-        val dialog = BottomSheetDialog(themed)
+        val dialog = BottomSheetDialog(themed, R.style.BottomSheet)
 
         val root =
             LinearLayout(themed).apply {

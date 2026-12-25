@@ -1,5 +1,4 @@
-/* A user-origin cover leaves the site's real styles visible to native-theme detection. */
-html[data-rufox-dark-reader-prepaint]::after {
+html:not([data-rufox-dark-reader-ready])::after {
     content: "" !important;
     display: block !important;
     position: fixed !important;
@@ -18,7 +17,6 @@ html[data-rufox-dark-reader-prepaint]::after {
     animation: rufox-prepaint-expire 1ms step-end 1400ms forwards !important;
 }
 
-/* Release even if the script was disconnected, blocked or stopped. */
 @keyframes rufox-prepaint-expire {
     to { visibility: hidden; }
 }

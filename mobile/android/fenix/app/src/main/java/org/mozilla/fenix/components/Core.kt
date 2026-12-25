@@ -3,7 +3,6 @@ package org.mozilla.fenix.components
 import android.content.Context
 import android.content.res.Configuration
 import androidx.annotation.VisibleForTesting
-import androidx.core.content.ContextCompat
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
@@ -191,11 +190,7 @@ class Core(
                 forceUserScalableContent = context.components.settings.forceEnableZoom,
                 loginAutofillEnabled = context.components.settings.shouldAutofillLogins,
                 enterpriseRootsEnabled = context.components.settings.allowThirdPartyRootCerts,
-                clearColor =
-                    ContextCompat.getColor(
-                        context,
-                        R.color.fx_mobile_surface,
-                    ),
+                clearColor = rufoxDarkMode.viewportClearColor(context),
                 httpsOnlyMode = context.components.settings.getHttpsOnlyMode(),
                 dohSettingsMode = context.components.settings.getDohSettingsMode(),
                 dohProviderUrl = context.components.settings.dohProviderUrl,

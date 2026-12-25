@@ -8,11 +8,12 @@ import android.os.Bundle
 import android.os.StrictMode
 import android.view.ContextThemeWrapper
 import androidx.annotation.VisibleForTesting
+import androidx.browser.customtabs.CustomTabsIntent
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import mozilla.appservices.fxaclient.contentUrl
 import mozilla.components.browser.state.state.SessionState
 import mozilla.components.concept.engine.EngineSession.LoadUrlFlags
-import mozilla.components.feature.customtabs.isCustomTabIntent
+import mozilla.components.feature.customtabs.isTrustedWebActivityIntent
 import mozilla.components.feature.intent.ext.sanitize
 import mozilla.components.feature.intent.processing.IntentProcessor
 import mozilla.components.feature.intent.processing.TabIntentProcessor.Companion.EXTRA_APP_LINK_LAUNCH_TYPE
@@ -29,6 +30,7 @@ import org.mozilla.fenix.HomeActivity.Companion.PRIVATE_BROWSING_MODE
 import org.mozilla.fenix.components.FxaServer
 import org.mozilla.fenix.components.IntentProcessorType
 import org.mozilla.fenix.components.getType
+import org.mozilla.fenix.customtabs.EXTRA_IS_SANDBOX_CUSTOM_TAB
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.isIntentInternal
 import org.mozilla.fenix.perf.MarkersActivityLifecycleCallbacks
@@ -66,6 +68,7 @@ class IntentReceiverActivity : Activity() {
                     uri = promptUri,
                     onPick = { isPrivate, containerContextId ->
                         chooserDialog = null
+                        intent.stripCustomTabExtras()
                         processIntent(
                             intent = intent,
                             overridePrivate = isPrivate,
@@ -103,13 +106,18 @@ class IntentReceiverActivity : Activity() {
         if (intent.action != Intent.ACTION_VIEW) return null
         if (intent.type == INTENT_TYPE_PDF) return null
         if (intent.hasExtra(PRIVATE_BROWSING_MODE)) return null
-        if (isCustomTabIntent(intent) || this.isIntentInternal()) return null
+        if (intent.getBooleanExtra(EXTRA_IS_SANDBOX_CUSTOM_TAB, false)) return null
+        if (isTrustedWebActivityIntent(intent)) return null
+        if (this.isIntentInternal() || isLaunchedBySelf()) return null
         val data = intent.toSafeIntent().data ?: return null
         val scheme = data.scheme?.lowercase()
         if (scheme != "http" && scheme != "https") return null
         if (isFxaPairingLink(data, fxaServerUrl())) return null
         return data
     }
+
+    private fun isLaunchedBySelf(): Boolean =
+        runCatching { referrer?.host == packageName }.getOrDefault(false)
 
     @JvmOverloads
     fun processIntent(
@@ -270,6 +278,19 @@ private fun Intent.stripUnwantedFlags() {
     flags = flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv()
     flags = flags and Intent.FLAG_ACTIVITY_CLEAR_TASK.inv()
     flags = flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS.inv()
+}
+
+private fun Intent.stripCustomTabExtras() {
+    removeExtra(CustomTabsIntent.EXTRA_SESSION)
+    val keys = extras?.keySet()?.toList().orEmpty()
+    for (key in keys) {
+        if (
+            key.startsWith("android.support.customtabs.") ||
+                key.startsWith("androidx.browser.customtabs.")
+        ) {
+            removeExtra(key)
+        }
+    }
 }
 
 private const val FXA_PAIRING_PATH = "/pair"

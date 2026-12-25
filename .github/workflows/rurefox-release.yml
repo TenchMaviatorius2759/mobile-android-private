@@ -50,7 +50,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Проверить сертификат Минцифры в коде
         run: |
@@ -65,7 +65,7 @@ jobs:
         run: rurefox/scripts/ci-setup.sh
 
       - name: Восстановить кэш компиляции
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.SCCACHE_DIR }}
           key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}-0
@@ -88,7 +88,7 @@ jobs:
 
       - name: Сохранить кэш компиляции (середина)
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.SCCACHE_DIR }}
           key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}-1
@@ -101,7 +101,7 @@ jobs:
 
       - name: Сохранить кэш компиляции
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.SCCACHE_DIR }}
           key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}-2
@@ -141,7 +141,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Сохранить APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: rurefox-release
           path: |
