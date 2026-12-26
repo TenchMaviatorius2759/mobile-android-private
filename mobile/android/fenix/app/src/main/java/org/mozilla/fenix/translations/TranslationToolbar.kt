@@ -1,7 +1,6 @@
 package org.mozilla.fenix.translations
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -31,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -47,7 +47,9 @@ import mozilla.components.compose.base.theme.Theme
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.theme.FirefoxTheme
+import org.mozilla.fenix.utils.RufoxHaptics
 import org.mozilla.fenix.utils.RufoxMotion
+import org.mozilla.fenix.utils.rufoxGlassBorder
 
 @Composable
 fun TranslationToolbar(
@@ -91,6 +93,7 @@ fun TranslationToolbar(
             MaterialTheme.colorScheme.onPrimaryContainer
         }
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val offsetX = remember { Animatable(0f) }
 
@@ -109,40 +112,51 @@ fun TranslationToolbar(
                         alpha = (1f - abs(dx) / (width * 0.75f)).coerceIn(0.15f, 1f)
                     }
                     .pointerInput(onClose) {
+                        var crossedThreshold = false
                         detectHorizontalDragGestures(
+                            onDragStart = { crossedThreshold = false },
                             onDragEnd = {
                                 val threshold = size.width * 0.28f
                                 val current = offsetX.value
                                 scope.launch {
                                     if (abs(current) > threshold) {
+                                        RufoxHaptics.click(context, 0.4f)
                                         offsetX.animateTo(
                                             targetValue = sign(current) * size.width.toFloat(),
-                                            animationSpec = RufoxMotion.fastSpatial(),
+                                            animationSpec = RufoxMotion.standardSpatial(),
                                         )
                                         onClose()
                                     } else {
                                         offsetX.animateTo(
                                             targetValue = 0f,
-                                            animationSpec = RufoxMotion.fastSpatial(),
+                                            animationSpec = RufoxMotion.expressiveFastSpatial(),
                                         )
                                     }
                                 }
                             },
                             onDragCancel = {
                                 scope.launch {
-                                    offsetX.animateTo(0f, animationSpec = RufoxMotion.fastSpatial())
+                                    offsetX.animateTo(0f, animationSpec = RufoxMotion.expressiveFastSpatial())
                                 }
                             },
                             onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
-                                scope.launch { offsetX.snapTo(offsetX.value + dragAmount) }
+                                val next = offsetX.value + dragAmount
+                                val threshold = size.width * 0.28f
+                                if (!crossedThreshold && abs(next) >= threshold) {
+                                    crossedThreshold = true
+                                    RufoxHaptics.tick(context, 0.28f)
+                                } else if (crossedThreshold && abs(next) < threshold * 0.75f) {
+                                    crossedThreshold = false
+                                }
+                                scope.launch { offsetX.snapTo(next) }
                             },
                         )
                     },
             shape = RoundedCornerShape(28.dp),
             color = containerColor,
             contentColor = contentColor,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+            border = rufoxGlassBorder(),
             shadowElevation = 4.dp,
         ) {
             Row(

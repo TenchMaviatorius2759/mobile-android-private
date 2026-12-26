@@ -37,6 +37,7 @@ import org.mozilla.fenix.components.toolbar.gestures.ToolbarHorizontalGesturesHa
 import org.mozilla.fenix.containers.rufoxOrderedTabsInSameScope
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.maxActiveTime
+import org.mozilla.fenix.utils.RufoxHaptics
 
 @Suppress("LargeClass", "TooManyFunctions")
 class ToolbarHorizontalGesturesHandler(
@@ -71,10 +72,14 @@ class ToolbarHorizontalGesturesHandler(
     private val minimumFlingVelocity = ViewConfiguration.get(activity).scaledMinimumFlingVelocity
 
     private var gestureDirection = GestureDirection.LEFT_TO_RIGHT
+    private var crossedSwitchThreshold = false
+    private var hitOverscrollEdge = false
 
     override fun onSwipeStarted(start: PointF, next: PointF): Boolean {
         val dx = next.x - start.x
         val dy = next.y - start.y
+        crossedSwitchThreshold = false
+        hitOverscrollEdge = false
         gestureDirection =
             if (dx < 0) {
                 GestureDirection.RIGHT_TO_LEFT
@@ -130,6 +135,13 @@ class ToolbarHorizontalGesturesHandler(
                                 )
                                 .coerceAtMost(windowWidth.toFloat() + previewOffset)
                     }
+                val fraction = abs(contentLayout.translationX) / windowWidth.coerceAtLeast(1)
+                if (!crossedSwitchThreshold && fraction >= GESTURE_FINISH_PERCENT) {
+                    crossedSwitchThreshold = true
+                    RufoxHaptics.tick(activity, 0.3f)
+                } else if (crossedSwitchThreshold && fraction < GESTURE_FINISH_PERCENT * 0.65) {
+                    crossedSwitchThreshold = false
+                }
             }
             is Destination.None -> {
                 val maxContentHidden = contentLayout.width * OVERSCROLL_HIDE_PERCENT
@@ -148,6 +160,10 @@ class ToolbarHorizontalGesturesHandler(
                                 )
                                 .coerceAtLeast(0f)
                     }
+                if (!hitOverscrollEdge && abs(contentLayout.translationX) >= maxContentHidden * 0.92) {
+                    hitOverscrollEdge = true
+                    RufoxHaptics.tick(activity, 0.22f)
+                }
             }
         }
     }
@@ -255,6 +271,7 @@ class ToolbarHorizontalGesturesHandler(
     }
 
     private fun animateToNextTab(tab: TabSessionState) {
+        RufoxHaptics.click(activity, 0.45f)
         val browserFinalXCoordinate: Float =
             when (gestureDirection) {
                 GestureDirection.RIGHT_TO_LEFT -> -windowWidth.toFloat() - previewOffset

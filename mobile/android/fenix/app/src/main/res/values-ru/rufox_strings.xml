@@ -495,4 +495,6 @@
     <string name="rufox_data_transfer_import_dialog_message">Отметьте разделы из файла, которые нужно восстановить:</string>
     <string name="rufox_data_transfer_summary_cookies">cookie: %1$d</string>
     <string name="rufox_data_transfer_summary_bookmarks">закладок: %1$d</string>
+    <string name="rufox_haptics_title">Тактильная отдача</string>
+    <string name="rufox_haptics_summary">Отклик при жестах, переключении вкладок и движении ползунков</string>
 </resources>

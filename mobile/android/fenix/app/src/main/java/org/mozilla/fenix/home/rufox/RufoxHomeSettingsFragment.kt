@@ -75,6 +75,7 @@ import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.utils.Settings
+import org.mozilla.fenix.utils.rememberRufoxSliderHaptics
 
 /**
  * Settings → Homepage. Replaces Firefox's screen, whose sections (stories, recent tabs, top
@@ -225,9 +226,15 @@ private fun RufoxHomeSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            val sliderContext = LocalContext.current
+            val sliderHaptics = rememberRufoxSliderHaptics()
             Slider(
                 value = dim,
-                onValueChange = RufoxHomePrefs::saveWallpaperDim,
+                onValueChange = { next ->
+                    RufoxHomePrefs.saveWallpaperDim(next)
+                    sliderHaptics.onContinuousChange(sliderContext, next / RufoxHomePrefs.MAX_DIM)
+                },
+                onValueChangeFinished = { sliderHaptics.reset() },
                 valueRange = 0f..RufoxHomePrefs.MAX_DIM,
                 modifier =
                     Modifier.padding(horizontal = 16.dp).semantics {

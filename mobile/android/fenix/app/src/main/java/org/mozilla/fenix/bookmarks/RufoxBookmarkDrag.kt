@@ -26,18 +26,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import org.mozilla.fenix.utils.RufoxHaptics
 
 internal sealed interface BookmarkDropTarget {
     data class InsertAt(val visualIndex: Int) : BookmarkDropTarget
@@ -213,7 +213,7 @@ internal fun Modifier.bookmarkRowDragGestures(
     onReorder: (guid: String, toIndex: Int) -> Unit,
     onDropIntoFolder: (guid: String, folderGuid: String) -> Unit,
 ): Modifier {
-    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val currentEnabled by rememberUpdatedState(enabled)
     val currentItems by rememberUpdatedState(editableItems)
@@ -244,7 +244,7 @@ internal fun Modifier.bookmarkRowDragGestures(
                 return@awaitEachGesture
             }
 
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            RufoxHaptics.longPressConfirm(context)
             if (!currentEnabled) {
                 currentOnLongClick()
                 return@awaitEachGesture
@@ -267,12 +267,12 @@ internal fun Modifier.bookmarkRowDragGestures(
                         )
                         change.consume()
                         if (dragState.updateBy(0f, currentItems())) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            RufoxHaptics.tick(context, 0.32f)
                         }
                     } else if (startedDrag) {
                         change.consume()
                         if (dragState.updateBy(delta.y, currentItems())) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            RufoxHaptics.tick(context, 0.32f)
                         }
                     }
                 }

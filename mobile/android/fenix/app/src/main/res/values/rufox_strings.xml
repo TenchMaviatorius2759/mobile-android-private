@@ -493,4 +493,6 @@
     <string name="rufox_data_transfer_import_dialog_message">Select which sections from this file should be restored:</string>
     <string name="rufox_data_transfer_summary_cookies">cookies: %1$d</string>
     <string name="rufox_data_transfer_summary_bookmarks">bookmarks: %1$d</string>
+    <string name="rufox_haptics_title">Haptic feedback</string>
+    <string name="rufox_haptics_summary">Tactile response for gestures, tab swipes, and sliders</string>
 </resources>

@@ -458,17 +458,15 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
                 if (shouldUsePredictiveBackLongPress()) {
                     backLongPressJob?.cancel()
                 }
+                RufoxSettingsExitCard.onPredictiveBackCommitted()
                 super.handleOnBackPressed()
             }
 
             private fun isButtonPress(backEvent: BackEventCompat): Boolean {
                 return (
-                // Both touchX and touchY being 0 means this is a back button press and not a back gesture.
-                // Android 16+ will introduce a better way of checking for this.
-                // See https://bugzilla.mozilla.org/show_bug.cgi?id=1944282
-                (backEvent.touchX == 0.0f && backEvent.touchY == 0.0f) ||
-                    // touchX and touchY are also documented to return NaN for button presses
-                    (backEvent.touchX.isNaN() && backEvent.touchY.isNaN()))
+                    (backEvent.touchX == 0.0f && backEvent.touchY == 0.0f) ||
+                        (backEvent.touchX.isNaN() && backEvent.touchY.isNaN())
+                )
             }
 
             override fun handleOnBackStarted(backEvent: BackEventCompat) {
@@ -477,6 +475,14 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
                         delay(ViewConfiguration.getLongPressTimeout().toLong())
                         handleBackLongPress()
                     }
+                } else if (shouldUsePredictiveBackLongPress()) {
+                    RufoxSettingsExitCard.onPredictiveBackStarted(supportFragmentManager, backEvent)
+                }
+            }
+
+            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                if (shouldUsePredictiveBackLongPress() && !isButtonPress(backEvent)) {
+                    RufoxSettingsExitCard.onPredictiveBackProgressed(backEvent)
                 }
             }
 
@@ -484,6 +490,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
                 if (shouldUsePredictiveBackLongPress()) {
                     backLongPressJob?.cancel()
                 }
+                RufoxSettingsExitCard.onPredictiveBackCancelled()
             }
         }
 

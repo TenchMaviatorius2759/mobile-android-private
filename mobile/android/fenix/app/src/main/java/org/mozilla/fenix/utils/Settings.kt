@@ -3433,10 +3433,15 @@ class Settings(
             default = { true },
         )
 
-    /** Rufox: the address bar shows only the site's address, not the whole link. */
     var rufoxToolbarDomainOnly by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_rufox_toolbar_domain_only),
+            default = { true },
+        )
+
+    var rufoxHapticsEnabled by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_rufox_haptics),
             default = { true },
         )
 

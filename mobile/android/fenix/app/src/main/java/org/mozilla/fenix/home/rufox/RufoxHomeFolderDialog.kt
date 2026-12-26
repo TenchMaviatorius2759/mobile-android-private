@@ -2,7 +2,6 @@ package org.mozilla.fenix.home.rufox
 
 import android.view.ViewGroup
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -65,7 +65,9 @@ import kotlinx.coroutines.launch
 import mozilla.components.feature.top.sites.TopSite
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
+import org.mozilla.fenix.utils.RufoxHaptics
 import org.mozilla.fenix.utils.RufoxMotion
+import org.mozilla.fenix.utils.rufoxGlassBorder
 import org.mozilla.fenix.utils.rufoxListShape
 
 private const val FOLDER_MIN_SCALE = 0.78f
@@ -260,12 +262,14 @@ internal fun RufoxFolderDialog(
     val drag = remember(folder.id) { TileDragState() }
     var headerMenuOpen by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val progress = remember(folder.id) { Animatable(0f) }
     var closing by remember(folder.id) { mutableStateOf(false) }
     var cardCenter by remember(folder.id) { mutableStateOf<Offset?>(null) }
 
     LaunchedEffect(folder.id) {
+        RufoxHaptics.click(context, 0.35f)
         RufoxHomeFolderBlur.isOpen = true
         progress.animateTo(1f, animationSpec = RufoxMotion.sheetSpatial())
     }
@@ -343,7 +347,7 @@ internal fun RufoxFolderDialog(
                             },
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    border = rufoxGlassBorder(),
                     tonalElevation = 6.dp,
                     shadowElevation = 12.dp,
                 ) {

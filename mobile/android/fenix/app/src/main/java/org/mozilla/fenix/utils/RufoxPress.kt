@@ -26,6 +26,12 @@ internal object RufoxMotion {
     fun <T> fastSpatial() =
         spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = FAST_SPATIAL_STIFFNESS)
 
+    fun <T> expressiveFastSpatial() =
+        spring<T>(dampingRatio = EXPRESSIVE_FAST_DAMPING, stiffness = EXPRESSIVE_FAST_STIFFNESS)
+
+    fun <T> standardSpatial() =
+        spring<T>(dampingRatio = STANDARD_SPATIAL_DAMPING, stiffness = STANDARD_SPATIAL_STIFFNESS)
+
     fun <T> defaultSpatial() =
         spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = DEFAULT_SPATIAL_STIFFNESS)
 
@@ -41,6 +47,10 @@ internal object RufoxMotion {
     fun <T> exitEffects() = tween<T>(durationMillis = EXIT_EFFECT_MS, easing = EaseOut)
 
     private const val FAST_SPATIAL_STIFFNESS = 600f
+    private const val EXPRESSIVE_FAST_DAMPING = 0.78f
+    private const val EXPRESSIVE_FAST_STIFFNESS = 800f
+    private const val STANDARD_SPATIAL_DAMPING = 0.9f
+    private const val STANDARD_SPATIAL_STIFFNESS = 700f
     private const val DEFAULT_SPATIAL_STIFFNESS = 380f
     private const val SHEET_SPATIAL_STIFFNESS = 280f
     private const val FAST_EFFECT_MS = 150

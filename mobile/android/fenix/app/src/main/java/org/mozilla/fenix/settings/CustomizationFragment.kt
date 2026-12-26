@@ -41,6 +41,7 @@ import org.mozilla.fenix.settings.settingssearch.PreferenceFileInformation.Custo
 import org.mozilla.fenix.settings.settingssearch.SettingsSearchItem
 import org.mozilla.fenix.settings.settingssearch.SettingsSearchProvider
 import org.mozilla.fenix.translations.TranslationsEnabledSettings
+import org.mozilla.fenix.utils.RufoxHaptics
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.utils.view.addToRadioGroup
 
@@ -415,6 +416,18 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_swipe_toolbar_show_tabs).apply {
             isChecked = context.components.settings.isSwipeToolbarToShowTabsEnabled
             onPreferenceChangeListener = SharedPreferenceUpdater()
+        }
+        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_rufox_haptics).apply {
+            isChecked = context.components.settings.rufoxHapticsEnabled
+            onPreferenceChangeListener = { _, newValue ->
+                val enabled = (newValue as? Boolean) ?: true
+                context.components.settings.rufoxHapticsEnabled = enabled
+                RufoxHaptics.setEnabled(enabled)
+                if (enabled) {
+                    RufoxHaptics.click(context, 0.5f)
+                }
+                true
+            }
         }
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_shake_gesture_enabled).apply {
             isVisible = context.components.settings.shakeToSummarizeFeatureFlagEnabled && isSummarizationEnabled

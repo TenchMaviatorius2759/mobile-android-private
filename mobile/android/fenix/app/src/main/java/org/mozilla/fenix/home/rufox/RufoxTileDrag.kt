@@ -15,19 +15,19 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
 import kotlin.math.abs
+import org.mozilla.fenix.utils.RufoxHaptics
 import org.mozilla.fenix.utils.RufoxMotion
 
 private const val DRAGGED_SCALE = 1.06f
@@ -199,7 +199,7 @@ internal fun Modifier.tileGestures(
     onTap: () -> Unit,
     onMenu: () -> Unit,
 ): Modifier {
-    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val currentOrder by rememberUpdatedState(order)
     val currentCanMerge by rememberUpdatedState(canMerge)
@@ -232,7 +232,7 @@ internal fun Modifier.tileGestures(
                 return@awaitEachGesture
             }
 
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            RufoxHaptics.longPressConfirm(context)
             state.start(key, currentOrder())
             var travelled = 0f
             val finished = drag(longPress.id) { change ->
@@ -244,10 +244,10 @@ internal fun Modifier.tileGestures(
                 when (val update = state.dragBy(delta, from, orderNow, currentCanMerge)) {
                     is TileDragState.DragUpdate.Move -> {
                         currentOnMove(from, update.to)
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        RufoxHaptics.tick(context, 0.32f)
                     }
                     is TileDragState.DragUpdate.MergeHover -> {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        RufoxHaptics.click(context, 0.42f)
                     }
                     TileDragState.DragUpdate.None -> Unit
                 }

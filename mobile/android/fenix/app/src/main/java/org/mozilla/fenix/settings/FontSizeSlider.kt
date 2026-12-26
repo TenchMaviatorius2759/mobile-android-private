@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -44,6 +45,7 @@ import mozilla.components.compose.base.theme.PreviewThemeProvider
 import mozilla.components.compose.base.theme.Theme
 import org.mozilla.fenix.R
 import org.mozilla.fenix.theme.FirefoxTheme
+import org.mozilla.fenix.utils.rememberRufoxSliderHaptics
 
 private const val HALF_ALPHA = 0.5F
 private const val BASE_SAMPLE_TEXT_SIZE = 14
@@ -149,6 +151,8 @@ private fun FontSizeSlider(
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val sliderHaptics = rememberRufoxSliderHaptics()
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -156,10 +160,11 @@ private fun FontSizeSlider(
         Slider(
             value = value.coerceIn(start.toFloat(), end.toFloat()),
             onValueChange = { newInput ->
-                // The slider input is continuous, but we want the value to change by 5.
-                val newSliderValue = newInput.snapToStep(start, step)
-
-                onValueChange(newSliderValue.toFloat())
+                val newSliderValue = newInput.snapToStep(start, step).toFloat()
+                val stepChanged = newSliderValue != value
+                val progress = ((newSliderValue - start) / (end - start)).coerceIn(0f, 1f)
+                sliderHaptics.onSteppedChange(context, progress, stepChanged)
+                onValueChange(newSliderValue)
             },
             valueRange = start.toFloat()..end.toFloat(),
             modifier =
@@ -168,7 +173,10 @@ private fun FontSizeSlider(
                     testTag = "fontSizeSlider"
                 },
             enabled = isEnabled,
-            onValueChangeFinished = onValueChangeFinished,
+            onValueChangeFinished = {
+                sliderHaptics.reset()
+                onValueChangeFinished()
+            },
             steps = (end - start) / step - 1,
             thumb = { Thumb(isEnabled) },
             track = { Track(((value - start) / (end - start)).coerceIn(0f, 1f), isEnabled) },
