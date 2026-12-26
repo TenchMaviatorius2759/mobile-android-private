@@ -1,15 +1,13 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.translations.preferences.downloadlanguages
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,7 +22,6 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.translations.settings.TranslationActionRow
 import org.mozilla.fenix.translations.settings.TranslationSectionTitle
 
-/** Language models managed by the on-device engine. */
 @Composable
 internal fun DownloadLanguagesPreference(
     modelItems: List<DownloadLanguageItemPreference>,
@@ -34,15 +31,18 @@ internal fun DownloadLanguagesPreference(
     onItemClick: (DownloadLanguageItemPreference) -> Unit,
 ) {
     val (downloaded, available) = modelItems.partition { it.languageModel.status.isStoredModel() }
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             item("intro") {
                 Text(
                     text = stringResource(R.string.rufox_translator_download_intro),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -57,7 +57,7 @@ internal fun DownloadLanguagesPreference(
                                 else -> R.string.rufox_translator_models_empty
                             },
                         ),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                         color = if (hasError) {
                             MaterialTheme.colorScheme.error
                         } else {
@@ -69,18 +69,32 @@ internal fun DownloadLanguagesPreference(
             }
             if (downloaded.isNotEmpty()) {
                 item("downloaded") {
+                    Spacer(modifier = Modifier.height(6.dp))
                     TranslationSectionTitle(stringResource(R.string.download_languages_available_languages_preference))
                 }
-                items(downloaded, key = { it.languageModel.language?.code ?: "all" }) { model ->
-                    LanguageModelRow(model, fileSizeFormatter, onItemClick)
+                itemsIndexed(downloaded, key = { _, model -> model.languageModel.language?.code ?: "all" }) { index, model ->
+                    LanguageModelRow(
+                        item = model,
+                        fileSizeFormatter = fileSizeFormatter,
+                        first = index == 0,
+                        last = index == downloaded.lastIndex,
+                        onClick = onItemClick,
+                    )
                 }
             }
             if (available.isNotEmpty()) {
                 item("available") {
+                    Spacer(modifier = Modifier.height(10.dp))
                     TranslationSectionTitle(stringResource(R.string.download_language_header_preference))
                 }
-                items(available, key = { it.languageModel.language?.code ?: "all" }) { model ->
-                    LanguageModelRow(model, fileSizeFormatter, onItemClick)
+                itemsIndexed(available, key = { _, model -> model.languageModel.language?.code ?: "all" }) { index, model ->
+                    LanguageModelRow(
+                        item = model,
+                        fileSizeFormatter = fileSizeFormatter,
+                        first = index == 0,
+                        last = index == available.lastIndex,
+                        onClick = onItemClick,
+                    )
                 }
             }
         }
@@ -91,6 +105,8 @@ internal fun DownloadLanguagesPreference(
 private fun LanguageModelRow(
     item: DownloadLanguageItemPreference,
     fileSizeFormatter: FileSizeFormatter,
+    first: Boolean,
+    last: Boolean,
     onClick: (DownloadLanguageItemPreference) -> Unit,
 ) {
     val status = item.languageModel.status
@@ -123,6 +139,8 @@ private fun LanguageModelRow(
         },
         enabled = item.enabled && !inProgress,
         showChevron = false,
+        first = first,
+        last = last,
         onClick = { onClick(item) },
     )
 }

@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.translations.preferences.automatic
 
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,25 +24,24 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.translations.settings.TranslationActionRow
 
-/**
- * Automatic Translate preference screen.
- *
- * @param automaticTranslationListPreferences List of [AutomaticTranslationItemPreference]s to display.
- * @param hasLanguageError If a translation error occurs.
- * @param onItemClick Invoked when the user clicks on the a item from the list.
- */
 @Composable
 fun AutomaticTranslationPreference(
     automaticTranslationListPreferences: List<AutomaticTranslationItemPreference>,
     hasLanguageError: Boolean = false,
     onItemClick: (AutomaticTranslationItemPreference) -> Unit,
 ) {
-    Surface(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             item {
                 Text(
                     text = stringResource(R.string.automatic_translation_header_preference),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -55,18 +50,20 @@ fun AutomaticTranslationPreference(
                 item {
                     Text(
                         text = stringResource(R.string.automatic_translation_error_warning_text),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
 
-            items(automaticTranslationListPreferences, key = { it.language.code }) { item ->
+            itemsIndexed(automaticTranslationListPreferences, key = { _, item -> item.language.code }) { index, item ->
                 TranslationActionRow(
                     label = item.language.localizedDisplayName ?: item.language.code,
                     description = stringResource(item.automaticTranslationOptionPreference.titleId),
                     icon = iconsR.drawable.mozac_ic_translate_24,
+                    first = index == 0,
+                    last = index == automaticTranslationListPreferences.lastIndex,
                     onClick = { onItemClick(item) },
                 )
             }

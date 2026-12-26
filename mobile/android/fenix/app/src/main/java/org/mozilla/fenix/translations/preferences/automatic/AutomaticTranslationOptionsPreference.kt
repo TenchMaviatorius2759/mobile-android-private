@@ -1,13 +1,10 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.translations.preferences.automatic
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -22,12 +19,6 @@ import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.translations.settings.TranslationChoiceRow
 import org.mozilla.fenix.translations.settings.TranslationSection
 
-/**
- * Firefox Automatic Translation Options preference screen.
- *
- * @param selectedOption Selected option that will come from the translations engine.
- * @param onItemClick Invoked when the user clicks on a [AutomaticTranslationOptionPreference] from the list.
- */
 @Composable
 fun AutomaticTranslationOptionsPreference(
     selectedOption: AutomaticTranslationOptionPreference,
@@ -39,18 +30,23 @@ fun AutomaticTranslationOptionsPreference(
         AutomaticTranslationOptionPreference.NeverTranslate(),
     )
 
-    Surface(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
             item {
                 TranslationSection(
                     title = stringResource(R.string.rufox_translator_auto_models),
                     modifier = Modifier.selectableGroup(),
                 ) {
-                    options.forEach { option ->
+                    options.forEachIndexed { index, option ->
                         TranslationChoiceRow(
                             label = stringResource(option.titleId),
                             description = stringResource(option.summaryId.first(), stringResource(option.summaryId.last())),
                             selected = selectedOption == option,
+                            first = index == 0,
+                            last = index == options.lastIndex,
                             onClick = { onItemClick(option) },
                         )
                     }

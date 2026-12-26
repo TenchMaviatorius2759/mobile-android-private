@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.translations.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -11,9 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -43,6 +38,7 @@ import java.text.Collator
 import java.util.Locale
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
+import org.mozilla.fenix.settings.rufox.rufoxSettingsSegmentShape
 import org.mozilla.fenix.translations.preferences.nevertranslatesite.NeverTranslateSiteDialogPreference
 import org.mozilla.fenix.translations.translationLanguageCode
 
@@ -82,23 +78,26 @@ internal fun RufoxLanguageExclusionsDialog(
                 } else {
                     LazyColumn(
                         modifier = Modifier.heightIn(max = 280.dp).weight(1f, fill = false),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        items(displayed, key = { it.code }) { item ->
+                        itemsIndexed(displayed, key = { _, item -> item.code }) { index, item ->
                             val checked = item.code in selected
                             Surface(
                                 color = if (checked) {
                                     MaterialTheme.colorScheme.secondaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
                                 },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = rufoxSettingsSegmentShape(
+                                    first = index == 0,
+                                    last = index == displayed.lastIndex,
+                                ),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth()
                                         .toggleable(checked, role = Role.Checkbox, onValueChange = { onChange(item.code, it) })
                                         .heightIn(min = 48.dp)
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
@@ -166,15 +165,18 @@ internal fun RufoxSiteExclusionsDialog(
                 } else {
                     LazyColumn(
                         modifier = Modifier.heightIn(max = 220.dp).weight(1f, fill = false),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        items(sites, key = { it }) { host ->
+                        itemsIndexed(sites, key = { _, host -> host }) { index, host ->
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                shape = rufoxSettingsSegmentShape(
+                                    first = index == 0,
+                                    last = index == sites.lastIndex,
+                                ),
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(host, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -219,7 +221,6 @@ private fun translationLanguages(locale: Locale, selected: Set<String>): List<Tr
         }.sortedWith { first, second -> collator.compare(first.label, second.label) }.toList()
 }
 
-// Gecko's old settings store origins, while Rufox stores hosts and includes subdomains.
 internal fun mergeTranslationSiteExclusions(
     appSites: Set<String>,
     engineSites: Collection<String>,

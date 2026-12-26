@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
 package org.mozilla.fenix.settings
 
 import android.content.Context
@@ -17,16 +13,11 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceViewHolder
 import com.google.android.material.R as materialR
 import com.google.android.material.color.MaterialColors
-import mozilla.components.support.ktx.android.content.pixelSizeFor
 import org.mozilla.fenix.GleanMetrics.CustomizationSettings
 import org.mozilla.fenix.R
 import org.mozilla.fenix.ext.isWideWindow
 import org.mozilla.fenix.utils.view.addToRadioGroup
 
-/**
- * Custom Preference that renders the options list. Selecting an option moves it to the top and persists to
- * SharedPreferences.
- */
 internal abstract class ToolbarShortcutPreference
 @JvmOverloads
 constructor(
@@ -47,10 +38,6 @@ constructor(
 
     protected abstract val options: List<ShortcutOption>
 
-    /**
-     * Returns whether [option] can be selected. A disabled option is still shown but greyed out and non-clickable.
-     * Defaults to `true`.
-     */
     protected open fun isOptionEnabled(option: ShortcutOption): Boolean = true
 
     protected abstract fun readSelectedKey(): String
@@ -61,10 +48,6 @@ constructor(
 
     protected abstract fun getSelectedIconImageView(holder: PreferenceViewHolder): ImageView?
 
-    /**
-     * The toolbar type reported in telemetry. Separate from [getToolbarType] so a preference can reuse another type's
-     * preview layout but still be reported on its own.
-     */
     protected open fun getTelemetryToolbarType(): String =
         when (getToolbarType()) {
             EXPANDED_TOOLBAR_TYPE -> EXPANDED_TOOLBAR_TYPE
@@ -97,16 +80,9 @@ constructor(
         val shortcutPreview = holder.itemView.findViewById<View>(shortcutPreviewId)
 
         shortcutPreview?.updateLayoutParams<LinearLayout.LayoutParams> {
-            if (context.isWideWindow()) {
-                gravity = Gravity.NO_GRAVITY
-                marginStart = context.pixelSizeFor(R.dimen.top_bar_alignment_margin_start)
-                marginEnd = 0
-            } else {
-                gravity = Gravity.CENTER_HORIZONTAL
-                val horizontalMargin = context.pixelSizeFor(R.dimen.radiobutton_preference_margin_start)
-                marginStart = horizontalMargin
-                marginEnd = horizontalMargin
-            }
+            gravity = if (context.isWideWindow()) Gravity.NO_GRAVITY else Gravity.CENTER_HORIZONTAL
+            marginStart = 0
+            marginEnd = 0
         }
     }
 
