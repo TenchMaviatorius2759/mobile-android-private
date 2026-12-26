@@ -1528,6 +1528,9 @@
     }
     function hasDarkRootAttributes() {
         const root = document.documentElement;
+        if (!root) {
+            return false;
+        }
         const body = document.body;
         const darkClasses = ["dark", "dark-theme", "theme-dark", "dark-mode", "night-mode"];
         for (const cls of darkClasses) {
@@ -1547,6 +1550,12 @@
         if (
             colorMode === "dark" ||
             (colorMode === "auto" && isSystemDarkModeEnabled() && root.dataset.darkTheme)
+        ) {
+            return true;
+        }
+        if (
+            (root.dataset.colorScheme || "").toLowerCase() === "dark" ||
+            (body?.dataset.colorScheme || "").toLowerCase() === "dark"
         ) {
             return true;
         }
@@ -1627,7 +1636,7 @@
             return true;
         }
         if (
-            document.documentElement.style.backgroundColor ||
+            document.documentElement?.style.backgroundColor ||
             (document.body && document.body.style.backgroundColor)
         ) {
             return true;
@@ -10457,7 +10466,8 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
         removeNode(document.getElementById("dark-reader-svg"));
     }
 
-    const NATIVE_THEME_CHECK_TIMEOUT_MS = 750;
+    const POST_DOM_STYLESHEET_TIMEOUT_MS = 900;
+    const SPA_STYLE_TIMEOUT_MS = 1200;
     let cancelNativeThemeCheck;
 
     function stopNativeThemeCheck() {
@@ -10477,17 +10487,37 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
             }
         } catch {}
         const nativeSystemTheme = hint?.systemTheme && isSystemDarkModeEnabled();
-        if (nativeSystemTheme || matchesDetectorHintNow(hint)) {
+        function hasImmediateNativeDark() {
+            if (nativeSystemTheme || matchesDetectorHintNow(hint) || hasDarkRootAttributes()) {
+                return true;
+            }
+            const meta = document.querySelector(COLOR_SCHEME_META_SELECTOR);
+            if (meta) {
+                const content = (meta.content || "").trim().toLowerCase();
+                const tokens = content ? content.split(/\s+/) : [];
+                if (content === "dark" || content === "only dark" || (isSystemDarkModeEnabled() && tokens.includes("dark"))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (hasImmediateNativeDark()) {
             useNativeTheme();
             return;
         }
+
+        let postDomTimer = 0;
+        let spaTimer = 0;
+        let earlyObserver = null;
+        let spaObserver = null;
+        const pending = new Map();
 
         function check() {
             stopNativeThemeCheck();
             if (!(document.documentElement instanceof HTMLHtmlElement)) {
                 return;
             }
-            if (nativeSystemTheme || matchesDetectorHintNow(hint)) {
+            if (hasImmediateNativeDark()) {
                 useNativeTheme();
                 return;
             }
@@ -10500,6 +10530,37 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
             });
         }
 
+        function checkOrWaitForSpaStyle() {
+            if (hasImmediateNativeDark()) {
+                stopNativeThemeCheck();
+                useNativeTheme();
+                return;
+            }
+            if (hasSomeStyle() || document.readyState === "complete") {
+                check();
+                return;
+            }
+            if (!spaObserver) {
+                spaObserver = new MutationObserver(() => {
+                    if (hasImmediateNativeDark()) {
+                        stopNativeThemeCheck();
+                        useNativeTheme();
+                    } else if (hasSomeStyle()) {
+                        check();
+                    }
+                });
+                if (document.documentElement) {
+                    spaObserver.observe(document.documentElement, {childList: true, attributes: true});
+                }
+                if (document.head) {
+                    spaObserver.observe(document.head, {childList: true});
+                }
+            }
+            if (!spaTimer) {
+                spaTimer = setTimeout(check, SPA_STYLE_TIMEOUT_MS);
+            }
+        }
+
         if (hint?.target && hint?.match?.length) {
             detectUsingHint(hint, () => {
                 stopNativeThemeCheck();
@@ -10507,8 +10568,12 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
             });
         }
 
-        const pending = new Map();
         function afterDomReady() {
+            if (hasImmediateNativeDark()) {
+                stopNativeThemeCheck();
+                useNativeTheme();
+                return;
+            }
             for (const link of document.querySelectorAll('link[rel~="stylesheet"]')) {
                 if (
                     !link.href ||
@@ -10524,7 +10589,7 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
                     link.removeEventListener("error", done);
                     pending.delete(link);
                     if (pending.size === 0) {
-                        check();
+                        checkOrWaitForSpaStyle();
                     }
                 };
                 pending.set(link, done);
@@ -10532,14 +10597,26 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
                 link.addEventListener("error", done);
             }
             if (pending.size === 0) {
-                check();
+                checkOrWaitForSpaStyle();
+            } else {
+                postDomTimer = setTimeout(checkOrWaitForSpaStyle, POST_DOM_STYLESHEET_TIMEOUT_MS);
             }
         }
 
-        const timeout = setTimeout(check, NATIVE_THEME_CHECK_TIMEOUT_MS);
         cancelNativeThemeCheck = () => {
             cancelNativeThemeCheck = null;
-            clearTimeout(timeout);
+            if (postDomTimer) {
+                clearTimeout(postDomTimer);
+                postDomTimer = 0;
+            }
+            if (spaTimer) {
+                clearTimeout(spaTimer);
+                spaTimer = 0;
+            }
+            earlyObserver?.disconnect();
+            earlyObserver = null;
+            spaObserver?.disconnect();
+            spaObserver = null;
             stopDetectingUsingHint();
             document.removeEventListener("DOMContentLoaded", afterDomReady);
             for (const [link, done] of pending) {
@@ -10548,7 +10625,38 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
             }
             pending.clear();
         };
+
         if (document.readyState === "loading") {
+            let observedEarlyRoot = null;
+            let observedEarlyHead = null;
+            const attachEarlyObservers = () => {
+                if (!earlyObserver) {
+                    return;
+                }
+                if (document.documentElement && observedEarlyRoot !== document.documentElement) {
+                    observedEarlyRoot = document.documentElement;
+                    earlyObserver.observe(observedEarlyRoot, {
+                        childList: true,
+                        attributes: true,
+                        attributeFilter: ["dark", "class", "data-theme", "data-color-mode", "data-color-scheme", "data-bs-theme"],
+                    });
+                }
+                if (document.head && observedEarlyHead !== document.head) {
+                    observedEarlyHead = document.head;
+                    earlyObserver.observe(observedEarlyHead, {childList: true});
+                }
+            };
+            earlyObserver = new MutationObserver(() => {
+                attachEarlyObservers();
+                if (hasImmediateNativeDark()) {
+                    stopNativeThemeCheck();
+                    useNativeTheme();
+                }
+            });
+            if (!document.documentElement) {
+                earlyObserver.observe(document, {childList: true});
+            }
+            attachEarlyObservers();
             document.addEventListener("DOMContentLoaded", afterDomReady, {once: true});
         } else {
             afterDomReady();
@@ -10563,16 +10671,7 @@ _______|_______/__/ ____ \\__\\__|___\\__\\__|___\\__\\____
             removeSVGFilter();
             removeDynamicTheme();
             onDarkThemeDetected();
-            const releasePrepaint = () => {
-                requestAnimationFrame(() => requestAnimationFrame(finishRufoxPrepaint));
-            };
-            if (document.readyState === "loading" && globalThis.rufoxPrepaint) {
-                document.addEventListener("DOMContentLoaded", releasePrepaint, {once: true});
-            } else if (globalThis.rufoxPrepaint) {
-                releasePrepaint();
-            } else {
-                finishRufoxPrepaint();
-            }
+            finishRufoxPrepaint();
         }
 
         function applyTheme() {

@@ -7170,7 +7170,8 @@
     }
 
     function rememberRufoxNativeDark(url) {
-        const host = extractRufoxHost(url);
+        const rawHost = extractRufoxHost(url);
+        const host = rawHost ? rawHost.replace(/^www\./, "") : null;
         if (!host || rufoxNativeDarkHosts.has(host)) {
             return;
         }
@@ -7221,7 +7222,7 @@
         if (!host) {
             return false;
         }
-        if (rufoxNativeDarkHosts.has(host)) {
+        if (rufoxNativeDarkHosts.has(host) || rufoxNativeDarkHosts.has(host.replace(/^www\./, ""))) {
             return false;
         }
         while (host) {
@@ -7297,9 +7298,6 @@
             logWarn("Could not refresh Rufox site themes", error)
         );
     }
-    // Rufox: the app answers every connection with the list of exceptions. GeckoView can drop a
-    // connection made before the app is listening without reporting it, so a connection that stays
-    // silent is closed and made again, waiting longer each time.
     function connectRufoxBridge() {
         const runtime = chrome.runtime;
         if (typeof runtime.connectNative !== "function") {

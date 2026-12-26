@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -106,7 +107,17 @@ import org.mozilla.fenix.utils.RufoxMotion
 private const val EXPANDED_OFFSET = 56
 private const val COLLAPSED_HEIGHT_RATIO = 0.62f
 private const val EDITOR_HEIGHT_RATIO = 0.8f
-private const val COLLAPSE_PULL_THRESHOLD_PX = 24f
+private val COLLAPSE_PULL_THRESHOLD = 48.dp
+
+private class MenuExpandGestureState {
+    var collapsePullPx = 0f
+    var collapsedInGesture = false
+
+    fun reset() {
+        collapsePullPx = 0f
+        collapsedInGesture = false
+    }
+}
 
 class MenuFragment : BottomSheetDialogFragment() {
     private val args by navArgs<MenuFragmentArgs>()
@@ -209,12 +220,19 @@ class MenuFragment : BottomSheetDialogFragment() {
             var editing by rememberSaveable { mutableStateOf(false) }
             val expanded = rememberSaveable { mutableStateOf(false) }
             val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-            val expandOnScroll = remember {
+            val collapseThresholdPx = with(LocalDensity.current) { COLLAPSE_PULL_THRESHOLD.toPx() }
+            val expandGestureState = remember { MenuExpandGestureState() }
+            val expandOnScroll = remember(collapseThresholdPx) {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                        if (expanded.value || available.y >= 0f) return Offset.Zero
-                        expanded.value = true
-                        return available
+                        if (available.y < 0f) {
+                            expandGestureState.collapsePullPx = 0f
+                            if (!expanded.value) {
+                                expanded.value = true
+                                return available
+                            }
+                        }
+                        return Offset.Zero
                     }
 
                     override fun onPostScroll(
@@ -222,13 +240,17 @@ class MenuFragment : BottomSheetDialogFragment() {
                         available: Offset,
                         source: NestedScrollSource,
                     ): Offset {
-                        if (
-                            expanded.value &&
-                                source == NestedScrollSource.UserInput &&
-                                available.y > COLLAPSE_PULL_THRESHOLD_PX
-                        ) {
-                            expanded.value = false
-                            return available
+                        if (available.y <= 0f) return Offset.Zero
+                        if (expandGestureState.collapsedInGesture) {
+                            return Offset(0f, available.y)
+                        }
+                        if (expanded.value && source == NestedScrollSource.UserInput) {
+                            expandGestureState.collapsePullPx += available.y
+                            if (expandGestureState.collapsePullPx >= collapseThresholdPx) {
+                                expanded.value = false
+                                expandGestureState.collapsedInGesture = true
+                            }
+                            return Offset(0f, available.y)
                         }
                         return Offset.Zero
                     }
@@ -238,7 +260,7 @@ class MenuFragment : BottomSheetDialogFragment() {
             LaunchedEffect(behavior, editing) {
                 behavior?.apply {
                     isDraggable = !editing
-                    skipCollapsed = true
+                    skipCollapsed = false
                     hideFriction = RUFOX_SHEET_HIDE_FRICTION
                     significantVelocityThreshold = RUFOX_SHEET_DISMISS_VELOCITY
                 }
@@ -329,6 +351,12 @@ class MenuFragment : BottomSheetDialogFragment() {
                                                 Modifier.heightIn(max = screenHeight * COLLAPSED_HEIGHT_RATIO)
                                             }
                                         )
+                                        .pointerInput(expandGestureState) {
+                                            awaitEachGesture {
+                                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                                expandGestureState.reset()
+                                            }
+                                        }
                                         .nestedScroll(expandOnScroll)
                             ) {
                                 Menu(

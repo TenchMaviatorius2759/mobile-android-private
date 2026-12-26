@@ -14,7 +14,7 @@ html:not([data-rufox-dark-reader-ready])::after {
     transform: none !important;
     filter: none !important;
     transition: none !important;
-    animation: rufox-prepaint-expire 1ms step-end 900ms forwards !important;
+    animation: rufox-prepaint-expire 1ms step-end 2000ms forwards !important;
 }
 
 @keyframes rufox-prepaint-expire {

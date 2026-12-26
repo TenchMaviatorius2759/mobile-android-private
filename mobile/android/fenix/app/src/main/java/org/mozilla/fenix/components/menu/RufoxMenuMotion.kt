@@ -16,8 +16,8 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import org.mozilla.fenix.R
 
 private const val PRIVATE_HOME_MENU_BACKGROUND_ALPHA = 100
-internal const val RUFOX_SHEET_HIDE_FRICTION = 0.025f
-internal const val RUFOX_SHEET_DISMISS_VELOCITY = 2600
+internal const val RUFOX_SHEET_HIDE_FRICTION = 0.05f
+internal const val RUFOX_SHEET_DISMISS_VELOCITY = 2800
 
 internal class RufoxMenuSheetDialog(context: Context, theme: Int) : BottomSheetDialog(context, theme) {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -67,11 +67,44 @@ internal fun BottomSheetDialog.prepareRufoxMenuSheet(
     val behavior = BottomSheetBehavior.from(sheet).apply {
         this.maxWidth = maxWidth
         this.maxHeight = heightForTopInset(initialInsets?.top ?: 0)
+        isFitToContents = true
         peekHeight = fullPeekHeight
-        skipCollapsed = true
+        skipCollapsed = false
         state = BottomSheetBehavior.STATE_EXPANDED
         this.hideFriction = hideFriction
         significantVelocityThreshold = RUFOX_SHEET_DISMISS_VELOCITY
+    }
+
+    behavior.addBottomSheetCallback(
+        object : BottomSheetBehavior.BottomSheetCallback() {
+            override fun onStateChanged(bottomSheet: View, newState: Int) {
+                if (newState == BottomSheetBehavior.STATE_COLLAPSED) {
+                    behavior.state = BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
+
+            override fun onSlide(bottomSheet: View, slideOffset: Float) = Unit
+        },
+    )
+
+    sheet.addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
+        val measuredHeight = bottom - top
+        val previousHeight = oldBottom - oldTop
+        if (measuredHeight > 0 && measuredHeight != previousHeight) {
+            view.post {
+                val state = behavior.state
+                if (
+                    view.isAttachedToWindow &&
+                        view.height > 0 &&
+                        behavior.peekHeight != view.height &&
+                        state != BottomSheetBehavior.STATE_DRAGGING &&
+                        state != BottomSheetBehavior.STATE_SETTLING &&
+                        state != BottomSheetBehavior.STATE_HIDDEN
+                ) {
+                    behavior.peekHeight = view.height
+                }
+            }
+        }
     }
 
     ViewCompat.setOnApplyWindowInsetsListener(sheet) { view, insets ->

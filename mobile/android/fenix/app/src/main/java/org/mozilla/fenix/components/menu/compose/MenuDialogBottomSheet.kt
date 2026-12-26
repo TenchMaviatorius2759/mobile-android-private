@@ -44,7 +44,8 @@ import org.mozilla.fenix.utils.rufoxBottomSheetScrollGuard
 
 private val COMPACT_TOP_RADIUS = 28.dp
 private val EXPANDED_TOP_RADIUS = 20.dp
-private val MENU_DISMISS_UNLOCK_SLOP = 96.dp
+private val MENU_DISMISS_UNLOCK_SLOP = 56.dp
+private val HANDLE_DISMISS_UNLOCK_SLOP = 20.dp
 private val HANDLE_WIDTH_COMPACT = 36.dp
 private val HANDLE_WIDTH_EXPANDED = 48.dp
 private val HANDLE_HEIGHT = 4.dp
@@ -107,14 +108,20 @@ fun MenuDialogBottomSheet(
                     .nestedScroll(rememberNestedScrollInteropConnection())
         ) {
             if (menuHandleState.visible) {
-                MenuBottomSheetHandle(
-                    modifier = modifier,
-                    onRequestDismiss = onRequestDismiss,
-                    contentDescription = menuHandleState.contentDescription,
-                    isMenuDragBarDark = menuHandleState.useDarkBackground,
-                    isExpanded = isExpanded,
-                    cornerShape = resolvedShape,
-                )
+                Box(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .rufoxBottomSheetScrollGuard(unlockSlop = HANDLE_DISMISS_UNLOCK_SLOP),
+                ) {
+                    MenuBottomSheetHandle(
+                        modifier = modifier,
+                        onRequestDismiss = onRequestDismiss,
+                        contentDescription = menuHandleState.contentDescription,
+                        isMenuDragBarDark = menuHandleState.useDarkBackground,
+                        isExpanded = isExpanded,
+                        cornerShape = resolvedShape,
+                    )
+                }
             }
 
             Box(
