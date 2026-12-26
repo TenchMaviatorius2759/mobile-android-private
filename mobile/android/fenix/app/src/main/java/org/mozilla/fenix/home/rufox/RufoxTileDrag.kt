@@ -221,6 +221,7 @@ internal fun Modifier.tileGestures(
     }.pointerInput(key) {
         awaitEachGesture {
             val down = awaitFirstDown()
+            down.consume()
             val longPress = awaitLongPressOrCancellation(down.id)
             if (longPress == null) {
                 val up = currentEvent.changes.firstOrNull { it.id == down.id }

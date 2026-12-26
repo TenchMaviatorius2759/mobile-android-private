@@ -302,19 +302,21 @@ internal fun RufoxFolderDialog(
 
         val p = progress.value.coerceIn(0f, 1f)
         val scrimInteraction = remember { MutableInteractionSource() }
-        val cardInteraction = remember { MutableInteractionSource() }
 
         Box(
-            modifier =
-                Modifier.fillMaxSize()
-                    .background(Color.Black.copy(alpha = FOLDER_SCRIM_ALPHA * p))
-                    .clickable(
-                        interactionSource = scrimInteraction,
-                        indication = null,
-                        onClick = { requestClose() },
-                    ),
+            modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
+            Box(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .background(Color.Black.copy(alpha = FOLDER_SCRIM_ALPHA * p))
+                        .clickable(
+                            interactionSource = scrimInteraction,
+                            indication = null,
+                            onClick = { requestClose() },
+                        ),
+            )
             Box(
                 modifier =
                     Modifier.fillMaxWidth()
@@ -338,12 +340,7 @@ internal fun RufoxFolderDialog(
                                     translationX = (origin.x - target.x) * travel
                                     translationY = (origin.y - target.y) * travel
                                 }
-                            }
-                            .clickable(
-                                interactionSource = cardInteraction,
-                                indication = null,
-                                onClick = {},
-                            ),
+                            },
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
@@ -451,6 +448,11 @@ internal fun RufoxFolderDialog(
                                     val siteId = site.id ?: return@RufoxTileGrid
                                     val key = RufoxHomePrefs.shortcutKey(siteId)
                                     var menuOpen by remember(site.id, site.url) { mutableStateOf(false) }
+                                    val openSite = {
+                                        RufoxHomeFolderBlur.isOpen = false
+                                        onDismiss()
+                                        onOpenSite(site.url)
+                                    }
                                     Box(modifier = Modifier.draggableTile(key = key, state = drag)) {
                                         RufoxSiteTile(
                                             url = site.url,
@@ -460,11 +462,7 @@ internal fun RufoxFolderDialog(
                                             onWallpaper = false,
                                             contentColor = MaterialTheme.colorScheme.onSurface,
                                             highlighted = false,
-                                            onClick = {
-                                                RufoxHomeFolderBlur.isOpen = false
-                                                onDismiss()
-                                                onOpenSite(site.url)
-                                            },
+                                            onClick = openSite,
                                             gestures = Modifier.tileGestures(
                                                 key = key,
                                                 state = drag,
@@ -476,11 +474,7 @@ internal fun RufoxFolderDialog(
                                                         arranged.toMutableList().apply { add(to, removeAt(from)) }
                                                 },
                                                 onDrop = { onReorderShortcuts(arranged.mapNotNull { it.id }) },
-                                                onTap = {
-                                                    RufoxHomeFolderBlur.isOpen = false
-                                                    onDismiss()
-                                                    onOpenSite(site.url)
-                                                },
+                                                onTap = openSite,
                                                 onMenu = { menuOpen = true },
                                             ),
                                         )
