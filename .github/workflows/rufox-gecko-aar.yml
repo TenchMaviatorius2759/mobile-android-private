@@ -1,0 +1,160 @@
+name: Сборка rufox-gecko AAR
+
+on:
+  push:
+    tags: ["gecko-v*"]
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Опубликовать GitHub Release с пакетом Maven AAR
+        type: boolean
+        default: true
+      release_tag:
+        description: Тег релиза (пусто = gecko-v<версия>-<short_sha>)
+        type: string
+        default: ""
+
+concurrency:
+  group: rufox-gecko-aar
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-aar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      MOZCONFIG: ${{ github.workspace }}/rurefox/mozconfig/release-arm64
+      SCCACHE_CACHE_SIZE: 5G
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Проверить сертификат Минцифры в коде
+        run: |
+          python3 -m venv /tmp/ca-venv
+          /tmp/ca-venv/bin/pip install --quiet cryptography
+          /tmp/ca-venv/bin/python rurefox/scripts/ministry_ca.py check-tree
+
+      - name: Проверить, что вырезанное не вернулось
+        run: python3 rurefox/scripts/check-removed-features.py
+
+      - name: Подготовить раннер
+        run: rurefox/scripts/ci-setup.sh
+
+      - name: Восстановить кэш компиляции
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}-0
+          restore-keys: sccache-release-arm64-
+
+      - name: Установить инструменты сборки
+        run: ./mach --no-interactive bootstrap --application-choice "GeckoView/Firefox for Android"
+
+      - name: Запустить журнал ресурсов
+        run: |
+          nohup bash -c 'while sleep 600; do echo "== $(date -u +%H:%M) диск: $(df -h --output=avail / | tail -1) свободно, память: $(free -h | awk "/Mem:/{print \$7}") доступно, swap: $(free -h | awk "/Swap:/{print \$3}") занято"; done' > "$RUNNER_TEMP/resources.log" 2>&1 &
+
+      - name: Собрать Gecko, часть 1
+        timeout-minutes: 150
+        run: |
+          tail -n 0 -f "$RUNNER_TEMP/resources.log" & trap "kill $! 2>/dev/null" EXIT
+          timeout --signal=INT 140m ./mach build || echo "Часть 1 не успела целиком, продолжу во второй"
+
+      - name: Сохранить кэш компиляции (середина)
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}-1
+
+      - name: Собрать Gecko, часть 2
+        timeout-minutes: 150
+        run: |
+          tail -n 0 -f "$RUNNER_TEMP/resources.log" & trap "kill $! 2>/dev/null" EXIT
+          ./mach build
+
+      - name: Сохранить кэш компиляции
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: sccache-release-arm64-${{ github.run_id }}-${{ github.run_attempt }}-2
+
+      - name: Собрать и упаковать Maven-пакет GeckoView AAR
+        id: pack
+        run: |
+          set -euo pipefail
+          tail -n 0 -f "$RUNNER_TEMP/resources.log" & trap "kill $! 2>/dev/null" EXIT
+          ./mach gradle geckoview:publishDebugPublicationToMavenRepository
+          maven_dir="$RUREFOX_OBJDIR/gradle/maven"
+          test -d "$maven_dir"
+          pom_file=$(find "$maven_dir" -name 'geckoview-*.pom' | head -n 1)
+          aar_file=$(find "$maven_dir" -name 'geckoview-*.aar' | head -n 1)
+          test -n "$pom_file"
+          test -n "$aar_file"
+          coord=$(python3 - "$pom_file" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          ns = {"m": root.tag.split("}")[0].strip("{")} if "}" in root.tag else {}
+          def get_text(tag):
+              el = root.find(f"m:{tag}", ns) if ns else root.find(tag)
+              return el.text.strip() if el is not None and el.text else ""
+          print(f"{get_text('groupId')}:{get_text('artifactId')}:{get_text('version')}")
+          PY
+          )
+          test -n "$coord"
+          echo "Resolved GeckoView Maven coordinate: $coord"
+          printf 'coordinate=%s\n' "$coord" > "$maven_dir/rufox-gecko.properties"
+          mkdir -p dist-gecko
+          tar -C "$maven_dir" -czf dist-gecko/rufox-gecko-maven-arm64-v8a.tar.gz .
+          cp "$aar_file" dist-gecko/rufox-gecko-omni-arm64-v8a.aar
+          (cd dist-gecko && sha256sum rufox-gecko-maven-arm64-v8a.tar.gz rufox-gecko-omni-arm64-v8a.aar > SHA256SUMS.txt)
+          cat dist-gecko/SHA256SUMS.txt
+          gv_ver=$(cat mobile/android/version.txt)
+          echo "version=$gv_ver" >> "$GITHUB_OUTPUT"
+          echo "coordinate=$coord" >> "$GITHUB_OUTPUT"
+
+      - name: Сохранить артефакт GeckoView AAR
+        uses: actions/upload-artifact@v6
+        with:
+          name: rufox-gecko-arm64-v8a
+          path: dist-gecko/*
+          retention-days: 30
+
+      - name: Опубликовать GitHub Release
+        if: startsWith(github.ref, 'refs/tags/gecko-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GV_VERSION: ${{ steps.pack.outputs.version }}
+          GV_COORD: ${{ steps.pack.outputs.coordinate }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          elif [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          else
+            short_sha=$(git rev-parse --short HEAD)
+            tag="gecko-v${GV_VERSION}-${short_sha}"
+          fi
+          cat > gecko-notes.md <<NOTES
+          Собранный **rufox-gecko** (arm64-v8a) на базе GeckoView ${GV_VERSION} с C++-патчами Минцифры (\`RurefoxTrustAnchors.h\`, \`RurefoxMinistryPolicy.cpp\`, динамический pref \`security.rurefox.ministry_ca.permitted\`, 3-звенная закреплённая цепочка и NameConstraints без IPv4/IPv6).
+
+          - Maven-координата: \`${GV_COORD}\`
+          - Пакет для \`rufox-android-next\`: \`rufox-gecko-maven-arm64-v8a.tar.gz\`
+
+          \`\`\`
+          $(cat dist-gecko/SHA256SUMS.txt)
+          \`\`\`
+          NOTES
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist-gecko/* --clobber
+          else
+            gh release create "$tag" dist-gecko/* --target "$GITHUB_SHA" \
+              --title "rufox-gecko ${tag#gecko-v}" --notes-file gecko-notes.md
+          fi
